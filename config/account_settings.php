@@ -44,7 +44,7 @@ $pages = json_decode(<<<'JSON'
                     {
                         "id": "language",
                         "name": "Preferred language",
-                        "help": "Formats notification dates in your preferred language. Content and interface translations are not provided.",
+                        "help": "The language of the website and of notification dates. Exam questions, interview answers and résumés stay in English.",
                         "value": "English",
                         "choices": [
                             "English",

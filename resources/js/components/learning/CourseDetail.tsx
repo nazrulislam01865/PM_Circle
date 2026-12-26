@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { applicationUrl } from '@/lib/application-url';
 import { CourseCoverImage } from './CourseCoverImage';
 import { AdminChoice } from '@/components/admin/AdminChoice';
@@ -30,7 +31,7 @@ const tabs: { key: CourseDetailTab; label: string; icon: LucideIcon }[] = [
     { key: 'resources', label: 'Resources', icon: Folder },
 ];
 const hasVideo = (course: DemoCourseDetailData) => course.lessons.some(lesson => lesson.hasVideo);
-const duration = (course: DemoCourseDetailData) => course.minutes <= 0 ? 'Self-paced' : course.minutes < 60 ? `${course.minutes} minutes estimated study` : `${Number((course.minutes / 60).toFixed(1))} ${course.minutes === 60 ? 'hour' : 'hours'} estimated study`;
+const duration = (course: DemoCourseDetailData) => course.minutes <= 0 ? tr('Self-paced') : course.minutes < 60 ? tr('{0} minutes estimated study', [course.minutes]) : course.minutes === 60 ? tr('{0} hour estimated study', [1]) : tr('{0} hours estimated study', [Number((course.minutes / 60).toFixed(1))]);
 const notesLabel = (course: DemoCourseDetailData) => `${course.lessons.length} ${course.lessons.length === 1 ? 'lesson' : 'lessons'}`;
 
 export function CourseDetailTabs({ active, onChange, showResources = false, showQuestions = false }: { active: CourseDetailTab; onChange: (tab: CourseDetailTab) => void; showResources?: boolean; showQuestions?: boolean }) {

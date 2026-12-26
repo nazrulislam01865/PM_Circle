@@ -22,7 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // The destructive confirmation must match exactly, including whitespace.
         $middleware->trimStrings(except: [fn (Request $request) => \App\Support\ApplicationPath::matches($request, 'activity-log/history') || ($request->isMethod('DELETE') && preg_match('~^(posts/[^/]+|scenarios/[^/]+/responses/[^/]+)$~D', \App\Support\ApplicationPath::requestPath($request)) === 1)]);
         $middleware->append(\App\Http\Middleware\PrelaunchRobots::class);
-        $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        $middleware->encryptCookies(except: ['appearance', 'sidebar_state', \App\Support\PageLanguage::COOKIE]);
         $middleware->alias([
             'pm.onboarded' => \App\Http\Middleware\EnsureOnboarded::class,
             'pm.admin' => \App\Http\Middleware\EnsureAdministrator::class,

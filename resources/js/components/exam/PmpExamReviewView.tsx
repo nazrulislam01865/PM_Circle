@@ -70,7 +70,7 @@ export function PmpExamReviewView({ questions, responses, total, correct, initia
                     {responses[question.id]?.marked && <span className="pm-review-marked">Flagged</span>}
                 </div>}
             </header>
-            {question ? <div className="pm-exam-review-main"><p className="pm-exam-question-prompt">{question.prompt}</p>
+            {question ? <div className="pm-exam-review-main"><p className="pm-exam-question-prompt" translate="no">{question.prompt}</p>
                 <ExamOptionList question={question} chosen={responses[question.id]?.choice} readonly reveal/>
                 {!responses[question.id]?.choice && <p className="pm-exam-review-unanswered">You left this question unanswered.</p>}
                 <ReviewRationales key={question.id} question={question} initiallyOpen={showRationales}/>

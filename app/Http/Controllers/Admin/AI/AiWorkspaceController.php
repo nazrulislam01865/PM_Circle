@@ -176,6 +176,7 @@ final class AiWorkspaceController extends Controller
             if ($code === AiFeatureCatalog::LESSON_ASSISTANT) $href = '/admin/ai/course-assistant-settings';
             if (in_array($code, self::FEATURE_SETTINGS['resume-assistant'], true)) $href = '/admin/ai/workspace/resume-assistant';
             if ($code === 'interview_answer_review') $href = '/admin/ai/workspace/interview-assistant';
+            if ($code === AiFeatureCatalog::TRANSLATION) $href = '/admin/ai/translation';
             $result[] = ['code' => $code, 'name' => match ($code) {
                 'scenario_generate' => 'Daily Challenge Generation', 'daily_challenge_review' => 'Daily Challenge Review',
                 AiFeatureCatalog::LESSON_ASSISTANT => 'Course AI Assistant',
@@ -183,7 +184,7 @@ final class AiWorkspaceController extends Controller
                 'interview_answer_review' => 'Interview Preparation · Answer review',
                 'resume_analyze' => 'AI Resume Assistant · Analysis', 'resume_rewrite' => 'AI Resume Assistant · Writing suggestions',
                 'pmp_explain' => 'PMP Exam Explanation', 'pmp_followup' => 'PMP Exam Follow-up', 'trend_draft' => 'Career Trends',
-                'newsletter_scan' => 'Newsletter · News scan', 'newsletter_write' => 'Newsletter · Editorial writing',
+                'newsletter_scan' => 'Newsletter · News scan', 'newsletter_write' => 'Newsletter · Editorial writing', AiFeatureCatalog::TRANSLATION => 'Website translation',
                 default => ucwords(str_replace('_', ' ', $code)),
             }, 'category' => ($daily || $definition['min_plan'] === 'staff') ? 'Editorial' : 'Interactive', 'slot' => $slot,
                 'model' => $code === 'trend_draft' ? app(\App\Domain\AI\Services\TrendAiConnection::class)->model($provider, $row?->model) : $row?->model,
@@ -388,9 +389,9 @@ final class AiWorkspaceController extends Controller
             'unpriced_models' => $modelOptions['unpriced'],
             'selected' => $selected === null ? 'default' : (string) $selected,
             'default_provider_id' => isset($default['provider_id']) ? (string) $default['provider_id'] : null, 'default_name' => $default['name'] ?? null, 'credential_name' => $routing->primaryName($feature, $slot),
-            'connection' => in_array($feature, AiFeatureRouting::NEWSLETTER, true) ? app(NewsletterReadiness::class)->connectionStatus() : ($feature === 'trend_draft' ? [...app(\App\Domain\AI\Services\TrendAiConnection::class)->status(AiRuntimeSettings::slots()[$slot]['provider'], $operation['model'], $operation['enabled']), 'configured' => $routing->primaryConfigured($feature, $slot) && filled($operation['model'])] : app(\App\Domain\AI\Services\FeatureConnectionStatus::class)->status(match ($feature) {
+            'connection' => $feature === AiFeatureCatalog::TRANSLATION ? app(\App\Domain\Translation\TranslationAi::class)->status() : (in_array($feature, AiFeatureRouting::NEWSLETTER, true) ? app(NewsletterReadiness::class)->connectionStatus() : ($feature === 'trend_draft' ? [...app(\App\Domain\AI\Services\TrendAiConnection::class)->status(AiRuntimeSettings::slots()[$slot]['provider'], $operation['model'], $operation['enabled']), 'configured' => $routing->primaryConfigured($feature, $slot) && filled($operation['model'])] : app(\App\Domain\AI\Services\FeatureConnectionStatus::class)->status(match ($feature) {
                 'scenario_generate' => 'daily-challenge', 'daily_challenge_review' => 'daily-challenge-review', 'pmp_explain' => 'pmp', 'pmp_followup' => 'pmp-followup', AiFeatureCatalog::LESSON_ASSISTANT => AiFeatureCatalog::LESSON_ASSISTANT,
-            }, $operation['model'], $operation['enabled'])),
+            }, $operation['model'], $operation['enabled']))),
             'credentials' => $options,
             'providers' => array_values($providers), 'current_adapter' => AiRuntimeSettings::slots()[$slot]['provider'],
         ])->header('Cache-Control', 'no-store');
@@ -439,7 +440,7 @@ final class AiWorkspaceController extends Controller
 
     private function connectionOperation(string $feature): array
     {
-        abort_unless(in_array($feature, ['scenario_generate', 'daily_challenge_review', 'pmp_explain', 'pmp_followup', 'trend_draft', 'newsletter_scan', 'newsletter_write', AiFeatureCatalog::LESSON_ASSISTANT], true), 404);
+        abort_unless(in_array($feature, ['scenario_generate', 'daily_challenge_review', 'pmp_explain', 'pmp_followup', 'trend_draft', 'newsletter_scan', 'newsletter_write', AiFeatureCatalog::TRANSLATION, AiFeatureCatalog::LESSON_ASSISTANT], true), 404);
         $catalog = DB::table('ai_features')->where('code', $feature)->first(['model', 'enabled']);
         $provider = AiFeatureRouting::primaryProvider($feature, $catalog?->model);
         $model = match ($feature) {
@@ -530,7 +531,7 @@ final class AiWorkspaceController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'provider_id' => ['required', 'integer', 'min:1'],
             'secret' => ['required', 'string', 'min:12', 'max:512', 'regex:/^[!-~]+$/D'],
-            'modules' => ['required', 'array', 'list', 'min:1', 'max:6'],
+            'modules' => ['required', 'array', 'list', 'min:1', 'max:'.count(AiGuidedConnection::modules())],
             'modules.*' => ['required', 'string', 'distinct', Rule::in(array_keys(AiGuidedConnection::modules()))],
             'fallback_model' => ['nullable', 'string', 'max:80'],
             'selected_model' => ['nullable', 'string', 'max:80'],

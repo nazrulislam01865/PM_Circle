@@ -157,7 +157,7 @@ final class OpenAiResponsesProvider implements AiProvider
             $body['reasoning'] = ['effort' => 'low'];
         } elseif ($feature === 'trend_draft' && preg_match('/^gpt-[56](?:\.|-|$)/', $model)) {
             $body['reasoning'] = ['effort' => 'low'];
-        } elseif (in_array($feature, ['newsletter_scan', 'newsletter_write'], true) && preg_match('/^gpt-[56](?:\.|-|$)/', $model)) {
+        } elseif (in_array($feature, ['newsletter_scan', 'newsletter_write', \App\Domain\AI\Services\AiFeatureCatalog::TRANSLATION], true) && preg_match('/^gpt-[56](?:\.|-|$)/', $model)) {
             // Default reasoning would use up the article's output limit and time.
             $body['reasoning'] = ['effort' => 'low'];
         } elseif ($daily && preg_match('/^gpt-[56](?:\.|-|$)/', $model)) {

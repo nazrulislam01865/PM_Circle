@@ -55,7 +55,7 @@ export function ExamExplanation({ question }: { question: ExamQuestion }) {
             {tabs.map((label, index) => <button className="pm-workspace-tab" role="tab" type="button" key={label} aria-selected={tab === label} onClick={() => setTab(label)}>{icons[index]}<span>{label}</span></button>)}
         </div>
         <div className="pm-exam-explanation-body" role="tabpanel">
-            {tab === 'Explanation' && <><div className="pm-exam-correct-note"><Check size={20}/><div><strong>Correct Answer: {question.correct}</strong><p>{question.explanation}</p></div></div>
+            {tab === 'Explanation' && <><div className="pm-exam-correct-note"><Check size={20}/><div><strong>Correct Answer: {question.correct}</strong><p translate="no">{question.explanation}</p></div></div>
                 {question.otherOptions && <div className="pm-exam-info-note"><CircleHelp size={20}/><div><strong>Why the Other Options Are Not Correct</strong><p>{question.otherOptions}</p></div></div>}</>}
             {tab === 'Key Takeaway' && <p>{question.takeaway ?? 'Review the rationale for the correct option.'}</p>}
             {tab === 'Related Concepts' && <p>{question.concepts ?? 'Project management knowledge areas'}</p>}
@@ -78,7 +78,7 @@ export function ExamOptionList({ question, chosen, struck = [], onChoose, onStri
                 <label className="pm-exam-choice-label" title={eliminated ? 'Enable Strike Through and click again to restore this option' : undefined}
                     onClick={event => { if (strikeMode && onStrike) { event.preventDefault(); onStrike(key); } }}><input type="radio" name={`exam-${question.id}`} value={key}
                     checked={chosen === key} disabled={readonly || (eliminated && !strikeMode)} onChange={() => { if (!strikeMode && !eliminated) onChoose?.(key); }}/>
-                    <strong>{key}.</strong><span className="pm-exam-choice-text">{content}</span></label>
+                    <strong>{key}.</strong><span className="pm-exam-choice-text" translate="no">{content}</span></label>
                 {eliminated && !readonly && onStrike && <button type="button" className="pm-exam-choice-strike" aria-label={`Cancel strike-through for option ${key}`} onClick={() => onStrike(key)}>Undo</button>}
                 {isCorrect && <span className="pm-exam-choice-result">Correct Answer <Check size={14}/></span>}
                 {isWrong && <span className="pm-exam-choice-result">Your Answer <X size={14}/></span>}

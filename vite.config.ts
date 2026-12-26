@@ -7,6 +7,7 @@ import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 import { loadEnv } from 'vite';
+import { i18n } from './scripts/i18n/vite-plugin.mjs';
 
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, process.cwd(), '');
@@ -20,10 +21,11 @@ export default defineConfig(({ mode }) => {
         },
         plugins: lazyPlugins(() => [
             laravel({
-                input: ['resources/css/app.css', 'resources/js/app.tsx'],
+                input: ['resources/css/app.css', 'resources/js/app.tsx', 'resources/js/i18n/bn.ts'],
                 refresh: true,
             
             }),
+            i18n(),
             inertia(),
             react(),
             babel({

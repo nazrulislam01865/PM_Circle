@@ -247,6 +247,7 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
 });
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::post('/language', \App\Http\Controllers\PublicSite\LanguageController::class)->middleware('throttle:20,1')->name('language.update');
 // Public, browser-only career exploration; requires no account, API or database records.
 Route::get('/discover-pm', \App\Http\Controllers\PublicSite\DiscoverPmController::class)->name('discover-pm.index');
 // Published newsletter issues. Independent of the Insights article store, but under the same `trends` plan entitlement.
@@ -613,6 +614,10 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         Route::put('/workspace/assistant-settings/{section}', [$workspace, 'saveAssistantSettings'])->whereIn('section', ['course-assistant', 'resume-assistant', 'interview-assistant'])->name('workspace.assistant-settings.save');
         Route::put('/workspace/budget', [$workspace, 'saveBudget'])->name('workspace.budget.save');
 
+        $translation = \App\Http\Controllers\Admin\AI\TranslationSettingsController::class;
+        Route::get('/translation', [$translation, 'index'])->name('translation');
+        Route::post('/translation/test', [$translation, 'test'])->middleware('throttle:5,1,translation-ai-test')->name('translation.test');
+        Route::post('/translation/activate', [$translation, 'activate'])->name('translation.activate');
         Route::get('/usage', [$management, 'usage'])->name('usage');
         Route::put('/features', [$management, 'saveFeature'])->name('features.save');
         Route::get('/prompts/interview_answer_review', [$management, 'interviewPrompt'])->name('prompts.interview');

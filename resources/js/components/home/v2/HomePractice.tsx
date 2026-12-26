@@ -84,7 +84,7 @@ export function HomeAiPractice({ content }: { content: HomepagePresentation['ai_
                             <small>{content.example_caption}</small>
                         </div>
                     </div>
-                    <blockquote>{content.question}</blockquote>
+                    <blockquote translate="no">{content.question}</blockquote>
                     <details>
                         <summary>{content.feedback_label}</summary>
                         <p>{content.feedback}</p>
@@ -102,7 +102,8 @@ export type HomeCoursePreview = Pick<DemoCourseData,
 function duration(minutes: number) {
     const hours = Math.floor(minutes / 60);
     const rest = minutes % 60;
-    return hours ? `${hours} hr${rest ? ` ${rest} min` : ''}` : `${minutes} min`;
+    if (!hours) return <>{minutes} min</>;
+    return rest ? <>{hours} hr {rest} min</> : <>{hours} hr</>;
 }
 
 export function HomeCourses({
@@ -149,7 +150,7 @@ export function HomeCourses({
                                                 (free ? 'mint' : 'grey')
                                             }
                                         >
-                                            {course.accessTier}
+                                            {free ? 'Free' : course.accessTier === 'paid' ? 'Paid' : course.accessTier}
                                         </span>
                                     </div>
                                     <small>

@@ -1,4 +1,4 @@
-import { Activity, BarChart3, BookOpen, CalendarDays, ClipboardCheck, FileText, GitFork, History, KeyRound, Layers, LayoutDashboard, Mic, Newspaper, Server, Settings2, Wallet } from 'lucide-react';
+import { Activity, BarChart3, BookOpen, CalendarDays, ClipboardCheck, FileText, GitFork, History, KeyRound, Languages, Layers, LayoutDashboard, Mic, Newspaper, Server, Settings2, Wallet } from 'lucide-react';
 
 const base = '/admin/ai/workspace';
 
@@ -31,6 +31,7 @@ export const aiSettingsLinks = [
     { group: 'assistants', title: 'PMP Exam Simulator AI', href: '/admin/ai/pmp-settings', icon: ClipboardCheck, description: 'Question explanations and follow-up tutoring.' },
     { group: 'assistants', title: 'AI Resume Assistant', href: '/admin/ai/workspace/resume-assistant', icon: FileText, description: 'Resume extraction, analysis and writing suggestions.' },
     { group: 'assistants', title: 'AI Interview Preparation', href: '/admin/ai/workspace/interview-assistant', icon: Mic, description: 'AI answer review and feedback instructions.' },
+    { group: 'assistants', title: 'Website translation', href: '/admin/ai/translation', icon: Languages, description: 'Bangla translation: provider, model, key, connection test and on/off switch.' },
     { group: 'limits', title: 'AI usage management', href: '/admin/ai/usage-management', icon: BarChart3, description: 'Membership allowances, member credits and usage rules.' },
     { group: 'limits', title: 'AI refill packages', href: '/admin/ai/refill-packages', icon: Wallet, description: 'Credit refill packages and pricing.' },
 ];

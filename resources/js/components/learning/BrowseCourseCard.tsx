@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { applicationUrl } from '@/lib/application-url';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
 import type { DemoCourseData } from '@/types/learning';
@@ -30,7 +31,7 @@ export function BrowseCourseCard({ course, href, included, locked, bookmark, det
     const rated = reviews > 0 && course.rating != null && Number.isFinite(course.rating);
     const lessonCount = course.lessonCount;
     const duration = course.minutes > 0
-        ? course.minutes >= 60 ? `${Number((course.minutes / 60).toFixed(1))} ${course.minutes === 60 ? 'hr' : 'hrs'}` : `${course.minutes} min`
+        ? course.minutes >= 60 ? course.minutes === 60 ? tr('{0} hr', [1]) : tr('{0} hrs', [Number((course.minutes / 60).toFixed(1))]) : tr('{0} min', [course.minutes])
         : 'Self-paced';
     const accessLabel = free ? (locked ? 'Free / Locked' : 'Free') : included ? 'Premium / Included' : locked ? 'Premium / Locked' : 'Premium';
     const bookmarkLabel = `${course.saved ? 'Remove saved course' : 'Save course'}: ${course.title}`;

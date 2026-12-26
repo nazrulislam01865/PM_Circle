@@ -10,12 +10,14 @@ import { cleanResumeContactValue } from './resumeContactValue';
 export type ResumeFields = Record<'name' | 'email' | 'role' | 'company' | 'location' | 'summary' | 'period' | 'responsibilities' | 'skills' | 'degree' | 'institution' | 'certification', string>;
 export type ResumeExtra = { primaryExperience?: { role: string; company: string } | null; primaryEducationYear?: string | null; experiences: { role: string; company: string; period: string; responsibilities: string | null }[]; educations: { degree: string; institution: string; year?: string | null }[]; certifications: string[] };
 export const emptyExtra: ResumeExtra = { experiences: [], educations: [], certifications: [] };
+// i18n-skip: sample résumé content stays in English.
 export const sampleResume: ResumeFields = { name: 'Samira Rahman', email: 'samira.rahman@example.com', role: 'Project Coordinator', company: 'Meghna Digital Services', location: 'Dhaka, Bangladesh', summary: 'Project coordinator supporting project planning, reporting and stakeholder communication.', period: '2023-01 – Present', responsibilities: 'Maintain delivery schedules and issue logs. Prepare weekly project status updates and coordinate stakeholder meetings.', skills: 'Project coordination\nStakeholder communication\nReporting', degree: 'Bachelor of Business Administration', institution: 'Example University', certification: 'Project management fundamentals' };
 
 const sidebarSections = new Set<BuilderSection>(['basic', 'skills', 'education', 'certifications', 'achievements']);
 const inSidebar = (block: PaperBlock) => !!block.section && sidebarSections.has(block.section);
 
 type PaperBlock = { content: ReactNode; keepNext?: boolean; section?: BuilderSection; heading?: string };
+// i18n-skip: the résumé document itself stays in English.
 function buildBlocks(data: ResumeFields, document: ResumeDocument, template?:ResumeBuilderTemplate, maxBlocks=Infinity): PaperBlock[] {
     const contacts = [
         { Icon: Phone, value: cleanResumeContactValue('phone', document.phone) },

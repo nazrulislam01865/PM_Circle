@@ -8,7 +8,7 @@ export const aiFeatureLabels: Record<string, string> = {
     resume_analyze: 'Résumé analysis', resume_rewrite: 'Résumé writing suggestions', resume_extract: 'Résumé extraction',
     interview_answer_review: 'Interview answer review', daily_challenge_review: 'Daily Challenge answer review', scenario_generate: 'Daily Challenge generation',
     trend_draft: 'Career Trends generation', scenario_review: 'Scenario review', scenario_comment_review: 'Scenario comment review',
-    newsletter_scan: 'Newsletter scan', newsletter_write: 'Newsletter writing',
+    newsletter_scan: 'Newsletter scan', newsletter_write: 'Newsletter writing', content_translate: 'Website translation',
 };
 const values = (row: FeatureLimit) => ({ credit_tariff: String(row.credits ?? ''), request_daily_limit: String(row.daily_limit ?? ''), daily_usd: String(row.daily_usd ?? ''), output_token_limit: String(row.output_token_limit ?? ''), lesson_context_bytes: String(row.lesson_context_bytes ?? ''), lesson_history_messages: String(row.lesson_history_messages ?? '') });
 

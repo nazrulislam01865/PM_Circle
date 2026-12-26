@@ -22,7 +22,7 @@ export function PmpReviewExplanation({ question }: { question: ExamQuestion }) {
                 return <>
                     <div className="pm-review-correct-rationale">
                         <strong>Why {question.correct} is correct</strong>
-                        <p>{question.explanation || 'No detailed explanation has been provided for this question.'}</p>
+                        <p translate="no">{question.explanation || 'No detailed explanation has been provided for this question.'}</p>
                     </div>
                     {wrongText && <div className="pm-review-detail-block">
                         <h3>Why the other options fall short</h3>
@@ -43,7 +43,7 @@ export function PmpReviewExplanation({ question }: { question: ExamQuestion }) {
                     </div>
                     <div className="pm-review-detail-block">
                         <h3>Apply it to this question</h3>
-                        <p>{takeaway.application || question.explanation || 'Review the question rationale above.'}</p>
+                        <p translate="no">{takeaway.application || question.explanation || 'Review the question rationale above.'}</p>
                     </div>
                 </>;
             }

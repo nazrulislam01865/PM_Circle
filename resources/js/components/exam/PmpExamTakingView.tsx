@@ -46,7 +46,7 @@ export function PmpExamTakingView({ questions, currentQuestion: question, questi
                         : <><strong>Marked for review</strong><span>· You can review this question before submitting.</span></>}
                 </div>}
                 {question ? <><PmpExamQuestionHeading index={index} total={questions.length} domain={question.domain}/>
-                <div className="pm-exam-question-main"><p className="pm-exam-question-prompt" onMouseUp={event => {
+                <div className="pm-exam-question-main"><p translate="no" className="pm-exam-question-prompt" onMouseUp={event => {
                     const selection = window.getSelection();
                     if (!selection || selection.isCollapsed || !event.currentTarget.contains(selection.anchorNode) || !event.currentTarget.contains(selection.focusNode)) return;
                     const text = selection.toString().trim();

@@ -10,6 +10,7 @@ final class AiFeatureCatalog
     public const LESSON_ASSISTANT = 'lesson_ai_assistant';
 
     public const STARTING_POINT = 'course_starting_point';
+    public const TRANSLATION = 'content_translate';
 
     public const DAILY_REVIEW_SCHEMA_VERSION = 3;
 
@@ -29,6 +30,7 @@ final class AiFeatureCatalog
         'trend_draft' => ['family' => 'feature:editorial', 'min_plan' => 'staff', 'chat' => false],
         'newsletter_scan' => ['family' => 'feature:editorial', 'min_plan' => 'staff', 'chat' => false],
         'newsletter_write' => ['family' => 'feature:editorial', 'min_plan' => 'staff', 'chat' => false],
+        self::TRANSLATION => ['family' => 'feature:editorial', 'min_plan' => 'staff', 'chat' => false],
     ];
 
     /** Paid-member operations use the shared wallet, not additional feature caps. */
@@ -131,6 +133,7 @@ final class AiFeatureCatalog
                 ...($version >= 2 ? ['presentation' => \App\Domain\Newsletter\Services\NewsletterPresentation::schema()] : []),
                 ...($version >= 3 ? ['reference_keys' => \App\Domain\Newsletter\Services\NewsletterReferences::schema()] : []),
                 ...($version >= 4 ? ['tags' => \App\Domain\Newsletter\Services\NewsletterTags::schema()] : [])]),
+            self::TRANSLATION => $object(['translations' => ['type' => 'array', 'items' => $object(['id' => $str(), 'text' => $str()])]]),
             default => throw new AiFailure('FEATURE_UNAVAILABLE', 404),
         };
     }

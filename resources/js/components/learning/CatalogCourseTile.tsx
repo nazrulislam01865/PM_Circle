@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { applicationUrl } from '@/lib/application-url';
 import { CourseCoverImage } from './CourseCoverImage';
 import { CourseCardSocial } from './CourseCardSocial';
@@ -16,7 +17,7 @@ export function CatalogCourseTile({ course, href, buttonLabel, onRemove, busy }:
     const { memberShell } = usePage<{ memberShell?: DashboardShellData | null }>().props;
     const locked = !!memberShell && !memberCourseAllowed(memberShell.featureAccess, course.accessTier);
     const duration = course.minutes > 0
-        ? course.minutes >= 60 ? `${Number((course.minutes / 60).toFixed(1))} ${course.minutes === 60 ? 'hr' : 'hrs'}` : `${course.minutes} min`
+        ? course.minutes >= 60 ? course.minutes === 60 ? tr('{0} hr', [1]) : tr('{0} hrs', [Number((course.minutes / 60).toFixed(1))]) : tr('{0} min', [course.minutes])
         : null;
 
     return <article className="pm-learn-v3-course pm-learn-v3-catalog-card">

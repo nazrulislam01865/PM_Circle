@@ -1,3 +1,4 @@
+import { LanguageSwitcher } from '@/components/pm/LanguageSwitcher';
 import { useExploreMenu } from '@/components/pm/explore-menu';
 import '../../../css/pm-growth-prototype.css';
 import { HomeHeader } from '@/components/home/v2/HomeHeader';
@@ -183,6 +184,7 @@ export function GrowthLayout({ children, mainClassName, headerOnly = false, auth
                     <button type="button" aria-haspopup="dialog" onClick={openExplore}>{menuCopy.headerLabel} <ChevronDown className="ico" aria-hidden="true" /></button>
                 </nav>
                 <div className="actions">
+                    <LanguageSwitcher/>
                     <button type="button" className="icon" aria-label="Search" aria-haspopup="dialog" onClick={() => setOpen('search')}><Search className="ico" /></button>
                     {member && isVisible('/dashboard?growth=saved') && <span className="desktoponly"><Link className="icon" href={applicationUrl('/dashboard?growth=saved')} aria-label="Saved content"><Bookmark className="ico" /></Link></span>}
                     {member ? <><NotificationBell />

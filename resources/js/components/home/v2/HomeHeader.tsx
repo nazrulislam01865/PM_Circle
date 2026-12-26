@@ -9,6 +9,7 @@ import { listenToMediaQuery } from '@/lib/mediaQuery';
 import { House, Brain, Newspaper, Users, ChevronDown, Menu, Search, X, BookOpen, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { HomeSearch } from './HomeSearch';
+import { LanguageSwitcher } from '@/components/pm/LanguageSwitcher';
 import { Brand, useSiteBranding } from '@/components/pm/Brand';
 import { GrowthMobileIcon } from '@/components/pm/GrowthMobileIcon';
 import '@/../css/pm-prototype-guest-menu.css';
@@ -215,6 +216,7 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false, homepageCh
                     <button type="button" className="pm-v2-search-toggle" aria-label="Search" aria-expanded={searchOpen} aria-controls="pm-v2-header-search" onClick={() => { setMenuOpen(false); setOpenGroup(null); setSearchOpen(value => !value); }}>
                         <Search aria-hidden="true"/>{!home && <span className="pm-prototype-guest-search-caption"> Search</span>}
                     </button>
+                    <LanguageSwitcher/>
                     {auth?.user?.is_admin ? <Link href={applicationUrl("/admin")} className="pm-v2-button pm-v2-button-primary">Administration</Link> : <>
                         <Link href={applicationUrl("/login")} className="pm-v2-login">{home ? "Sign in" : "Log in"}</Link>
                         <Link href={applicationUrl("/register")} className="pm-v2-button pm-v2-button-primary">Join free</Link>

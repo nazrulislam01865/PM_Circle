@@ -2,6 +2,7 @@ import { Highlighter, Info, ListChecks, Strikethrough } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ExamOptionList, Highlighted, type ExamQuestion } from './ExamShared';
 
+// i18n-skip: exam content stays in English.
 const example: ExamQuestion = {
     id: -1, domain: 'Process', difficulty: 'Moderate',
     prompt: 'A project is in the execution phase. A key stakeholder raises a concern that a recent change may impact the project’s scope, schedule, and cost. What should the project manager do first?',
@@ -25,9 +26,9 @@ export function ExamToolGuide() {
                 <ExamOptionList question={example} chosen="B" readonly/></ExamplePanel>
         </div><aside className="pm-exam-guide-side"><section className="pm-exam-guide-toolbox"><h2><Info size={23}/>Tool Guide</h2>
             <div className="pm-exam-guide-tool"><span className="pm-exam-tool-icon purple"><Strikethrough/></span><div><div className="pm-exam-tool-title"><h3>Strike Through</h3><small>Shortcut: S</small></div><p>Crosses out an answer option you want to eliminate, so you can focus on more likely options.</p>
-                <div className="pm-exam-guide-mini"><s>C. Update the project management plan to include the change.</s></div></div></div>
+                <div className="pm-exam-guide-mini" translate="no"><s>C. Update the project management plan to include the change.</s></div></div></div>
             <div className="pm-exam-guide-tool"><span className="pm-exam-tool-icon yellow"><Highlighter/></span><div><div className="pm-exam-tool-title"><h3>Highlight</h3><small>Shortcut: H</small></div><p>Marks important text in the question or scenario with a yellow highlight so you can quickly identify key information.</p>
-                <div className="pm-exam-guide-mini">... <mark>a recent change may impact the project's scope, schedule, and cost.</mark></div></div></div>
+                <div className="pm-exam-guide-mini" translate="no">... <mark>a recent change may impact the project's scope, schedule, and cost.</mark></div></div></div>
         </section><section className="pm-exam-guide-help"><h2><ListChecks size={23}/>How to Use</h2>
             <ol><li>Select text in the question or scenario and click Highlight (or press H) to mark important words.</li>
                 <li>Enable Strike Through (or press S), then click any option to cross it out.</li>

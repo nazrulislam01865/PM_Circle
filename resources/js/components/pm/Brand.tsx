@@ -50,7 +50,7 @@ export function BrandPresentation({ branding, small = false, iconOnly = false, t
     return <>
         <img src={applicationUrl(artwork)} alt={custom || iconOnly ? branding.name : ''} className={imageClass}
             onError={() => setFailedLogo(source)}/>
-        {!custom && !iconOnly && <span className="pm-brand-copy"><strong>{branding.name}</strong>{!small && tagline && <small>{tagline}</small>}</span>}
+        {!custom && !iconOnly && <span className="pm-brand-copy"><strong>{branding.name}</strong>{!small && tagline && <small translate="no">{tagline}</small>}</span>}
     </>;
 }
 

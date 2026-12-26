@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { applicationUrl } from '@/lib/application-url';
 import { CourseCoverImage } from './CourseCoverImage';
 import { CourseCardSocial } from './CourseCardSocial';
@@ -45,7 +46,7 @@ export function CourseCard({ course, saved, listView = false, saving = false, on
     const access = memberShell?.featureAccess;
     const locked = !memberRouteAllowed(access, course.href) || (!!access && !!course.saveType && !memberCourseAllowed(access, course.accessTier));
     const available = course.available !== false;
-    const duration = course.minutes >= 60 ? `${Math.round(course.minutes / 6) / 10} hours` : `${course.minutes} min`;
+    const duration = course.minutes >= 60 ? tr('{0} hours', [Math.round(course.minutes / 6) / 10]) : tr('{0} min', [course.minutes]);
     const actionIcon: LucideIcon = course.progress > 0 ? CheckCircle2 : Play;
     const ActionIcon = actionIcon;
 

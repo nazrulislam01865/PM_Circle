@@ -35,12 +35,16 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        // Server rendering has no dictionary. It would send English and the browser would redraw it in Bangla.
+        \Inertia\Inertia::disableSsr(fn () => ! config('inertia.ssr.enabled', true) || \App\Support\PageLanguage::current($request) !== config('translation.source'));
+
         // Member navigation is shared on all signed-in pages, including public URLs.
         // Lazy evaluation avoids the dashboard projection for guests and administrators.
 
         return [
             ...parent::share($request),
             'name' => config('app.name'),
+            'language' => \Inertia\Inertia::always(fn () => \App\Support\PageLanguage::current($request)),
             'branding' => \Inertia\Inertia::always(fn () => \App\Support\Admin\SiteBranding::load()),
             'profileResumeImportsVisible' => (bool) config('pmwaypoint.profile_resume_imports_visible', false),
             'growthNewsroomEnabled' => (bool) config('newsletter.enabled'),

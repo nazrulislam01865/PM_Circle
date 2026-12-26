@@ -6,8 +6,10 @@
     $frontendBrand = $component !== '' && !str_starts_with($component, 'admin/')
         && $component !== 'auth/admin-login' && !str_starts_with($component, 'errors/')
         && !request()->is('admin', 'admin/*', 'home/admin', 'home/admin/*');
+    // The administration area and its login stay in English.
+    $pageLanguage = str_starts_with($component, 'admin/') || $component === 'auth/admin-login' ? 'en' : \App\Support\PageLanguage::current(request());
 @endphp
-<html @if($frontendBrand) data-pm-brand="growth" @endif lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-appearance="{{ $appearance ?? 'light' }}" @class(['dark' => ($appearance ?? 'light') == 'dark'])>
+<html @if($frontendBrand) data-pm-brand="growth" @endif lang="{{ $pageLanguage }}" data-appearance="{{ $appearance ?? 'light' }}" @class(['dark' => ($appearance ?? 'light') == 'dark'])>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -48,6 +50,10 @@
         @fonts
 
         @viteReactRefresh
+        {{-- Module scripts run in order, so the dictionary is ready before any page text is read. --}}
+        @if($pageLanguage !== 'en')
+            @vite("resources/js/i18n/{$pageLanguage}.ts")
+        @endif
         {{-- Only the initial anonymous homepage may use the smaller projection. The resolver
              awaits the full stylesheet before resolving any other page. Keep Vite HMR unchanged. --}}
         @php

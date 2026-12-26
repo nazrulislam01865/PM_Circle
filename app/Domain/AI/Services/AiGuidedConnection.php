@@ -18,6 +18,7 @@ final class AiGuidedConnection
         'pmp' => ['label' => 'PMP Exam Simulator', 'operations' => ['pmp_explain', 'pmp_followup']],
         // Saving the writing route also updates the news scan.
         'newsletter' => ['label' => 'Newsletter', 'operations' => ['newsletter_write']],
+        'translation' => ['label' => 'Website translation', 'operations' => ['content_translate']],
         'resume' => ['label' => 'AI Resume Assistant', 'operations' => ['resume_analyze', 'resume_rewrite', 'resume_extract']],
         'interview' => ['label' => 'AI Interview Preparation', 'operations' => ['interview_answer_review']],
     ];

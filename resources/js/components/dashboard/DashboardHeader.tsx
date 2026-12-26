@@ -7,6 +7,7 @@ import { ChevronDown, History, LogOut, Menu, Search, Settings2, UserRound, X } f
 import { useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { DashboardAvatar } from '@/components/dashboard/DashboardAvatar';
+import { LanguageSwitcher } from '@/components/pm/LanguageSwitcher';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 
 /** Member-only actions for the common site header; retains existing search and account routes. */
@@ -63,6 +64,7 @@ export function DashboardHeader({ name, avatar, isDemo, onMenu, compact = false,
         </form>}
         <div className="pm-dash-header-right">
             {showFreeBadge && <Link href={applicationUrl('/membership')} className="pm-header-plan" aria-label="Free account. View plan">Free</Link>}
+            <LanguageSwitcher/>
             <NotificationBell/>
             <button type="button" className="pm-dash-account-button" onClick={() => setMenuOpen(value => !value)} aria-haspopup="menu" aria-expanded={menuOpen} aria-label="Account menu"><DashboardAvatar name={accountName} size={compact ? 32 : 40} demo={isDemo} src={accountAvatar}/><ChevronDown size={17}/></button>
             {menuOpen && <div className="pm-dash-account-menu" role="menu"><Link href={applicationUrl("/settings/profile?view=owner")} role="menuitem" onClick={Link === 'a' ? undefined : () => setMenuOpen(false)}><UserRound size={17}/> My profile</Link>{available('/activity-log') && <Link href={applicationUrl("/activity-log")} role="menuitem" onClick={Link === 'a' ? undefined : () => setMenuOpen(false)}><History size={17}/> Activity Log</Link>}<Link href={applicationUrl("/settings/account")} role="menuitem" onClick={Link === 'a' ? undefined : () => setMenuOpen(false)}><Settings2 size={17}/> Settings</Link><InertiaLink href={applicationUrl("/logout")} method="post" as="button" role="menuitem" onClick={() => { router.flushAll(); setMenuOpen(false); }}><LogOut size={17}/> Log out</InertiaLink></div>}

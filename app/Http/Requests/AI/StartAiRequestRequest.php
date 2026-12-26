@@ -16,7 +16,7 @@ final class StartAiRequestRequest extends FormRequest
         return [
             'client_request_key' => ['required', 'uuid', 'max:120'],
             'feature' => ['required', 'string', Rule::in(array_diff(array_keys(AiFeatureCatalog::FEATURES),
-                ['scenario_generate', 'trend_draft', 'daily_challenge_review', 'newsletter_scan', 'newsletter_write']))],
+                ['scenario_generate', 'trend_draft', 'daily_challenge_review', 'newsletter_scan', 'newsletter_write', AiFeatureCatalog::TRANSLATION]))],
             'subject' => ['sometimes', 'array:attempt_id,question_id,response_id,resume_id,section,draft,resume_facts,resume_context,rewrite_style,job_description,answer_id,answer_revision,course_slug,lesson_key,language,reading_section,focus,selection_start,selection_length,starting_point'],
             'subject.starting_point' => ['required_if:feature,'.CourseStartingPoint::FEATURE, 'prohibited_unless:feature,'.CourseStartingPoint::FEATURE, 'array:level,topic,goal,weekly_hours,access'],
             'subject.starting_point.level' => ['required_with:subject.starting_point', 'string', 'max:120'],

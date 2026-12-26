@@ -56,7 +56,7 @@ final class AiBudgetService
             ['global', $day, $runtime->budget('global_daily_budget_usd')],
             ['feature:'.$feature, $day, $featureLimit === null ? null : (float) $featureLimit],
         ];
-        if (in_array($feature, ['scenario_generate', 'trend_draft', 'newsletter_scan', 'newsletter_write'], true)) {
+        if (in_array($feature, ['scenario_generate', 'trend_draft', 'newsletter_scan', 'newsletter_write', AiFeatureCatalog::TRANSLATION], true)) {
             $limits[] = ['editorial', $day, $runtime->budget('editorial_budget_usd')];
         }
         if ($feature === 'trend_draft') {

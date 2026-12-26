@@ -1,0 +1,36 @@
+.pm-language-switcher {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: var(--s1, .25rem);
+    min-height: var(--control-touch, 2.75rem);
+    padding: 0 var(--s2, .5rem);
+    border: 0;
+    border-radius: .5rem;
+    background: transparent;
+    color: inherit;
+    font-family: var(--font-ui);
+    font-size: var(--text-sm);
+    font-weight: var(--semibold);
+    line-height: var(--line-ui);
+    white-space: nowrap;
+    cursor: pointer;
+}
+.pm-language-switcher:hover { text-decoration: underline; }
+.pm-language-switcher:focus-visible { outline: 3px solid var(--focus, currentColor); outline-offset: 2px; }
+.pm-language-switcher:disabled { opacity: .6; cursor: progress; }
+
+/* Bengali letters reach further above and below the line, and must not be squeezed together. */
+html[lang="bn"] :is(h1, h2, h3, h4, h5, h6) { letter-spacing: 0; line-height: var(--line-h5); }
+
+/* A phone header has room for one row: the logo symbol, search, language, sign in and join. */
+@media (max-width: 520px) {
+    .pm-language-switcher { min-width: var(--control-touch, 2.75rem); padding-inline: var(--s1, .25rem); }
+    .pm-language-switcher svg { display: none; }
+    .pm-home-v2-shell .pm-prototype-guest-header .pm-brand-copy,
+    .pm-home-v2-shell .pm-prototype-policy-wordmark .pm-prototype-compact-wordmark { display: none; }
+    .pm-home-v2-shell .pm-prototype-policy-wordmark .pm-v2-header-inner > .pm-brand { display: inline-flex; }
+    /* The sign-in and sign-up cards already link to each other. */
+    .growth-ui .growth-auth-actions > .btn.outline { display: none; }
+}

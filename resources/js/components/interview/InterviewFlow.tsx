@@ -31,12 +31,12 @@ export function Feedback({ evaluation }: { evaluation: Evaluation }) {
             <div><h3>AI answer feedback</h3><p className="pm-if-note">Overall score</p></div>
             <strong className="pm-if-score">{scoreLabel(evaluation.score)}<small>/10</small></strong>
         </div>
-        <p className="pm-if-feedback-summary">{evaluation.summary}</p>
+        <p className="pm-if-feedback-summary" translate="no">{evaluation.summary}</p>
         <div className="pm-if-feedback-metrics">{criteria.map(([key, label]) => <div key={key} className="pm-if-feedback-metric"><div className="pm-if-between"><strong>{label}</strong><span>{evaluation.criteria[key].points}/10</span></div><InterviewProgress value={evaluation.criteria[key].points}/></div>)}</div>
-        {evaluation.strengths.length > 0 && <div className="pm-if-feedback-section"><h4>Strengths</h4><ul>{evaluation.strengths.map((item, i) => <li key={i}>{item}</li>)}</ul></div>}
-        <div className="pm-if-feedback-section"><h4><Lightbulb size={18} aria-hidden="true"/> Suggestions for improvement</h4><ul>{evaluation.improvements.map((item, i) => <li key={i}>{item}</li>)}</ul></div>
-        <details className="pm-if-feedback-detail"><summary>Score breakdown <ChevronDown size={16} aria-hidden="true"/></summary><div>{criteria.map(([key, label]) => <div key={key} className="pm-if-item"><div className="pm-if-between"><strong>{label}</strong><strong>{evaluation.criteria[key].points}/10</strong></div><p>{evaluation.criteria[key].evidence}</p></div>)}</div></details>
-        <details className="pm-if-feedback-detail"><summary>Suggested answer outline <ChevronDown size={16} aria-hidden="true"/></summary><p className="pm-if-answer-text">{evaluation.suggested_answer}</p></details>
+        {evaluation.strengths.length > 0 && <div className="pm-if-feedback-section"><h4>Strengths</h4><ul>{evaluation.strengths.map((item, i) => <li key={i} translate="no">{item}</li>)}</ul></div>}
+        <div className="pm-if-feedback-section"><h4><Lightbulb size={18} aria-hidden="true"/> Suggestions for improvement</h4><ul>{evaluation.improvements.map((item, i) => <li key={i} translate="no">{item}</li>)}</ul></div>
+        <details className="pm-if-feedback-detail"><summary>Score breakdown <ChevronDown size={16} aria-hidden="true"/></summary><div>{criteria.map(([key, label]) => <div key={key} className="pm-if-item"><div className="pm-if-between"><strong>{label}</strong><strong>{evaluation.criteria[key].points}/10</strong></div><p translate="no">{evaluation.criteria[key].evidence}</p></div>)}</div></details>
+        <details className="pm-if-feedback-detail"><summary>Suggested answer outline <ChevronDown size={16} aria-hidden="true"/></summary><p className="pm-if-answer-text" translate="no">{evaluation.suggested_answer}</p></details>
         <p className="pm-if-note">AI scores are educational feedback, not a hiring decision.</p>
     </section>;
 }

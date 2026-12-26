@@ -18,13 +18,13 @@ export function InterviewFeedback({ evaluation, onRetry, onBack, onNext, last, b
     };
     return <div className="pm-interview-feedback">
         <div className="pm-interview-feedback-grid"><div className="pm-interview-feedback-left">
-            <div className="pm-interview-eval-summary"><InterviewDonut score={evaluation.score}/><div><h2>AI Evaluation</h2><span className="pm-interview-status is-good"><CheckCircle2 size={16}/>{evaluation.score >= 8 ? 'Good Answer' : evaluation.score >= 6 ? 'Developing Answer' : 'Needs Improvement'}</span><p>{evaluation.summary}</p></div></div>
+            <div className="pm-interview-eval-summary"><InterviewDonut score={evaluation.score}/><div><h2>AI Evaluation</h2><span className="pm-interview-status is-good"><CheckCircle2 size={16}/>{evaluation.score >= 8 ? 'Good Answer' : evaluation.score >= 6 ? 'Developing Answer' : 'Needs Improvement'}</span><p translate="no">{evaluation.summary}</p></div></div>
             <InterviewCard title="Score Breakdown" icon={<Target size={20}/>}><div className="pm-interview-breakdown">{responseBreakdown(evaluation).map(row => <div key={row.label}><span>{row.label}</span><InterviewProgress value={row.score}/><strong>{row.score.toFixed(1)} / 10</strong></div>)}</div></InterviewCard>
         </div><div className="pm-interview-feedback-right">
             <FeedbackList kind="strength" title="Strengths" items={evaluation.strengths}/>
             <FeedbackList kind="improvement" title="Areas for Improvement" items={evaluation.improvements}/>
         </div></div>
-        <section className="pm-interview-suggestion"><div className="pm-interview-suggestion-head"><h3><Lightbulb size={19}/>AI Suggested Answer</h3><button type="button" onClick={() => void copy()}><ClipboardCopy size={16}/>{copied ? 'Copied' : 'Copy'}</button></div><p>{evaluation.suggested_answer}</p></section>
+        <section className="pm-interview-suggestion"><div className="pm-interview-suggestion-head"><h3><Lightbulb size={19}/>AI Suggested Answer</h3><button type="button" onClick={() => void copy()}><ClipboardCopy size={16}/>{copied ? 'Copied' : 'Copy'}</button></div><p translate="no">{evaluation.suggested_answer}</p></section>
         <div className="pm-interview-feedback-actions"><button type="button" className="pm-button pm-button-outline" onClick={onRetry} disabled={busy}><RotateCcw size={18}/>Try Again</button>
             <div><button type="button" className="pm-button pm-button-outline" onClick={onBack}><ArrowLeft size={17}/>Back to Question</button><button type="button" className="pm-button" disabled={busy} onClick={onNext}>{last ? 'View My Results' : 'Next Question'}<ArrowRight size={18}/></button></div>
         </div>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { SocialShareDialog } from '@/components/pm/SocialShareDialog';
 import { demoCourseHref } from '@/types/learning';
 import { applicationUrl } from '@/lib/application-url';
@@ -42,7 +43,7 @@ export function PublicCourseDetail(props: Props) {
     const canRead = isMember && enrolled && eligible;
     const goals = course.objectives?.length ? course.objectives : course.lessons.map(lesson => lesson.title);
     const sections = course.outline?.length ? course.outline : course.lessons.map(lesson => ({ title: lesson.title, topics: [lesson.title], summary: undefined }));
-    const duration = course.minutes > 0 ? `${Number((course.minutes / 60).toFixed(1))} ${course.minutes === 60 ? 'hour' : 'hours'}` : 'Self-paced';
+    const duration = course.minutes > 0 ? (course.minutes === 60 ? tr('{0} hour', [1]) : tr('{0} hours', [Number((course.minutes / 60).toFixed(1))])) : tr('Self-paced');
     const cover = course.coverUrl;
 
     return <div className="pm-course-public" id="course-details">

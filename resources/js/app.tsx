@@ -18,6 +18,11 @@ initializeTheme();
 // Sync only on navigation, not prefetch, to keep the admin boundary intact.
 if (typeof document !== 'undefined') {
     router.on('navigate', ({ detail: { page } }) => {
+        // The dictionary is chosen when the page loads. A changed choice, or the English admin area, needs a new load.
+        if (page.props.language && page.component !== 'auth/admin-login' && page.props.language !== document.documentElement.lang) {
+            window.location.reload();
+            return;
+        }
         const path = new URL(page.url, window.location.origin).pathname;
         const frontend = !page.component.startsWith('admin/') && !page.component.startsWith('errors/')
             && page.component !== 'auth/admin-login' && !/^\/(?:home\/)?admin(?:\/|$)/.test(path);

@@ -74,6 +74,12 @@ final class PostModerationController extends Controller
             'reportTab' => $tab,
             'kind' => $kind,
             'perPage' => $perPage,
+            // Every work queue, whichever tab is open; unaffected by the list filters.
+            'pendingCounts' => [
+                'pending' => DB::table('post_reports')->where('status', 'pending')->count(),
+                'posts' => Post::query()->where('status', 'pending_review')->count(),
+                'comments' => Comment::query()->where('check_status', 'pending_review')->count(),
+            ],
             'search' => $search = trim((string) $request->query('search', '')),
             'members' => $tab === 'members' ? \App\Models\User::query()->where('is_admin', false)
                 ->when($search !== '', fn ($q) => $q->where(fn ($match) => $match->where('name', 'like', '%'.addcslashes($search, '%_').'%')->orWhere('email', 'like', '%'.addcslashes($search, '%_').'%')))

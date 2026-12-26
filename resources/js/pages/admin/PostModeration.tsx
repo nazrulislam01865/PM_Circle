@@ -15,7 +15,7 @@ type PendingComment = { id: number; post_id: number; author_name: string; body: 
 type Page<T> = { data: T[]; total: number; from: number | null; to: number | null; current_page: number; last_page: number; first_page_url: string; links: { label: string; url: string | null; active: boolean }[] };
 type Queue = 'pending' | 'resolved' | 'posts' | 'comments' | 'archived' | 'members';
 type Kind = 'all' | 'post' | 'comment';
-type Props = { search: string; members: Page<Member> | null; reportTab: Queue; kind: Kind; perPage: number; pendingComments: Page<PendingComment> | null; reports: Page<Report> | null; pendingPosts: Page<Pending> | null };
+type Props = { search: string; members: Page<Member> | null; reportTab: Queue; kind: Kind; perPage: number; pendingComments: Page<PendingComment> | null; reports: Page<Report> | null; pendingPosts: Page<Pending> | null; pendingCounts: Partial<Record<Queue, number>> };
 type Decision = 'approve' | 'reject';
 type ReviewItem = { id: number; kind: 'post' | 'comment'; title: string; body: string | null; author: string; date: string; image: string | null; context: string; report?: Report; safetyReason?: string | null };
 
@@ -51,7 +51,7 @@ function commentItem(comment: PendingComment): ReviewItem {
     return { id: comment.id, kind: 'comment', title: comment.body?.trim() || 'Comment attachment', body: comment.body, author: comment.author_name, date: comment.created_at, image: comment.has_image ? `/admin/comment-reviews/${comment.id}/media` : null, context: `Post #${comment.post_id}`, safetyReason: comment.reason };
 }
 
-export default function PostModeration({ reports, reportTab: queue, kind, perPage, pendingPosts, pendingComments, members, search }: Props) {
+export default function PostModeration({ reports, reportTab: queue, kind, perPage, pendingPosts, pendingComments, members, search, pendingCounts }: Props) {
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState('');
     const [navigating, setNavigating] = useState(false);
@@ -66,7 +66,7 @@ export default function PostModeration({ reports, reportTab: queue, kind, perPag
         <div className="pm-moderation-workspace">
             <nav className="pm-moderation-tabs" aria-label="Moderation queues">
                 {queues.map(({ key, label, icon: Icon }) => {
-                    const content = <><Icon size={18} aria-hidden="true"/><span>{label}</span>{queue === key && (members ?? pagination) && <span className="pm-moderation-count">{(members ?? pagination)?.total}</span>}</>;
+                    const content = <><Icon size={18} aria-hidden="true"/><span>{label}</span>{Boolean(pendingCounts[key]) && <span className="pm-moderation-count">{pendingCounts[key]}</span>}</>;
                     const className = `pm-moderation-tab${queue === key ? ' is-active' : ''}`;
                     return busy || navigating || queue === key ? <button key={key} type="button" disabled={busy || navigating} className={className} aria-current={queue === key ? 'page' : undefined}>{content}</button> : <Link key={key} href={applicationUrl(href(key, 'all'))} className={className}>{content}</Link>;
                 })}

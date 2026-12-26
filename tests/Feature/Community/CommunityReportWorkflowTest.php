@@ -215,6 +215,33 @@ final class CommunityReportWorkflowTest extends TestCase
         $this->actingAs($reporter)->get("/posts/{$posts[0]->id}")->assertOk();
     }
 
+    public function test_every_work_queue_count_is_returned_on_every_tab_and_updates_after_decisions(): void
+    {
+        $author = User::factory()->create(['onboarding_step' => 3]);
+        $admin = User::factory()->create(['onboarding_step' => 3, 'is_admin' => true, 'status' => 'active']);
+        $published = Post::create(['author_id' => $author->id, 'body' => 'Reported post', 'status' => 'published', 'visibility' => 'public', 'published_at' => now()]);
+        $waiting = Post::create(['author_id' => $author->id, 'body' => 'Waiting post', 'status' => 'pending_review', 'visibility' => 'public']);
+        $comment = Comment::create(['post_id' => $published->id, 'author_id' => $author->id, 'body' => 'Waiting comment']);
+        $comment->forceFill(['check_status' => 'pending_review'])->save();
+        foreach (User::factory()->count(2)->create() as $reporter) {
+            DB::table('post_reports')->insert(['post_id' => $published->id, 'reporter_id' => $reporter->id, 'reason' => 'spam', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
+        }
+
+        $this->actingAs($admin);
+        foreach (['pending', 'resolved', 'posts', 'comments', 'archived', 'members'] as $tab) {
+            // List filters and page size must not narrow the attention counts.
+            $this->get("/admin/post-reports?tab={$tab}&kind=comment&per_page=10")->assertOk()->assertInertia(fn (Assert $page) => $page
+                ->where('pendingCounts', ['pending' => 2, 'posts' => 1, 'comments' => 1]));
+        }
+
+        $reportId = DB::table('post_reports')->value('id');
+        $this->patch("/admin/post-reports/{$reportId}", ['decision' => 'dismiss_report', 'decision_reason' => 'No violation found.'])->assertRedirect();
+        $this->post("/admin/post-reviews/{$waiting->id}", ['decision' => 'approve'])->assertRedirect();
+        $this->post("/admin/comment-reviews/{$comment->id}", ['decision' => 'approve'])->assertRedirect();
+        $this->get('/admin/post-reports')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('pendingCounts', ['pending' => 0, 'posts' => 0, 'comments' => 0]));
+    }
+
     public function test_owner_can_delete_private_post_and_other_member_cannot_see_it(): void
     {
         $owner = User::factory()->create(['onboarding_step' => 3]);

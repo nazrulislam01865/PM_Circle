@@ -806,3 +806,45 @@
         margin: 0 0 0.5rem;
     }
 }
+
+/* The review shows the entire saved image, including non-widescreen covers. */
+.pm-acs .pm-acs-course-cover {
+    display: block;
+    max-width: 100%;
+    max-height: 20rem;
+    width: auto;
+    height: auto;
+    margin-bottom: 0.5rem;
+    border-radius: var(--pm-acs-radius-control);
+}
+
+/* Separate disclosure and review controls: keyboard users can choose either without opening the other. */
+.pm-acs .pm-acs-review-heading,
+.pm-acs .pm-acs-review-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+.pm-acs .pm-acs-review-heading {
+    padding: 0.55rem 0.7rem;
+    flex-wrap: wrap;
+}
+.pm-acs .pm-acs-review-toggle {
+    flex: 1 1 16rem;
+    min-width: 0;
+    min-height: 2.75rem;
+    text-align: start;
+}
+.pm-acs .pm-acs-review-toggle > span:first-child {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.pm-acs .pm-acs-review-toggle small {
+    display: block;
+    color: var(--pm-acs-lesson-meta);
+    font-size: var(--pm-acs-text-lesson-meta);
+}
+.pm-acs .pm-acs-review-action {
+    margin-inline-start: auto;
+}

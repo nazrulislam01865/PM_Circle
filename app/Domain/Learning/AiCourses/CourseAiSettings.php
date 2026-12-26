@@ -50,6 +50,7 @@ final class CourseAiSettings
             'models' => array_map(fn (string $value): array => ['value' => $value, 'label' => $value], $this->models()),
             'gatewayEnabled' => (bool) config('pm-ai.enabled'), 'providerConfigured' => $this->providerConfigured($model),
             'connection' => $this->connection(requireEnabled: false),
+            'cover' => app(CourseCoverSettings::class)->props($settings),
             'maxLessons' => $settings->max_lessons, 'maxTokens' => $settings->max_tokens, 'retries' => $settings->retries,
             'timeoutSeconds' => (int) config('pm-ai.course_authoring_timeout_seconds', 50), 'aiSetupHref' => self::AI_SETUP_HREF,
         ];

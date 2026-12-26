@@ -351,8 +351,8 @@ function BriefForm({
                 />
                 <p className="pm-acs-small">
                     Lesson format: reading, key takeaways, practice, cue card
-                    and a quiz with an explained answer. Visual aids are a brief
-                    for the author and reviewer, not generated assets.
+                    and a quiz with an explained answer. When course covers are enabled,
+                    the image model uses this brief and the saved lesson plan to create the cover.
                 </p>
             </AcsCard>
             <AcsCard title="3. Lesson plan">

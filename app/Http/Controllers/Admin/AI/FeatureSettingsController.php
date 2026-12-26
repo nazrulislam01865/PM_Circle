@@ -7,6 +7,7 @@ use App\Domain\AI\Services\AiFeatureCatalog;
 use App\Domain\AI\Services\AiFeatureRouting;
 use App\Domain\AI\Services\FeatureConnectionStatus;
 use App\Domain\Learning\AiCourses\CourseAiSettings;
+use App\Domain\Learning\AiCourses\CourseCoverSettings;
 use App\Http\Controllers\Controller;
 use App\Services\Exam\PmpExamSettings;
 use App\Support\Admin\StaffAccess;
@@ -92,6 +93,18 @@ final class FeatureSettingsController extends Controller
     public function updateCourseGeneration(Request $request, AiAdminAccess $access, CourseAiSettings $courseAi): RedirectResponse
     {
         abort_unless($this->canConfigureCourseGeneration($request, $access), 403);
+        if ($request->input('scope') === 'course_cover') {
+            $data = $request->validate([
+                'cover_enabled' => ['required', 'boolean'],
+                'cover_model' => ['nullable', 'string', 'max:80'],
+                'cover_size' => ['nullable', 'string', 'max:20'],
+                'cover_credential_id' => ['nullable', 'integer', 'min:1'],
+                'cover_guidance' => ['nullable', 'string', 'max:1000'],
+            ]);
+            app(CourseCoverSettings::class)->save($data, $request->user()->id, $access);
+            return back()->with('status', 'Course cover settings saved.');
+        }
+
         $data = $request->validate([
             'enabled' => ['required', 'boolean'],
             'model' => ['nullable', 'string', 'max:120'],
@@ -108,6 +121,16 @@ final class FeatureSettingsController extends Controller
     public function testCourseGeneration(Request $request, AiAdminAccess $access, CourseAiSettings $courseAi): RedirectResponse
     {
         abort_unless($this->canConfigureCourseGeneration($request, $access), 403);
+        if ($request->input('scope') === 'course_cover') {
+            $data = $request->validate([
+                'cover_model' => ['required', 'string', 'max:80'],
+                'cover_size' => ['required', 'string', 'max:20'],
+                'cover_credential_id' => ['required', 'integer', 'min:1'],
+            ]);
+            app(CourseCoverSettings::class)->test($data, $request->user()->id, $access);
+            return back()->with('status', 'Exact course-cover image connection verified.');
+        }
+
         $selection = $request->validate(['stage' => ['sometimes', 'required', Rule::in(AiFeatureCatalog::COURSE_AUTHORING)]]);
         $stage = $selection['stage'] ?? AiFeatureCatalog::COURSE_OUTLINE;
         try {

@@ -164,6 +164,8 @@ return [
         'admin.ai-courses.settings.update' => 'courses.manage',
         'admin.ai-courses.workspace' => 'courses.view',
         'admin.ai-courses.brief.update' => 'courses.edit_all',
+        'admin.ai-courses.cover.generate' => 'courses.create',
+        'admin.ai-courses.cover.preview' => 'courses.view',
         'admin.ai-courses.outline.generate' => 'courses.create',
         'admin.ai-courses.lessons.store' => 'courses.edit_all',
         'admin.ai-courses.lessons.update' => 'courses.edit_all',

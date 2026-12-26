@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\AI\CareerTrendWorkspaceController;
 use App\Http\Controllers\Admin\AI\FeatureSettingsController;
 use App\Http\Controllers\Admin\AI\MemberPeriodLimitController;
 use App\Http\Controllers\Admin\AiCourses\AiCourseDraftController;
+use App\Http\Controllers\Admin\AiCourses\AiCourseCoverController;
 use App\Http\Controllers\Admin\AiCourses\AiCourseGenerationController;
 use App\Http\Controllers\Admin\AiCourses\AiCourseLessonController;
 use App\Http\Controllers\Admin\AiCourses\AiCoursePagesController;
@@ -270,6 +271,8 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix(ApplicationPath::ADM
         Route::put('/settings', [$drafts, 'settings'])->middleware($courseEdit)->name('settings.update');
         Route::get('/{draft}/{step?}', [$pages, 'workspace'])->whereNumber(['draft', 'step'])->name('workspace');
         Route::put('/{draft}/brief', [$drafts, 'updateBrief'])->whereNumber('draft')->middleware($courseEdit)->name('brief.update');
+        Route::post('/{draft}/cover', [AiCourseCoverController::class, 'generate'])->whereNumber('draft')->middleware($courseGenerate)->name('cover.generate');
+        Route::get('/{draft}/cover', [AiCourseCoverController::class, 'preview'])->whereNumber('draft')->name('cover.preview');
         Route::post('/{draft}/outline', [$generation, 'outline'])->whereNumber('draft')->middleware($courseGenerate)->name('outline.generate');
         Route::post('/{draft}/lessons', [$lessons, 'store'])->whereNumber('draft')->middleware($courseEdit)->name('lessons.store');
         Route::put('/{draft}/lessons/{lesson}', [$lessons, 'update'])->whereNumber(['draft', 'lesson'])->scopeBindings()->middleware($courseEdit)->name('lessons.update');

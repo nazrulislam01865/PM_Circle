@@ -2,12 +2,14 @@
 
 namespace App\Domain\Learning\AiCourses;
 
+use App\Domain\AI\Services\AiAdminAccess;
 use App\Models\AiCourseDraft;
 use App\Models\AiCourseJob;
 use App\Models\AiCourseLesson;
 use App\Models\AiCourseRelease;
 use App\Models\AiCourseSettings;
 use App\Models\LearningCourse;
+use App\Support\Admin\StaffAccess;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -63,6 +65,7 @@ final class AiCoursePresenter
             ],
             'lessons' => $lessons->map(fn (AiCourseLesson $lesson): array => $this->lesson($lesson))->values()->all(),
             'qa' => $qa ? ['passing' => (bool) ($qa['passing'] ?? false), 'current' => $current, 'issues' => $qa['issues'] ?? [], 'checkedAt' => (string) ($qa['checked_at'] ?? '')] : null,
+            'cover' => $this->cover($draft, $lessons),
             'latestJob' => $job ? $this->job($job) : null,
             'briefComplete' => CourseBriefService::complete($draft),
             'canSubmit' => in_array($draft->stage, ['draft', 'outline', 'lessons'], true) && $blockers === [],
@@ -72,6 +75,47 @@ final class AiCoursePresenter
             'category' => CoursePublisher::category($draft),
             'categoriesHref' => route('admin.master-data.index', [], false),
         ];
+    }
+
+    /** @return array<string, mixed> */
+    private function cover(AiCourseDraft $draft, Collection $lessons): array
+    {
+        $state = CourseCoverWorkflow::state($draft);
+        $version = $state === 'ready' ? CourseCoverAsset::version($draft) : null;
+        $user = request()->user();
+        $enabled = (bool) AiCourseSettings::current()->cover_enabled;
+
+        return [
+            'status' => $state,
+            'enabled' => $enabled,
+            'required' => CourseCoverWorkflow::required($draft),
+            'version' => $version,
+            'previewUrl' => $version === null ? null : route('admin.ai-courses.cover.preview', ['draft' => $draft->id, 'v' => $version], false),
+            'generateUrl' => route('admin.ai-courses.cover.generate', $draft->id, false),
+            'canGenerate' => $enabled && StaffAccess::allows($user, 'courses.create') && CourseAccess::canEdit($user, $draft)
+                && in_array($draft->stage, ['draft', 'outline', 'lessons', 'in_review'], true) && CourseStage::progress($draft, $lessons, 3)['maxStep'] >= 3,
+            'setupHref' => $user && StaffAccess::allows($user, 'courses.manage') && StaffAccess::allows($user, 'ai_workspace.manage')
+                && app(AiAdminAccess::class)->allows($user, 'ai.manage_features') ? route('admin.ai.course-assistant-settings.index', [], false).'#course-cover' : null,
+            'error' => match ($state) {
+                'stale' => 'The cover no longer matches this course or its saved file is missing. Generate a fresh cover.',
+                'unknown' => 'The provider outcome is unconfirmed. Check the AI request before requesting another image.',
+                'failed' => self::coverFailure((string) $draft->cover_error_code),
+                default => null,
+            },
+        ];
+    }
+
+    /** Provider error bodies and saved credentials must never become screen props. */
+    private static function coverFailure(string $code): string
+    {
+        if (str_contains($code, 'BUDGET') || str_contains($code, 'QUOTA') || str_contains($code, 'COST')) {
+            return 'The image budget or provider quota was reached. Check the limits in Course AI Setup.';
+        }
+        if (str_contains($code, 'MODEL') || str_contains($code, 'CREDENTIAL') || str_contains($code, 'CONFIGURED') || str_contains($code, 'DISABLED')) {
+            return 'Check the selected image model, connection and enable switch in Course AI Setup.';
+        }
+
+        return 'Cover generation did not finish. Check Course AI Setup before trying again.';
     }
 
     /** @return array<string, mixed> */

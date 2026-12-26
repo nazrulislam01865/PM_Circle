@@ -157,7 +157,21 @@ export interface AcsDraftSummary {
     analyticsHref?: string | null;
 }
 
+export interface AcsCourseCover {
+    status: 'missing' | 'queued' | 'running' | 'ready' | 'stale' | 'failed' | 'unknown';
+    required: boolean;
+    enabled: boolean;
+    canGenerate: boolean;
+    setupHref: string | null;
+    previewUrl: string | null;
+    generateUrl: string;
+    error: string | null;
+    /** Opaque revision of the image a reviewer saw, not a storage path. */
+    version: string | null;
+}
+
 export interface AcsDraft extends AcsDraftSummary {
+    cover?: AcsCourseCover;
     topic: string;
     level: AcsLevel;
     audience: string;
@@ -210,7 +224,23 @@ export interface AcsConnection {
 export type AcsConnectionStatus = AcsConnection['status'];
 
 /** Courses → AI settings: course generation configuration (contract round 2). */
+export interface AcsCourseCoverSettings {
+    enabled: boolean;
+    model: string;
+    size: string;
+    credential_id: number | null;
+    guidance: string;
+    configured: boolean;
+    status: string;
+    verified: boolean;
+    testedAt: string | null;
+    models: (AcsOption & { disabled: boolean; custom_size: boolean })[];
+    sizes: string[];
+    credentials: AcsOption[];
+}
+
 export interface AcsCourseGeneration {
+    cover?: AcsCourseCoverSettings;
     enabled: boolean;
     model: string;
     models: AcsOption[];

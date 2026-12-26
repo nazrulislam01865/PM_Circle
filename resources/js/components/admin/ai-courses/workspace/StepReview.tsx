@@ -1,5 +1,5 @@
 import { router, useForm } from '@inertiajs/react';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { AcsCheck, AcsForm } from '../AcsField';
 import { AcsLessonEditor } from '../AcsLessonEditor';
 import { AcsLessonPreview } from '../AcsLessonPreview';
@@ -14,6 +14,7 @@ import {
     AcsState,
 } from '../AcsPrimitives';
 import { acsPaths, acsUrl } from '../routes';
+import { coverReady } from './cover-state';
 import { stay, type WorkspaceStepProps } from './types';
 
 /** Step 4: edit and preview each lesson, mark lessons reviewed, send to review and approve. */
@@ -22,23 +23,36 @@ export function StepReview({
     permissions,
     options,
     resetWarning,
+    previewedCover,
 }: WorkspaceStepProps) {
     const [busyLesson, setBusyLesson] = useState<number | null>(null);
     const [submitting, setSubmitting] = useState(false);
-    const approval = useForm({ confirm_facts: false, confirm_learner: false });
+    const lessonRequest = useRef(false);
+    const [lessonError, setLessonError] = useState('');
+    const approval = useForm({ confirm_facts: false, confirm_learner: false, cover_version: null as string | null });
+    const approvalError = Object.values(approval.errors)[0];
+    const currentCover = draft.cover?.version ?? null;
+    const canCheckCover = !draft.cover?.required || (coverReady(draft.cover) && previewedCover === currentCover);
+    const learnerChecked = approval.data.confirm_learner && canCheckCover &&
+        (!draft.cover?.required || approval.data.cover_version === currentCover);
     const checkFailed = !!draft.qa?.current && !draft.qa.passing;
     const editable = ['draft', 'outline', 'lessons'].includes(draft.stage);
 
-    const toggleReview = (lesson: number) =>
+    const toggleReview = (lesson: number) => {
+        if (lessonRequest.current) return;
+        lessonRequest.current = true;
+        setBusyLesson(lesson);
+        setLessonError('');
         router.post(
             acsUrl.lessonReview(draft.id, lesson),
             {},
             {
                 ...stay,
-                onStart: () => setBusyLesson(lesson),
-                onFinish: () => setBusyLesson(null),
+                onError: (errors) => setLessonError(String(errors.review ?? Object.values(errors)[0] ?? 'Could not update the lesson review.')),
+                onFinish: () => { lessonRequest.current = false; setBusyLesson(null); },
             },
         );
+    };
     const submit = () =>
         router.post(
             acsUrl.submit(draft.id),
@@ -54,7 +68,7 @@ export function StepReview({
         if (
             !draft.canApprove ||
             !approval.data.confirm_facts ||
-            !approval.data.confirm_learner
+            !learnerChecked
         )
             return;
         approval.post(acsUrl.approve(draft.id), { preserveScroll: true });
@@ -72,7 +86,16 @@ export function StepReview({
             </p>
             {draft.lessons.length ? (
                 draft.lessons.map((lesson) => (
-                    <AcsLessonRow key={lesson.id} lesson={lesson}>
+                    <AcsLessonRow key={lesson.id} lesson={lesson}
+                        action={lesson.content && lesson.outcome.trim() && !lesson.starter &&
+                            permissions.canReview && draft.stage !== 'published' && (
+                            <AcsButton variant={lesson.reviewed ? 'outline' : 'primary'}
+                                disabled={busyLesson !== null}
+                                aria-label={`${lesson.reviewed ? 'Reopen review for' : 'Mark reviewed:'} ${lesson.title}`}
+                                onClick={() => toggleReview(lesson.id)}>
+                                {busyLesson === lesson.id ? 'Saving…' : lesson.reviewed ? 'Reopen review' : 'Mark reviewed'}
+                            </AcsButton>
+                        )}>
                         {permissions.canEdit && (
                             <AcsLessonEditor
                                 key={`${lesson.id}-${JSON.stringify(lesson.content)}`}
@@ -96,31 +119,12 @@ export function StepReview({
                             lesson={lesson}
                             questionTypes={options.questionTypes}
                         />
-                        {lesson.content &&
-                            !lesson.starter &&
-                            permissions.canReview &&
-                            draft.stage !== 'published' && (
-                                <AcsActions>
-                                    <AcsButton
-                                        variant={
-                                            lesson.reviewed
-                                                ? 'outline'
-                                                : 'primary'
-                                        }
-                                        disabled={busyLesson === lesson.id}
-                                        onClick={() => toggleReview(lesson.id)}
-                                    >
-                                        {lesson.reviewed
-                                            ? 'Reopen lesson review'
-                                            : 'Mark lesson reviewed'}
-                                    </AcsButton>
-                                </AcsActions>
-                            )}
                     </AcsLessonRow>
                 ))
             ) : (
                 <p>No lessons to review.</p>
             )}
+            {lessonError && <AcsState tone="warning" role="alert">{lessonError}</AcsState>}
             {editable && checkFailed && <AcsIssues qa={draft.qa} />}
             {editable &&
                 !draft.canSubmit &&
@@ -172,16 +176,22 @@ export function StepReview({
                     <AcsCheck
                         name="access"
                         required
-                        checked={approval.data.confirm_learner}
-                        onChange={(event) =>
-                            approval.setData(
-                                'confirm_learner',
-                                event.target.checked,
-                            )
-                        }
+                        disabled={!canCheckCover}
+                        checked={learnerChecked}
+                        onChange={(event) => approval.setData({
+                            ...approval.data,
+                            confirm_learner: event.target.checked,
+                            cover_version: event.target.checked && draft.cover?.required ? currentCover : null,
+                        })}
                     >
-                        I checked the course plan and learner experience.
+                        {draft.cover?.required
+                            ? 'I checked the course plan, learner experience and that the cover matches this course.'
+                            : 'I checked the course plan and learner experience.'}
                     </AcsCheck>
+                    {!canCheckCover && <AcsState tone="warning" role="status">Review the ready cover above before approving this course.</AcsState>}
+                    {approvalError && <AcsState tone="warning" role="alert">
+                        {approvalError}{' '}<AcsButton onClick={() => router.reload({ only: ['draft'] })}>Refresh review</AcsButton>
+                    </AcsState>}
                     <AcsActions>
                         <AcsButton
                             type="submit"
@@ -189,7 +199,7 @@ export function StepReview({
                             disabled={
                                 !draft.canApprove ||
                                 !approval.data.confirm_facts ||
-                                !approval.data.confirm_learner ||
+                                !learnerChecked ||
                                 approval.processing
                             }
                         >

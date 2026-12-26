@@ -13,6 +13,7 @@ use App\Services\Learning\CourseSlugAllocator;
 use App\Services\Learning\CourseWorkbookMapper;
 use App\Support\Admin\CourseMasterData;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -53,83 +54,128 @@ final class CoursePublisher
             throw ValidationException::withMessages(['publish' => self::DISABLED]);
         }
 
-        return DB::transaction(function () use ($draft, $user, $category): AiCourseRelease {
-            $draft = AiCourseDraft::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
-            $lessons = $draft->lessons()->lockForUpdate()->get();
-            if ($draft->stage !== 'approved' || $lessons->isEmpty() || $lessons->contains(fn (AiCourseLesson $lesson): bool => $lesson->reviewed_at === null)) {
-                throw ValidationException::withMessages(['publish' => 'Only an approved course with every lesson reviewed can be published.']);
-            }
-            if (CourseStage::progress($draft, $lessons)['maxStep'] < 5) {
-                throw ValidationException::withMessages(['publish' => 'This approval is no longer current. Reopen the draft, run the structure test and approve the current lessons before publishing.']);
-            }
-            if ($draft->releases()->count() >= AiCourseOptions::MAX_RELEASES) {
-                throw ValidationException::withMessages(['publish' => 'Release storage for this course is full.']);
-            }
-            $choices = CourseMasterData::values();
-            $access = AiCourseOptions::TIER_ACCESS[$draft->tier] ?? null;
-            $category = $category !== null && trim($category) !== '' ? trim($category) : self::category($draft);
-            if ($category === null || ! in_array($category, $choices['course_category'], true)) {
-                throw ValidationException::withMessages(['publish' => self::CATEGORY_ERROR]);
-            }
-            if (! in_array($access, array_intersect($choices['course_access'], ['free', 'paid', 'pro']), true)) {
-                throw ValidationException::withMessages(['publish' => "The {$draft->tier} access plan is not an active course membership option."]);
-            }
-            $course = $draft->learning_course_id ? LearningCourse::withTrashed()->whereKey($draft->learning_course_id)->lockForUpdate()->first() : null;
-            if ($course?->trashed()) {
-                throw ValidationException::withMessages(['publish' => 'The course published from this draft was deleted from the course library. Restore it or start a new draft.']);
-            }
-            $data = $this->courseData($draft, array_values($lessons->all()), $access, $category);
-            $validator = Validator::make($data, SaveLearningCourseRequest::courseRules($course, $choices));
-            SaveLearningCourseRequest::validateRelationships($validator, $data);
-            if ($validator->fails()) {
-                throw ValidationException::withMessages(['publish' => 'This course cannot be published yet: '.$validator->errors()->first()]);
-            }
-            $validated = $validator->validated();
-            // Keep the authoring lesson UIDs as the course lesson UIDs, on the first publish and on every republish.
-            [$data, $attachments] = $this->authoring->prepare($validated, [...(is_array($existing = $course?->getAttribute('lessons')) ? $existing : []), ...$validated['lessons']]);
-            if ($course === null) {
-                // Long titles keep a readable link: cut at a word, leaving room for a "-2" style suffix.
-                $base = Str::slug($draft->title);
-                if (strlen($base) > 90) {
-                    $base = rtrim(substr($base, 0, (int) (strrpos(substr($base, 0, 91), '-') ?: 90)), '-');
+        // This invocation owns its new immutable public file. Never replace/delete a previous release's cover.
+        $newPath = CourseCoverAsset::RELEASE_DIRECTORY.Str::uuid().'.webp';
+        $didWrite = false;
+        try {
+            return DB::transaction(function () use ($draft, $user, $category, $newPath, &$didWrite): AiCourseRelease {
+                return $this->publishLocked($draft, $user, $category, $newPath, $didWrite);
+            }, 3);
+        } catch (\Throwable $error) {
+            if ($didWrite) {
+                // A lost database acknowledgement can leave the commit outcome uncertain.
+                // Prefer an orphan over deleting a cover still attached to a real release.
+                try {
+                    if (! LearningCourse::withTrashed()->where('cover_path', $newPath)->exists()) {
+                        Storage::disk('public')->delete($newPath);
+                    }
+                } catch (\Throwable $cleanupError) {
+                    report($cleanupError);
                 }
-                $slug = $base !== '' && strlen($base) <= 100 ? $this->slugs->available([$base])[$base] : null;
-                if ($slug === null) {
-                    throw ValidationException::withMessages(['publish' => 'A course with this link already exists. Change the course title before publishing.']);
-                }
-                $course = LearningCourse::query()->create([...$data, 'slug' => $slug, 'created_by' => $draft->created_by ?? $user->id]);
-            } else {
-                $course->update($data);
             }
-            // A republish replaces this draft's knowledge checks. Earlier rows are unpublished, not deleted, so learner answers keep their question.
-            DB::table('learning_course_questions')->where('course_id', $course->id)->whereIn('lesson_uid', array_column($attachments, 'uid'))
-                ->where('is_published', true)->update(['is_published' => false, 'updated_at' => now()]);
-            $this->authoring->attach($course, $attachments);
-            $revision = (int) $draft->releases()->max('revision') + 1;
-            $draft->releases()->whereNull('archived_at')->update(['archived_at' => now(), 'archived_by' => $user->id, 'updated_at' => now()]);
-            $release = AiCourseRelease::query()->create([
-                'draft_id' => $draft->id, 'revision' => $revision, 'learning_course_id' => $course->id,
-                'title' => $draft->title, 'tier' => $draft->tier, 'level' => $draft->level, 'lesson_count' => $lessons->count(),
-                'snapshot' => [
-                    'topic' => $draft->topic, 'category' => $category, 'audience' => $draft->audience, 'blurb' => $draft->blurb, 'brief' => $draft->brief,
-                    'lessons' => $lessons->map(fn (AiCourseLesson $lesson): array => [
-                        'uid' => $lesson->uid, 'title' => $lesson->title, 'module' => $lesson->module, 'outcome' => $lesson->outcome,
-                        'minutes' => $lesson->minutes, 'content' => $lesson->content,
-                    ])->values()->all(),
-                    'fingerprint' => CourseStructureCheck::fingerprint($draft, $lessons),
-                    // The learner lesson shape of this version, used for per-version lesson analytics.
-                    'course_lessons' => $data['lessons'],
-                ],
-                'published_by' => $user->id,
-            ]);
-            // Remember the category so a republish uses it without asking again.
-            $draft->forceFill(['brief' => [...($draft->brief ?? []), 'category' => $category], 'stage' => 'published', 'learning_course_id' => $course->id, 'published_release_id' => $release->id])->save();
-            DB::table('activity_audit_events')->insert([
-                'actor_id' => $user->id, 'member_id' => $user->id, 'event' => 'ai_course_published', 'subject_id' => $release->id, 'occurred_at' => now(),
-            ]);
 
-            return $release;
-        }, 3);
+            throw $error;
+        }
+    }
+
+    private function publishLocked(AiCourseDraft $draft, User $user, ?string $category, string $newPath, bool &$didWrite): AiCourseRelease
+    {
+        $draft = AiCourseDraft::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
+        $lessons = $draft->lessons()->lockForUpdate()->get();
+        if ($draft->stage !== 'approved' || $lessons->isEmpty() || $lessons->contains(fn (AiCourseLesson $lesson): bool => $lesson->reviewed_at === null)) {
+            throw ValidationException::withMessages(['publish' => 'Only an approved course with every lesson reviewed can be published.']);
+        }
+        if (CourseStage::progress($draft, $lessons)['maxStep'] < 5) {
+            throw ValidationException::withMessages(['publish' => 'This approval is no longer current. Reopen the draft, run the structure test and approve the current lessons before publishing.']);
+        }
+        if ($draft->releases()->count() >= AiCourseOptions::MAX_RELEASES) {
+            throw ValidationException::withMessages(['publish' => 'Release storage for this course is full.']);
+        }
+        $choices = CourseMasterData::values();
+        $access = AiCourseOptions::TIER_ACCESS[$draft->tier] ?? null;
+        $category = $category !== null && trim($category) !== '' ? trim($category) : self::category($draft);
+        if ($category === null || ! in_array($category, $choices['course_category'], true)) {
+            throw ValidationException::withMessages(['publish' => self::CATEGORY_ERROR]);
+        }
+        if (! in_array($access, array_intersect($choices['course_access'], ['free', 'paid', 'pro']), true)) {
+            throw ValidationException::withMessages(['publish' => "The {$draft->tier} access plan is not an active course membership option."]);
+        }
+        $course = $draft->learning_course_id ? LearningCourse::withTrashed()->whereKey($draft->learning_course_id)->lockForUpdate()->first() : null;
+        if ($course?->trashed()) {
+            throw ValidationException::withMessages(['publish' => 'The course published from this draft was deleted from the course library. Restore it or start a new draft.']);
+        }
+        $data = $this->courseData($draft, array_values($lessons->all()), $access, $category);
+        $validator = Validator::make($data, SaveLearningCourseRequest::courseRules($course, $choices));
+        SaveLearningCourseRequest::validateRelationships($validator, $data);
+        if ($validator->fails()) {
+            throw ValidationException::withMessages(['publish' => 'This course cannot be published yet: '.$validator->errors()->first()]);
+        }
+        $validated = $validator->validated();
+        // Keep the authoring lesson UIDs as the course lesson UIDs, on the first publish and on every republish.
+        [$data, $attachments] = $this->authoring->prepare($validated, [...(is_array($existing = $course?->getAttribute('lessons')) ? $existing : []), ...$validated['lessons']]);
+        $coverBytes = null;
+        $approvedCover = $draft->qa['approved_cover_version'] ?? null;
+        if (CourseCoverWorkflow::required($draft) || $approvedCover !== null || $draft->cover_image_path !== null) {
+            if (CourseCoverWorkflow::state($draft) !== 'ready' || ($coverBytes = CourseCoverAsset::bytes($draft)) === null) {
+                throw ValidationException::withMessages(['publish' => CourseCoverAsset::NOT_READY]);
+            }
+            if (! is_string($approvedCover) || ! hash_equals($approvedCover, CourseCoverAsset::version($draft))
+                || ! hash_equals((string) ($draft->qa['approved_cover_digest'] ?? ''), hash('sha256', $coverBytes))) {
+                throw ValidationException::withMessages(['publish' => 'The course cover has changed since approval. Reopen the course and review its current cover.']);
+            }
+            $data['cover_path'] = $newPath;
+        }
+        if ($course === null) {
+            // Long titles keep a readable link: cut at a word, leaving room for a "-2" style suffix.
+            $base = Str::slug($draft->title);
+            if (strlen($base) > 90) {
+                $base = rtrim(substr($base, 0, (int) (strrpos(substr($base, 0, 91), '-') ?: 90)), '-');
+            }
+            $slug = $base !== '' && strlen($base) <= 100 ? $this->slugs->available([$base])[$base] : null;
+            if ($slug === null) {
+                throw ValidationException::withMessages(['publish' => 'A course with this link already exists. Change the course title before publishing.']);
+            }
+            $course = LearningCourse::query()->create([...$data, 'slug' => $slug, 'created_by' => $draft->created_by ?? $user->id]);
+        } else {
+            $course->update($data);
+        }
+        // A republish replaces this draft's knowledge checks. Earlier rows are unpublished, not deleted, so learner answers keep their question.
+        DB::table('learning_course_questions')->where('course_id', $course->id)->whereIn('lesson_uid', array_column($attachments, 'uid'))
+            ->where('is_published', true)->update(['is_published' => false, 'updated_at' => now()]);
+        $this->authoring->attach($course, $attachments);
+        $revision = (int) $draft->releases()->max('revision') + 1;
+        $draft->releases()->whereNull('archived_at')->update(['archived_at' => now(), 'archived_by' => $user->id, 'updated_at' => now()]);
+        $release = AiCourseRelease::query()->create([
+            'draft_id' => $draft->id, 'revision' => $revision, 'learning_course_id' => $course->id,
+            'title' => $draft->title, 'tier' => $draft->tier, 'level' => $draft->level, 'lesson_count' => $lessons->count(),
+            'snapshot' => [
+                'topic' => $draft->topic, 'category' => $category, 'audience' => $draft->audience, 'blurb' => $draft->blurb, 'brief' => $draft->brief,
+                'lessons' => $lessons->map(fn (AiCourseLesson $lesson): array => [
+                    'uid' => $lesson->uid, 'title' => $lesson->title, 'module' => $lesson->module, 'outcome' => $lesson->outcome,
+                    'minutes' => $lesson->minutes, 'content' => $lesson->content,
+                ])->values()->all(),
+                'fingerprint' => CourseStructureCheck::fingerprint($draft, $lessons),
+                // The learner lesson shape of this version, used for per-version lesson analytics.
+                'course_lessons' => $data['lessons'],
+                'cover_path' => str_starts_with((string) $course->cover_path, CourseCoverAsset::RELEASE_DIRECTORY) ? $course->cover_path : null,
+            ],
+            'published_by' => $user->id,
+        ]);
+        // Remember the category so a republish uses it without asking again.
+        $draft->forceFill(['brief' => [...($draft->brief ?? []), 'category' => $category], 'stage' => 'published', 'learning_course_id' => $course->id, 'published_release_id' => $release->id])->save();
+        DB::table('activity_audit_events')->insert([
+            'actor_id' => $user->id, 'member_id' => $user->id, 'event' => 'ai_course_published', 'subject_id' => $release->id, 'occurred_at' => now(),
+        ]);
+
+        // Do not place the private draft on the public disk until every release and authoring check passed.
+        if ($coverBytes !== null) {
+            $didWrite = true;
+            if (! Storage::disk('public')->put($newPath, $coverBytes)) {
+                throw ValidationException::withMessages(['publish' => 'Could not save the course cover. The course was not published.']);
+            }
+        }
+
+        return $release;
     }
 
     /** Remove a release from the catalogue. Existing enrolments, progress and learner records are kept. */

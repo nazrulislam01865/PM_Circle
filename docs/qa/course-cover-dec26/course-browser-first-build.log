@@ -1,0 +1,54 @@
+PASS guest cannot access private cover
+Blocked external browser request fonts.googleapis.com
+PASS 390 admin login actual http://127.0.0.1:18742/home/pmwayadmin/dashboard
+Blocked external browser request fonts.googleapis.com
+PASS 390 rendered real private cover in mounted workspace
+PASS 390 private WebP MIME and cache guards
+PASS 390 obsolete cover version rejected
+PASS 390 review action accessible while collapsed
+PASS 390 review persisted and row stayed closed
+PASS 390 disclosure independently expands lesson
+PASS 390 both approval checks required
+PASS 390 actual approval request bound to preview version
+PASS 390 actual publication of local synthetic approved draft
+Blocked external browser request fonts.googleapis.com
+PASS 390 previous editable course with no cover offers Generate cover
+PASS 390 missing cover prevents approval
+PASS 390 actual queue admission reflected in UI; no worker
+Blocked external browser request fonts.googleapis.com
+PASS 390 old published draft reopens for cover creation
+Blocked external browser request fonts.googleapis.com
+PASS 390 admin setup exposes separate image model and saved credential
+PASS 390 incomplete image configuration cannot test provider
+PASS 390 settings fits viewport (overflow 0)
+Blocked external browser request fonts.googleapis.com
+PASS 390 workspace fits viewport
+PASS 390 zero uncaught browser script errors
+Blocked external browser request fonts.googleapis.com
+PASS 1440 admin login actual http://127.0.0.1:18742/home/pmwayadmin/dashboard
+Blocked external browser request fonts.googleapis.com
+PASS 1440 rendered real private cover in mounted workspace
+PASS 1440 private WebP MIME and cache guards
+PASS 1440 obsolete cover version rejected
+PASS 1440 review action accessible while collapsed
+PASS 1440 review persisted and row stayed closed
+PASS 1440 disclosure independently expands lesson
+PASS 1440 both approval checks required
+PASS 1440 actual approval request bound to preview version
+PASS 1440 actual publication of local synthetic approved draft
+Blocked external browser request fonts.googleapis.com
+PASS 1440 previous editable course with no cover offers Generate cover
+PASS 1440 missing cover prevents approval
+PASS 1440 actual queue admission reflected in UI; no worker
+Blocked external browser request fonts.googleapis.com
+PASS 1440 old published draft reopens for cover creation
+Blocked external browser request fonts.googleapis.com
+PASS 1440 admin setup exposes separate image model and saved credential
+PASS 1440 incomplete image configuration cannot test provider
+PASS 1440 settings fits viewport (overflow 0)
+Blocked external browser request fonts.googleapis.com
+PASS 1440 workspace fits viewport
+PASS 1440 zero uncaught browser script errors
+PASS delegated read-only staff lacks cover generation
+PASS delegated read-only staff lacks lesson review actions
+PASS authorized read-only staff can preview course cover

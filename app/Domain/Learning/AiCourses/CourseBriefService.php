@@ -38,7 +38,7 @@ final class CourseBriefService
                 throw ValidationException::withMessages(['count' => 'Stay within the lesson limit and set 1–120 minutes per lesson.']);
             }
             $draft = AiCourseDraft::query()->create([
-                'uuid' => (string) Str::uuid(), 'created_by' => $user->id,
+                'uuid' => (string) Str::uuid(), 'created_by' => $user->id, 'cover_required' => (bool) $settings->cover_enabled,
                 'title' => trim((string) $data['title']), 'topic' => trim((string) $data['topic']),
                 'tier' => $data['tier'], 'level' => $data['level'],
                 'audience' => trim((string) $data['audience']), 'blurb' => trim((string) $data['blurb']),
@@ -55,6 +55,8 @@ final class CourseBriefService
                 // Planned rows can be drafted by the generator; the outline itself is never replaced.
                 $this->addLesson($draft, $entry + ['seed' => 'ai'], $index + 1);
             }
+
+            if ($entries && $draft->cover_required) DB::afterCommit(fn () => CourseCoverWorkflow::automatic($draft));
 
             return $draft;
         }, 3);

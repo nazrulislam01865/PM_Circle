@@ -28,7 +28,7 @@ import {
     type Connection,
 } from '@/components/admin/ai/SettingsShared';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
-import type { AcsCourseGeneration } from '@/types/ai-courses';
+import type { AcsCourseCoverSettings, AcsCourseGeneration } from '@/types/ai-courses';
 
 const path = '/admin/ai/course-assistant-settings';
 type Feature = {
@@ -44,6 +44,69 @@ type Props = {
     gatewayEnabled: boolean;
     courseGeneration?: AcsCourseGeneration | null;
 };
+
+/** Course covers have an independent image route; the text and editorial connections are never reassigned. */
+function CourseCoverConnection({ settings }: { settings: AcsCourseCoverSettings }) {
+    const { can } = useAdminAccess();
+    const form = useForm({
+        scope: 'course_cover', cover_enabled: settings.enabled, cover_model: settings.model,
+        cover_credential_id: settings.credential_id ? String(settings.credential_id) : '',
+        cover_size: settings.size, cover_guidance: settings.guidance,
+    });
+    const [testing, setTesting] = useState(false);
+    const inFlight = useRef(false);
+    const signature = JSON.stringify([form.data.cover_model, form.data.cover_credential_id, form.data.cover_size]);
+    const initialSignature = JSON.stringify([settings.model, String(settings.credential_id ?? ''), settings.size]);
+    const [checked, setChecked] = useState<string | null>(settings.verified && settings.enabled ? initialSignature : null);
+    const verified = checked === signature;
+    const busy = testing || form.processing;
+    const editingDisabled = busy || !form.data.cover_enabled;
+    const model = settings.models.find(item => item.value === form.data.cover_model && !item.disabled);
+    const canTest = !!model && settings.credentials.some(key => key.value === form.data.cover_credential_id) && !!form.data.cover_size;
+    const edit = (field: 'cover_model' | 'cover_credential_id' | 'cover_size', value: string) => {
+        form.clearErrors();
+        form.setData(field, value);
+        setChecked(null);
+    };
+    const test = () => {
+        if (editingDisabled || !canTest || inFlight.current) return;
+        inFlight.current = true;
+        setTesting(true);
+        setChecked(null);
+        form.clearErrors();
+        router.post(applicationUrl(`${path}/course-generation/test`), {
+            scope: 'course_cover', cover_model: form.data.cover_model,
+            cover_credential_id: form.data.cover_credential_id, cover_size: form.data.cover_size,
+        }, { preserveScroll: true, preserveState: true,
+            onSuccess: () => setChecked(signature),
+            onError: errors => form.setError('cover_model', String(errors.cover_model ?? errors.cover_credential_id ?? errors.cover_size ?? 'The course-cover connection test did not complete.')),
+            onFinish: () => { setTesting(false); inFlight.current = false; },
+        });
+    };
+    const save = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (busy || !form.isDirty || (form.data.cover_enabled && !verified)) return;
+        form.put(applicationUrl(`${path}/course-generation`), {preserveScroll: true});
+    };
+    return <div id="course-cover"><Panel title="Course cover image connection" action={<span className={`pm-career-settings-status ${settings.configured ? 'is-configured' : 'is-disconnected'}`}>{settings.status}</span>}>
+        <form onSubmit={save} id="course-cover-settings" className="pm-career-settings-column">
+            <p className="pm-admin-hint">Generate a cover from this course’s brief and lesson plan. The image model can differ from the writing model. These choices apply only to course covers.</p>
+            <Notices saved={form.recentlySuccessful} errors={form.errors}/>
+            <CheckField checked={form.data.cover_enabled} onChange={busy ? undefined : v => form.setData('cover_enabled', v)}>Generate course covers automatically</CheckField>
+            {!form.data.cover_enabled && <p className="pm-admin-hint">Turn on to configure and test the image connection. Switching off preserves the last saved selection.</p>}
+            <AdminChoice id="course-cover-model" label="Cover image model" value={form.data.cover_model} options={settings.models} onChange={v => edit('cover_model', v)} disabled={editingDisabled}/>
+            <AdminChoice id="course-cover-key" label="Saved image API credential" value={form.data.cover_credential_id} options={settings.credentials} onChange={v => edit('cover_credential_id', v)} disabled={editingDisabled}/>
+            {(!settings.credentials.length || !settings.models.some(item => !item.disabled)) && <p className="pm-admin-hint">Add a compatible API credential and an approved image model with pricing in {can('ai_workspace.view') ? <Link href={applicationUrl('/admin/ai/workspace/providers')}>AI Management</Link> : 'AI Management'}.</p>}
+            {model?.custom_size ? <Field id="course-cover-size" label="Image dimensions (width × height)"><input id="course-cover-size" list="course-cover-sizes" maxLength={20} value={form.data.cover_size} disabled={editingDisabled} onChange={e => edit('cover_size', e.target.value)}/><datalist id="course-cover-sizes">{settings.sizes.map(size => <option key={size} value={size}/>)}</datalist></Field>
+                : <AdminChoice id="course-cover-size" label="Image dimensions (width × height)" value={form.data.cover_size} options={settings.sizes.map(value => ({value, label: value.replace('x',' × ')}))} onChange={v => edit('cover_size', v)} disabled={editingDisabled}/>}
+            <Field label="Visual style guidance (optional)" id="course-cover-guidance"><textarea id="course-cover-guidance" rows={2} maxLength={1000} value={form.data.cover_guidance} disabled={editingDisabled} onChange={e => form.setData('cover_guidance', e.target.value)} placeholder="For example: an editorial illustration with a restrained colour palette"/></Field>
+            <p className="pm-admin-hint">Testing requests one sample image from the selected provider and uses the editorial AI budget. It does not change Daily Challenge, Newsroom, or course text connections.</p>
+            <div className="pm-career-settings-actions"><button type="button" className="pm-admin-button" onClick={test} disabled={editingDisabled || !canTest}>{testing ? 'Testing image connection…' : 'Test image connection'}</button>
+                <button type="submit" className="pm-admin-button pm-admin-button-primary" disabled={busy || !form.isDirty || (form.data.cover_enabled && !verified)}>{form.processing ? 'Saving…' : 'Save cover settings'}</button></div>
+            <p className="pm-admin-hint" aria-live="polite">{verified ? 'The selected image connection has passed its test.' : form.data.cover_enabled ? 'Test the selected credential, model and dimensions before enabling this connection.' : ''}</p>
+        </form>
+    </Panel></div>;
+}
 
 /** Courses → AI settings: AI course generation (outline and lesson drafts), contract round 2. */
 function CourseGenerationSettings({
@@ -133,6 +196,7 @@ function CourseGenerationSettings({
                     onSaved={() => router.reload({only:['courseGeneration']})}
                 />
             </Panel> : <Panel title="Course generation provider connection"><p className="pm-admin-hint">Connection selection requires AI workspace access.</p></Panel>}
+            {settings.cover && <CourseCoverConnection settings={settings.cover}/>}
             <form
                 id="course-generation-settings"
                 className="pm-career-settings-column"

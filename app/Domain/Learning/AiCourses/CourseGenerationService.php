@@ -320,6 +320,12 @@ final class CourseGenerationService
             $this->record($job, $answer);
         }
         AiCourseJob::query()->whereKey($job->id)->update(['status' => $status, 'error_code' => $code, 'current_lesson_id' => null, 'finished_at' => now(), 'updated_at' => now()]);
+        // Cover work is independent of the text job. A manual lesson plan may have no outline job.
+        if ($status === 'completed') {
+            DB::afterCommit(function () use ($job): void {
+                if ($draft = AiCourseDraft::query()->find($job->draft_id)) CourseCoverWorkflow::automatic($draft);
+            });
+        }
     }
 
     private function fail(AiCourseJob $job, AiFailure $failure): void

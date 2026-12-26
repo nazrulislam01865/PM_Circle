@@ -17,11 +17,17 @@ test('guest inventory retains shared tiles, dialog classes and initial loading b
     for (const name of ['pm-browse-course-card', 'pm-browse-course-cover', 'pm-browse-course-metrics', 'pm-browse-course-footer', 'pm-browse-course-details']) assert.ok(inventory.used.has(name), name);
     assert.doesNotMatch(files,/MemberDashboardLayout\.tsx/);
 });
-test('guest entry retains original routes and interaction-only imports',()=>{
+test('guest entry retains original routes and click-only interaction requests',()=>{
     const reactions = read('resources/js/components/community/PostReactions.tsx');
-    assert.match(reactions,/const loadReactionDialog = \(\) => import\('\.\/PostReactionDialog'\)/);
-    assert.match(reactions,/lazy\(loadReactionDialog\)/);
-    assert.match(read('resources/js/components/community/PostReactionDialog.tsx'),/signal: request.signal/);
+    // No generic fallback dialog may appear before the real reaction dialog on a cold click.
+    assert.match(reactions,/import \{ PostReactionDialog \} from '\.\/PostReactionDialog'/);
+    assert.match(reactions,/\{open && <PostReactionDialog key=\{postId\}/);
+    assert.doesNotMatch(reactions,/DeferredInteraction|lazy\(|fetch\(/);
+    const dialog=read('resources/js/components/community/PostReactionDialog.tsx');
+    assert.match(dialog,/useEffect\(\(\) => \{\s*void load\(tab\)/);
+    assert.match(dialog,/signal: request.signal/);
+    assert.match(dialog,/request.signal.aborted \|\| controller.current !== request/);
+    assert.match(dialog,/const selectTab = [\s\S]*?controller.current\?\.abort\(\);[\s\S]*?setNextCursor\(null\);[\s\S]*?setLoading\(true\);[\s\S]*?setTab\(filter\);/);
     assert.match(read('resources/js/components/community/PostPreviewMobileMenu.tsx'),/secondary\.toggleSave\(\)/);
     assert.match(read('resources/js/components/community/PostPreviewMobileMenu.tsx'),/secondary\.share\(\)/);
     assert.match(read('resources/js/components/community/PostPreviewMobileMenu.tsx'),/router\.visit\(applicationUrl\(readHref\)\)/);

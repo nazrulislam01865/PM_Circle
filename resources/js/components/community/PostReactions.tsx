@@ -1,15 +1,10 @@
-import { lazy, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useReactionOptions, type ReactionType } from '@/components/home/HomeEngagement';
 import { ReactionMark } from './PostReactionMark';
-import { DeferredInteraction } from '@/components/loading/DeferredInteraction';
+import { PostReactionDialog } from './PostReactionDialog';
 
-const loadReactionDialog = () => import('./PostReactionDialog').then(module => ({ default: module.PostReactionDialog }));
-const PostReactionDialog = lazy(loadReactionDialog);
-// Warm the lazy chunk on first hover/focus/press so the dialog is ready by the time the count is clicked,
-// and the loading notice (shown as an overlay, never inline) does not flash in the reaction row.
-let dialogPreload: Promise<unknown> | null = null;
-const preloadReactionDialog = () => { dialogPreload ??= loadReactionDialog(); };
-
+// Keep the real dialog frame in the same client bundle as its trigger.
+// The member roster itself is still requested only when the count opens.
 export type ReactionCounts = Partial<Record<ReactionType, number>>;
 
 /** Compact summary; the full roster is fetched ONLY on click, never for every feed post. */
@@ -19,9 +14,10 @@ export function PostReactionSummary({ postId, total, counts, onRefresh }: {
     counts: ReactionCounts;
     onRefresh: (total: number, counts: ReactionCounts, version?: number | null) => void;
 }) {
-    const [open, setOpen] = useState(false);
+    const [openPost, setOpenPost] = useState<number | null>(null);
+    const open = openPost === postId;
     const trigger = useRef<HTMLButtonElement>(null);
-    const close = () => { setOpen(false); requestAnimationFrame(() => trigger.current?.focus()); };
+    const close = () => { setOpenPost(null); requestAnimationFrame(() => trigger.current?.focus()); };
     const options = useReactionOptions(true);
     const displayed = options.filter(option => (counts[option.type] ?? 0) > 0)
         .sort((a, b) => (counts[b.type] ?? 0) - (counts[a.type] ?? 0))
@@ -30,16 +26,16 @@ export function PostReactionSummary({ postId, total, counts, onRefresh }: {
     if (total < 1) return null;
 
     return <>
-        <button ref={trigger} data-feed-pin={open || undefined} type="button" className="pm-post-reaction-summary" onClick={() => setOpen(true)}
-            onPointerEnter={preloadReactionDialog} onFocus={preloadReactionDialog} onPointerDown={preloadReactionDialog}
+        <button ref={trigger} data-feed-pin={open || undefined} type="button" className="pm-post-reaction-summary" onClick={() => setOpenPost(postId)}
+            aria-haspopup="dialog" aria-expanded={open}
             aria-label={`View ${total} ${total === 1 ? 'reaction' : 'reactions'} and members`}>
             <span className="pm-post-reaction-stack" aria-hidden="true">
                 {displayed.map(({ type }) => <ReactionMark key={type} type={type}/>)}
             </span>
             <span className="pm-post-reaction-total">{total}</span>
         </button>
-        {open && <DeferredInteraction label="reactions" onClose={close} overlay><PostReactionDialog postId={postId} initialTotal={total} initialCounts={counts}
-            onClose={close} onRefresh={onRefresh}/></DeferredInteraction>}
+        {open && <PostReactionDialog key={postId} postId={postId} initialTotal={total} initialCounts={counts}
+            onClose={close} onRefresh={onRefresh}/>}
     </>;
 }
 

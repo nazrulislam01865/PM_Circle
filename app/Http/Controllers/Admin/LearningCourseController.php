@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Learning\AiCourses\CourseCoverAsset;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveLearningCourseRequest;
 use App\Models\LearningCourse;
@@ -225,7 +226,7 @@ final class LearningCourseController extends Controller
             }
             throw $exception;
         }
-        if ($cover && $previousCover) {
+        if ($cover && $previousCover && ! str_starts_with($previousCover, CourseCoverAsset::RELEASE_DIRECTORY)) {
             Storage::disk('public')->delete($previousCover);
         }
 

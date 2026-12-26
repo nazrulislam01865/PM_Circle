@@ -5,6 +5,8 @@ import {
     AcsWorkspaceHeader,
 } from '@/components/admin/ai-courses/AcsWorkspaceChrome';
 import { acsPaths } from '@/components/admin/ai-courses/routes';
+import { CourseCoverPanel } from '@/components/admin/ai-courses/workspace/CourseCoverPanel';
+import { coverPending } from '@/components/admin/ai-courses/workspace/cover-state';
 import { StepBrief } from '@/components/admin/ai-courses/workspace/StepBrief';
 import { StepGenerate } from '@/components/admin/ai-courses/workspace/StepGenerate';
 import { StepPlan } from '@/components/admin/ai-courses/workspace/StepPlan';
@@ -13,7 +15,7 @@ import { StepReview } from '@/components/admin/ai-courses/workspace/StepReview';
 import type { WorkspaceStepProps } from '@/components/admin/ai-courses/workspace/types';
 import { applicationUrl } from '@/lib/application-url';
 import { router } from '@inertiajs/react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { AcsDraft, AcsStep, AcsWorkspaceProps } from '@/types/ai-courses';
 
 const panels = [
@@ -46,15 +48,17 @@ export default function Workspace({
         draft.latestJob?.status === 'queued' ||
         draft.latestJob?.status === 'running';
 
-    // Poll the draft while its generation job is queued or running.
+    const [previewedCover, setPreviewedCover] = useState<string | null>(null);
+    // Reload only the draft; a cover job never locks lesson editing or submits another image request.
+    const polling = jobActive || coverPending(draft.cover);
     useEffect(() => {
-        if (!jobActive) return;
+        if (!polling) return;
         const timer = window.setInterval(
             () => router.reload({ only: ['draft'] }),
             3000,
         );
         return () => window.clearInterval(timer);
-    }, [jobActive]);
+    }, [polling]);
 
     const select = (next: AcsStep) => {
         if (next <= draft.progress.maxStep && next !== step)
@@ -69,6 +73,7 @@ export default function Workspace({
         options,
         resetWarning: resetWarning(draft),
         jobActive,
+        previewedCover,
     };
     const Panel = panels[step - 1] ?? StepBrief;
 
@@ -83,6 +88,11 @@ export default function Workspace({
                 stage={draft.stageLabel}
             />
             <AcsStepBar step={step} progress={draft.progress} onSelect={select} />
+            {draft.cover && (step >= 3 || draft.cover.canGenerate || draft.cover.status !== 'missing') && (
+                <CourseCoverPanel cover={draft.cover} title={draft.title} stage={draft.stage}
+                    draftId={draft.id} step={step} canReopen={permissions.canEdit && (permissions.canReview || permissions.isAdminView)}
+                    onPreview={setPreviewedCover} key={draft.id} />
+            )}
             <Panel {...props} />
             <AcsActionsBar step={step} progress={draft.progress} onSelect={select} />
         </AcsPage>

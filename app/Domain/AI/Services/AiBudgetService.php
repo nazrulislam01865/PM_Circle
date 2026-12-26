@@ -45,7 +45,7 @@ final class AiBudgetService
     }
 
     /** Must run inside the same transaction as request creation. */
-    public function reserveAmount(int $requestId, string $feature, float $usd): void
+    public function reserveAmount(int $requestId, string $feature, float $usd, bool $editorialImage = false): void
     {
         $runtime = app(AiRuntimeSettings::class);
         $day = now('UTC')->toDateString();
@@ -56,7 +56,7 @@ final class AiBudgetService
             ['global', $day, $runtime->budget('global_daily_budget_usd')],
             ['feature:'.$feature, $day, $featureLimit === null ? null : (float) $featureLimit],
         ];
-        if (in_array($feature, ['scenario_generate', 'trend_draft', 'newsletter_scan', 'newsletter_write', AiFeatureCatalog::TRANSLATION], true)) {
+        if ($editorialImage || in_array($feature, ['scenario_generate', 'trend_draft', 'newsletter_scan', 'newsletter_write', AiFeatureCatalog::TRANSLATION], true)) {
             $limits[] = ['editorial', $day, $runtime->budget('editorial_budget_usd')];
         }
         if ($feature === 'trend_draft') {

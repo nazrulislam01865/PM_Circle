@@ -1,0 +1,2 @@
+390: PASS: collapsed keyboard review, disclosure, permission, double-click, busy/unknown, retry confirmation, preview, versioned approval + regeneration, stale review reset, previously published draft reopening, publish gate, horizontal fit; zero console errors.
+1440: PASS: collapsed keyboard review, disclosure, permission, double-click, busy/unknown, retry confirmation, preview, versioned approval + regeneration, stale review reset, previously published draft reopening, publish gate, horizontal fit; zero console errors.

@@ -262,8 +262,9 @@ test('workspace polls only while a generation job is queued or running, and appr
     );
     assert.match(
         review,
-        /disabled=\{ ?!draft\.canApprove \|\| !approval\.data\.confirm_facts \|\| !approval\.data\.confirm_learner/,
+        /disabled=\{ ?!draft\.canApprove \|\| !approval\.data\.confirm_facts \|\| !learnerChecked/,
     );
+    assert.match(review, /learnerChecked = approval\.data\.confirm_learner && canCheckCover/);
     const publish = flat(
         'resources/js/components/admin/ai-courses/workspace/StepPublish.tsx',
     );
@@ -387,4 +388,16 @@ test('lesson editor and preview cover knowledge checks, glossary, scenario and F
         ),
         /<AcsLink href=\{connection\.setupHref\}> Open AI Setup <\/AcsLink>/,
     );
+});
+
+test('reviewers can review a finished lesson from its closed row without bypassing the course approval gates', () => {
+    const row = flat('resources/js/components/admin/ai-courses/AcsLessonRow.tsx');
+    const review = flat('resources/js/components/admin/ai-courses/workspace/StepReview.tsx');
+    assert.match(row, /aria-expanded=\{open\} aria-controls=\{bodyId\}/);
+    assert.match(row, /<\/button> <div className="pm-acs-review-action">\{action\}<\/div>/);
+    assert.match(row, /id=\{bodyId\} hidden=\{!open\}/);
+    assert.match(review, /action=\{lesson\.content && lesson\.outcome\.trim\(\) && !lesson\.starter && permissions\.canReview && draft\.stage !== 'published'/);
+    assert.match(review, /acsUrl\.lessonReview\(draft\.id, lesson\)/);
+    assert.match(review, /cover_version: event\.target\.checked && draft\.cover\?\.required \? currentCover : null/);
+    assert.match(review, /!draft\.canApprove \|\| !approval\.data\.confirm_facts \|\| !learnerChecked/);
 });

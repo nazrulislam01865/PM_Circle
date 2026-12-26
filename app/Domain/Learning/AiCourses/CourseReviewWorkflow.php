@@ -134,7 +134,7 @@ final class CourseReviewWorkflow
     {
         $lessons ??= $draft->lessons()->get();
 
-        return $draft->stage === 'in_review' && $lessons->isNotEmpty() && $lessons->every(fn ($lesson): bool => $lesson->reviewed_at !== null) && ($valid ?? CourseStructureCheck::valid($draft, $lessons));
+        return $draft->stage === 'in_review' && (! CourseCoverWorkflow::required($draft) || CourseCoverWorkflow::state($draft) === 'ready') && $lessons->isNotEmpty() && $lessons->every(fn ($lesson): bool => $lesson->reviewed_at !== null) && ($valid ?? CourseStructureCheck::valid($draft, $lessons));
     }
 
     public function submit(AiCourseDraft $draft): void
@@ -149,13 +149,31 @@ final class CourseReviewWorkflow
         $draft->forceFill(['stage' => 'in_review', 'step' => 4])->save();
     }
 
-    public function approve(AiCourseDraft $draft, User $user): void
+    public function approve(AiCourseDraft $draft, User $user, ?string $coverVersion = null): void
     {
-        if (! self::canApprove($draft)) {
-            throw ValidationException::withMessages(['draft' => 'Review every lesson and run the structure test before approving this course.']);
-        }
-        CourseStage::requireStep($draft, 4);
-        $draft->forceFill(['stage' => 'approved', 'step' => 5, 'approved_by' => $user->id, 'approved_at' => now(), 'confirm_facts_at' => now(), 'confirm_learner_at' => now()])->save();
+        DB::transaction(function () use ($draft, $user, $coverVersion): void {
+            $draft = AiCourseDraft::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
+            $lessons = $draft->lessons()->lockForUpdate()->get();
+            $qa = $draft->qa ?? [];
+            // An editorial rerender in another tab must not be approved using yesterday's preview.
+            unset($qa['approved_cover_version'], $qa['approved_cover_digest']);
+            if (CourseCoverWorkflow::required($draft) || $draft->cover_image_path !== null) {
+                if (CourseCoverWorkflow::state($draft) !== 'ready' || ($bytes = CourseCoverAsset::bytes($draft)) === null) {
+                    throw ValidationException::withMessages(['approve' => CourseCoverAsset::NOT_READY]);
+                }
+                $version = CourseCoverAsset::version($draft);
+                if ($coverVersion === null || ! hash_equals($version, $coverVersion)) {
+                    throw ValidationException::withMessages(['approve' => 'The course cover changed. Refresh and review the current image before approving.']);
+                }
+                $qa['approved_cover_version'] = $version;
+                $qa['approved_cover_digest'] = hash('sha256', $bytes);
+            }
+            if (! self::canApprove($draft, $lessons)) {
+                throw ValidationException::withMessages(['draft' => 'Review every lesson and run the structure test before approving this course.']);
+            }
+            CourseStage::requireStep($draft, 4);
+            $draft->forceFill(['qa' => $qa, 'stage' => 'approved', 'step' => 5, 'approved_by' => $user->id, 'approved_at' => now(), 'confirm_facts_at' => now(), 'confirm_learner_at' => now()])->save();
+        }, 3);
     }
 
     public function reopen(AiCourseDraft $draft): void

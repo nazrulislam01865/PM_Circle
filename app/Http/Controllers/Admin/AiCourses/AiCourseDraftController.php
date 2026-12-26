@@ -53,7 +53,7 @@ final class AiCourseDraftController extends Controller
 
     public function approve(ApproveAiCourseRequest $request, AiCourseDraft $draft, CourseReviewWorkflow $workflow): RedirectResponse
     {
-        $workflow->approve($draft, $request->user());
+        $workflow->approve($draft, $request->user(), $request->validated('cover_version'));
 
         return redirect()->route('admin.ai-courses.workspace', ['draft' => $draft->id, 'step' => 5])
             ->with('status', 'Course version approved. An Admin with publishing access can now publish it.');

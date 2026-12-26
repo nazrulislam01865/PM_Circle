@@ -3,7 +3,7 @@ const roots = new Set([
     'about', 'activity-log', 'admin', 'ai', 'ai-resume-assistant', 'api', 'auth', 'billing',
     'community', 'contact', 'daily-challenge', 'dashboard', 'discover-pm', 'email',
     'events', 'exam-simulator', 'exams', 'explore-ai', 'forgot-password', 'help-center',
-    'how-to-purchase', 'interview-preparation', 'join', 'learning', 'login', 'logout',
+    'how-to-purchase', 'interview-preparation', 'join', 'language', 'learning', 'login', 'logout',
     'members', 'membership', 'newsletter', 'newsroom', 'notifications', 'passkeys', 'pm-trends', 'insights', 'post-media',
     'posts', 'pricing', 'privacy', 'profile-media', 'refund-policy', 'register',
     'reset-password', 'saved-courses', 'saved-posts', 'scenarios', 'settings', 'simulators',

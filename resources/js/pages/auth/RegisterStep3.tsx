@@ -9,7 +9,7 @@ type Props = { plans: Plan[]; previewPlans?: PlanPreview[]; temporaryAccessEnabl
 
 export default function RegisterStep3({ plans, previewPlans = [], temporaryAccessEnabled, mobileRequired = false }: Props) {
     const available = plans.filter((plan) => plan.prices.length > 0);
-    const initialPlan = available.find((plan) => plan.code === 'plus') ?? available[0];
+    const initialPlan = available.find((plan) => plan.code === 'free') ?? available[0];
     const initialMonths = initialPlan?.prices.find((price) => price.months === 1)?.months ?? initialPlan?.prices[0]?.months ?? 1;
     const form = useForm({ plan: initialPlan?.code ?? '', months: initialMonths });
     const currentPlan = available.find((plan) => plan.code === form.data.plan);

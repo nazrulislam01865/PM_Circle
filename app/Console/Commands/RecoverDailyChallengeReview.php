@@ -134,6 +134,9 @@ final class RecoverDailyChallengeReview extends Command
         if (! $scenario || ! DB::table('users')->where('id', $response->user_id)->exists()) {
             return 'The response does not belong to an accessible AI-generated daily challenge.';
         }
+        if (\App\Models\ScenarioResponse::hasPriorAnswer($response->scenario_id, $response->user_id, $response->id)) {
+            return 'Only the first top-level response is eligible for AI review.';
+        }
         if (DB::table('scenario_ai_reviews')->where('response_id', $response->id)->exists()) {
             return 'A scored review already exists; do not generate another review.';
         }

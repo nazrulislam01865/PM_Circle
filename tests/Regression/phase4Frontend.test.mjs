@@ -18,11 +18,13 @@ test('guest inventory retains shared tiles, dialog classes and initial loading b
     assert.doesNotMatch(files,/MemberDashboardLayout\.tsx/);
 });
 test('guest entry retains original routes and interaction-only imports',()=>{
-    assert.match(read('resources/js/components/community/PostReactions.tsx'),/lazy\(\(\) => import\('\.\/PostReactionDialog'\)/);
+    const reactions = read('resources/js/components/community/PostReactions.tsx');
+    assert.match(reactions,/const loadReactionDialog = \(\) => import\('\.\/PostReactionDialog'\)/);
+    assert.match(reactions,/lazy\(loadReactionDialog\)/);
     assert.match(read('resources/js/components/community/PostReactionDialog.tsx'),/signal: request.signal/);
     assert.match(read('resources/js/components/community/PostPreviewMobileMenu.tsx'),/secondary\.toggleSave\(\)/);
     assert.match(read('resources/js/components/community/PostPreviewMobileMenu.tsx'),/secondary\.share\(\)/);
-    assert.match(read('resources/js/components/community/PostPreviewMobileMenu.tsx'),/router\.visit\(readHref\)/);
+    assert.match(read('resources/js/components/community/PostPreviewMobileMenu.tsx'),/router\.visit\(applicationUrl\(readHref\)\)/);
     assert.match(read('resources/views/app.blade.php'),/!auth\(\)->check\(\)/);
     assert.match(read('config/homepage-frontend.php'),/PMC_HOMEPAGE_OPTIMIZED_CSS', false/);
 });

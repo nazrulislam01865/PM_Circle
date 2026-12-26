@@ -25,6 +25,40 @@ final class ResumeAiWorkspaceIntegrationTest extends TestCase
         DB::table('ai_model_prices')->insert(['model' => 'gpt-4.1-mini', 'effective_from' => now()->subDay(), 'input_usd_per_m' => 1, 'cached_input_usd_per_m' => 1, 'output_usd_per_m' => 1, 'created_at' => now(), 'updated_at' => now()]);
     }
 
+    public function test_resume_group_monthly_token_limit_stops_direct_extraction_before_wallet_or_provider(): void
+    {
+        $this->price();
+        Http::preventStrayRequests();
+        config(['pm-ai.enabled' => true, 'pmwaypoint.release_stage' => 'free']);
+        $user = User::factory()->create(['status' => 'active', 'onboarding_step' => 3, 'email_verified_at' => now()]);
+        $admin = User::factory()->create(['is_admin' => true, 'status' => 'active']);
+        $matrix = \App\Domain\Billing\Queries\ModuleAccess::baseline();
+        $matrix['release_resume_ai'][0] = true;
+        $matrix['resume'][0] = true;
+        $matrix['resume_ai'][0] = [0, 1];
+        DB::table('membership_module_access')->where('id', 1)->update(['published' => json_encode($matrix, JSON_THROW_ON_ERROR)]);
+        app(\App\Domain\Billing\Queries\ModuleAccess::class)->forget();
+        DB::table('ai_features')->where('code', 'resume_rewrite')->update(['credit_tariff' => 2]);
+        $wallet = app(\App\Domain\AI\Services\AiCreditService::class);
+        $wallet->grant($user->id, 'test', 'resume-group-quota-fixture', 100);
+        DB::table('ai_workspace_feature_routes')->insert(['feature_code' => 'resume_extract', 'primary_model' => 'gpt-4.1-mini',
+            'enabled_override' => true, 'output_token_limit' => 3000, 'strategy' => 'primary_only', 'created_at' => now(), 'updated_at' => now()]);
+        $this->actingAs($admin)->putJson('/admin/ai/usage-management/request-allowances', [
+            'user_id' => $user->id, 'enabled' => true, 'feature' => 'group:resume', 'period' => 'month',
+            'responses' => 10, 'output_tokens' => 4000, 'reason' => 'Monthly resume quota fixture',
+        ])->assertOk();
+        DB::table('ai_requests')->insert(['user_id' => $user->id, 'feature_code' => 'resume_rewrite', 'request_uuid' => (string) \Illuminate\Support\Str::uuid(),
+            'status' => 'completed', 'model' => 'fixture', 'payload_encrypted' => 'fixture', 'created_at' => now(), 'updated_at' => now(), 'output_tokens' => 1001]);
+        $this->mock(ResumeTextExtractor::class, fn ($mock) => $mock->shouldReceive('extractTemplate')->once()->andReturn(str_repeat('Candidate managed delivery. ', 5)));
+        $this->actingAs($user)->postJson('/dashboard/resume-assistant/extract', ['resume' => UploadedFile::fake()->create('cv.pdf', 100, 'application/pdf'), 'use_ai' => true, 'ai_consent' => true])
+            ->assertStatus(429)->assertJsonPath('code', 'MEMBER_PERIOD_LIMIT_REACHED');
+        $this->assertDatabaseCount('ai_requests', 1);
+        $this->assertDatabaseCount('ai_request_allocations', 0);
+        $this->assertSame(0, $wallet->balance($user->id)['reserved']);
+        $this->assertSame(0, $wallet->balance($user->id)['spent_lifetime']);
+        Http::assertNothingSent();
+    }
+
     public function test_workspace_can_configure_extraction_without_environment_model(): void
     {
         $this->price();

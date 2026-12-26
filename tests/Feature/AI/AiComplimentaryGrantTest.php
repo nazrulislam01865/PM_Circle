@@ -21,6 +21,8 @@ final class AiComplimentaryGrantTest extends TestCase
     {
         parent::setUp();
         $this->travelTo(Carbon::parse('2026-12-01 15:00:00', 'UTC'));
+        // PostgreSQL enforces the catalog identity of every new complimentary grant.
+        $this->seed(\Database\Seeders\PlanSeeder::class);
         config()->set([
             'pm-ai.enabled' => true,
             'pm-ai.allow_demo_credit_grants' => true,
@@ -161,11 +163,7 @@ final class AiComplimentaryGrantTest extends TestCase
 
     public function test_paid_subscription_is_not_granted_complimentary_credits(): void
     {
-        $plan = DB::table('plans')->insertGetId(['code' => 'pro', 'name' => 'Pro', 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
-        $price = DB::table('plan_prices')->insertGetId([
-            'plan_id' => $plan, 'months' => 1, 'amount_minor' => 1000, 'currency' => 'BDT',
-            'version' => 1, 'active' => true, 'created_at' => now(), 'updated_at' => now(),
-        ]);
+        $price = \App\Models\Plan::where('code', 'pro')->firstOrFail()->prices()->where('months', 1)->firstOrFail()->id;
         DB::table('subscriptions')->insert([
             'user_id' => $this->member->id, 'plan_price_id' => $price, 'status' => 'active',
             'starts_at' => now()->subDay(), 'ends_at' => now()->addMonth(), 'created_at' => now(), 'updated_at' => now(),

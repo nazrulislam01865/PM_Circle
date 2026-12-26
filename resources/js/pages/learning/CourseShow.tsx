@@ -23,7 +23,7 @@ type CourseShowProps = {
     saved: boolean;
     recommended: boolean;
     recommendCount: number;
-    memberTier: 'free' | 'plus' | 'pro';
+    memberTier: string;
     practice: CoursePracticeSettings;
     resources: CourseResourceData[];
     nextLesson?: number;

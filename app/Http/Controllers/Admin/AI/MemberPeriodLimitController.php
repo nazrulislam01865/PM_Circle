@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin\AI;
 
 use App\Domain\AI\Services\AiAdminAccess;
+use App\Domain\AI\Services\AiAllowancePolicy;
+use App\Domain\Billing\Queries\MembershipCatalog;
 use App\Domain\AI\Services\AiMemberPeriodLimits;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -17,19 +19,19 @@ final class MemberPeriodLimitController extends Controller
     public function show(Request $request, AiAdminAccess $access): JsonResponse
     {
         $access->authorize($request->user(), 'ai.manage_quotas');
-        $data = $request->validate(['user_id' => ['nullable', 'integer', 'min:1']]);
+        $data = $request->validate(['user_id' => ['nullable', 'integer', 'min:1'], 'plan' => ['nullable','prohibits:user_id',Rule::in(AiAllowancePolicy::policyCodes())]]);
         $id = $data['user_id'] ?? null;
         abort_unless(StaffAccess::allows($request->user(), $id === null ? 'ai_usage.manage' : 'ai_usage.assign'), 403);
         if ($id !== null) User::query()->where('is_admin', false)->findOrFail($id);
-        return response()->json(['features' => AiMemberPeriodLimits::features(), 'policies' => DB::table('ai_member_period_limits')
-            ->where('audience', $id ? 'member:'.$id : 'free')->orderBy('feature')->get(['feature','period','responses','output_tokens'])]);
+        return response()->json(['plans' => $id === null ? app(MembershipCatalog::class)->plans()->values()->map(fn ($plan) => ['value'=>$plan->code, 'label'=>$plan->name]) : [], 'features' => AiMemberPeriodLimits::features(), 'policies' => DB::table('ai_member_period_limits')
+            ->where('audience', $id ? 'member:'.$id : AiMemberPeriodLimits::planAudience($data['plan'] ?? 'free'))->orderBy('feature')->get(['feature','period','responses','output_tokens'])]);
     }
 
     public function save(Request $request, AiAdminAccess $access): JsonResponse
     {
         $access->authorize($request->user(), 'ai.manage_quotas');
         $data = $request->validate([
-            'user_id' => ['nullable','integer','min:1'], 'feature' => ['required',Rule::in(AiMemberPeriodLimits::features())],
+            'user_id' => ['nullable','integer','min:1'], 'plan' => ['nullable','prohibits:user_id',Rule::in(AiAllowancePolicy::policyCodes())], 'feature' => ['required',Rule::in(AiMemberPeriodLimits::features())],
             'enabled' => ['required','boolean'], 'period' => ['required',Rule::in(['day','week','month'])],
             'responses' => ['required','integer','between:0,1000000'],
             'output_tokens' => ['nullable','integer','between:0,1000000000'],
@@ -43,7 +45,7 @@ final class MemberPeriodLimitController extends Controller
             } else {
                 User::query()->orderBy('id')->lockForUpdate()->first(['id']);
             }
-            $key = ['audience' => $id ? 'member:'.$id : 'free', 'feature' => $data['feature']];
+            $key = ['audience' => $id ? 'member:'.$id : AiMemberPeriodLimits::planAudience($data['plan'] ?? 'free'), 'feature' => $data['feature']];
             $record = DB::table('ai_member_period_limits')->where($key)->lockForUpdate()->first();
             $next = ['period' => $data['period'], 'responses' => $data['responses'], 'output_tokens' => $data['output_tokens'] ?? null];
             if ($data['enabled']) {

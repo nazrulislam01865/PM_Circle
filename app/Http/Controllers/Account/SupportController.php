@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Account;
 
 use App\Domain\Support\SupportTopics;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\PublicSite\ContactController;
 use App\Support\Admin\PublicPageContent;
 use App\Http\Requests\Support\CreateSupportRequest;
 use Illuminate\Http\Request;
@@ -15,13 +16,20 @@ use Inertia\Inertia;
 
 final class SupportController extends Controller
 {
-    public function entry(Request $request)
+    public function entry(Request $request, ContactController $publicSupport)
     {
+        // A guest may open their e-mail confirmation after signing in on this browser.
+        if ($request->session()->has('contact_status') || $request->session()->has('guest_support_result')) {
+            return $publicSupport->index($request);
+        }
         if ($request->user() && ! $request->user()->is_admin && $request->user()->onboarding_step >= 3) {
             $guide = $request->query('guide');
 
             return to_route('support.guides', is_string($guide) && preg_match('/^[a-z0-9-]+\/[a-z0-9-]+$/D', $guide)
                 ? ['guide' => $guide] : []);
+        }
+        if (! $request->has('guide') && $request->query('view') !== 'guides') {
+            return $publicSupport->index($request);
         }
         return Inertia::render('support/HelpCentre', ['publicView' => true, 'copy' => $this->helpCopy(), 'guideCopy' => PublicPageContent::load('help-guides')]);
     }
@@ -100,7 +108,9 @@ final class SupportController extends Controller
     public function adminIndex(Request $request)
     {
         $filter = $request->validate(['status' => ['nullable', Rule::in(SupportTopics::STATUSES)]]);
-        return Inertia::render('admin/SupportRequests', ['tickets' => DB::table('support_requests')->join('users', 'users.id', '=', 'support_requests.user_id')
+        return Inertia::render('admin/SupportRequests', ['guestMessages' => DB::table('verified_guest_support_messages')->orderByDesc('id')
+            ->paginate(15, ['id', 'name', 'email', 'topic', 'subject', 'message', 'created_at'], 'guest_page')->withQueryString(),
+            'tickets' => DB::table('support_requests')->join('users', 'users.id', '=', 'support_requests.user_id')
             ->when($filter['status'] ?? null, fn ($query, $status) => $query->where('support_requests.status', $status))
             ->orderByDesc('support_requests.updated_at')->orderByDesc('support_requests.id')->paginate(25, ['support_requests.id', 'topic', 'subject', 'support_requests.status', 'support_requests.updated_at', 'users.name'])->withQueryString(), 'statusFilter' => $filter['status'] ?? '', 'statuses' => SupportTopics::STATUSES]);
     }

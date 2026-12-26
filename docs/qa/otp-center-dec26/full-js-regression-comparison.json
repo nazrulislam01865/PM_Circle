@@ -1,0 +1,27 @@
+{
+  "baseline": {
+    "tests": 1556,
+    "pass": 1123,
+    "fail": 433,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "candidate": {
+    "tests": 1560,
+    "pass": 1127,
+    "fail": 433,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "missing_test_names": [],
+  "added_test_names": [
+    "central Growth focus uses a violet role with high contrast in both themes, without redefining the mint accent",
+    "previous mint outlines consume central focus; existing violet and admin focus stay independent",
+    "standalone launch uses high-contrast violet while preserving its genuine mint hover and accent",
+    "OTP keeps the complete omitted password-row reserve in the rail, divided symmetrically around the shorter card"
+  ],
+  "new_failing_tests": [],
+  "resolved_failures": []
+}

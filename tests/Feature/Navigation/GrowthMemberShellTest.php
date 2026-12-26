@@ -29,6 +29,6 @@ final class GrowthMemberShellTest extends TestCase
 
     public function test_guest_cannot_load_the_private_growth_page(): void
     {
-        $this->get('/dashboard?growth=overview')->assertRedirect(route('login'));
+        $this->get('/dashboard?growth=overview')->assertRedirect(route('login', ['continue' => 'growth']));
     }
 }

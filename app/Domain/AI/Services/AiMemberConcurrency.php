@@ -11,7 +11,6 @@ use Illuminate\Support\Facades\DB;
 final class AiMemberConcurrency
 {
     public const SCOPE = 'all-member-ai';
-    public const PLANS = ['free', 'plus', 'pro'];
     public const LEGACY_SCOPES = ['feature:pmp', 'feature:ask_ai'];
     public const PENDING = ['queued', 'reserved', 'running', 'provider_status_unknown'];
 
@@ -31,9 +30,9 @@ final class AiMemberConcurrency
         return max(1, (int) config('pm-ai.hard_chat_concurrent'));
     }
 
-    public static function current(array $plans = self::PLANS): Collection
+    public static function current(?array $plans = null): Collection
     {
-        $ranked = DB::table('ai_chat_limit_policies')->whereIn('plan_code', $plans)
+        $ranked = DB::table('ai_chat_limit_policies')->whereIn('plan_code', $plans ?? AiAllowancePolicy::policyCodes())
             ->whereIn('feature_scope', [self::SCOPE, ...self::LEGACY_SCOPES])
             ->where('enabled', true)->where('active_from_utc', '<=', now())->select('*')
             ->selectRaw('ROW_NUMBER() OVER (PARTITION BY plan_code, feature_scope ORDER BY active_from_utc DESC, version DESC) AS position');
@@ -59,11 +58,11 @@ final class AiMemberConcurrency
     {
         $rows = self::current();
         $limits = [];
-        foreach (self::PLANS as $plan) {
+        foreach (AiAllowancePolicy::policyCodes() as $plan) {
             $limits[$plan] = self::planLimit($rows->where('plan_code', $plan), self::hardLimit());
         }
 
-        return ['limits' => $limits, 'revision' => hash('sha256', json_encode($rows->pluck('id')->sort()->values()->all(), JSON_THROW_ON_ERROR)), 'maximum' => self::hardLimit()];
+        return ['limits' => $limits, 'revision' => hash('sha256', json_encode([array_keys($limits), $rows->pluck('id')->sort()->values()->all()], JSON_THROW_ON_ERROR)), 'maximum' => self::hardLimit()];
     }
 
     public static function limit(int $userId, string $plan, ?int $planLimit = null): int

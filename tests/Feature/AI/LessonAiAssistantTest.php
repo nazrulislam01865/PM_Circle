@@ -56,6 +56,38 @@ final class LessonAiAssistantTest extends TestCase
         app(AiCreditService::class)->grant($this->member->id, 'test', 'lesson-test-grant', 10, now()->addWeek());
     }
 
+    public function test_free_course_allowance_includes_legacy_lesson_client_and_excludes_separate_general_chat(): void
+    {
+        \Illuminate\Support\Facades\Http::preventStrayRequests();
+        config(['pmwaypoint.release_stage' => 'free']);
+        DB::table('subscriptions')->where('user_id', $this->member->id)->update(['ends_at' => now()->subDay()]);
+        $matrix = \App\Domain\Billing\Queries\ModuleAccess::baseline();
+        $matrix['lesson_ai'][0] = true;
+        DB::table('membership_module_access')->where('id', 1)->update(['published' => json_encode($matrix, JSON_THROW_ON_ERROR)]);
+        app(\App\Domain\Billing\Queries\ModuleAccess::class)->forget();
+        $admin = User::factory()->create(['is_admin' => true, 'status' => 'active']);
+        $this->actingAs($admin)->putJson('/admin/ai/usage-management/request-allowances', [
+            'enabled' => true, 'feature' => 'group:course', 'period' => 'week', 'responses' => 1, 'reason' => 'Weekly course test',
+        ])->assertOk();
+        // A historical recommendation is a distinct action but consumes the same group allowance.
+        $row = ['user_id' => $this->member->id, 'feature_code' => 'course_starting_point', 'request_uuid' => (string) Str::uuid(),
+            'subject_type' => null, 'status' => 'completed', 'model' => 'fixture', 'payload_encrypted' => 'fixture',
+            'created_at' => now(), 'updated_at' => now(), 'output_tokens' => 15];
+        DB::table('ai_requests')->insert($row);
+        $payload = [...$this->input(), 'feature' => 'ask_ai'];
+        $this->actingAs($this->member)->postJson('/ai/requests', $payload)->assertStatus(429)->assertJsonPath('code', 'MEMBER_PERIOD_LIMIT_REACHED');
+        $this->assertDatabaseCount('ai_requests', 1);
+        $this->assertDatabaseCount('ai_request_allocations', 0);
+        // Older standalone Ask AI, without lesson context, is not a Course Assistant request.
+        DB::table('ai_requests')->where('request_uuid', $row['request_uuid'])->update(['feature_code' => 'ask_ai']);
+        $receipt = $this->postJson('/ai/requests', $payload)->assertAccepted()->json();
+        $this->postJson('/ai/requests', $payload)->assertAccepted()->assertJsonPath('request_id', $receipt['request_id']);
+        $this->postJson('/ai/requests', $this->input())->assertStatus(429)->assertJsonPath('code', 'MEMBER_PERIOD_LIMIT_REACHED');
+        $this->assertDatabaseHas('ai_requests', ['request_uuid' => $receipt['request_id'], 'feature_code' => 'lesson_ai_assistant']);
+        $this->assertDatabaseCount('ai_request_allocations', 1);
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+    }
+
     private function sessionUrl(?array $subject = null): string
     {
         return '/ai/lesson-session?'.http_build_query($subject ?? $this->subject);

@@ -1,0 +1,10 @@
+✔ the private usage screen renders owner-supplied credits, completed-request and provider-token aggregates without fabricated meters (78.197353ms)
+✔ membership import dialog always uses approved roles, even without stored content (3.702801ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1174.932713

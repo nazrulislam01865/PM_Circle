@@ -229,7 +229,7 @@ test('the token block is verbatim from the prototype and reuses the bundled Spac
         '--pm-acs-muted': '#716d80',
         '--pm-acs-violet': '#5535d4',
         '--pm-acs-violet-hover': '#4024b8',
-        '--pm-acs-focus': '#40dcc0',
+        '--pm-acs-focus': 'var(--pm-acs-violet)',
         '--pm-acs-tag-bg': '#eee9fd',
         '--pm-acs-tag-green-bg': '#d8f8ef',
         '--pm-acs-tag-ink-bg': '#ecebf0',

@@ -18,11 +18,12 @@ final class MembershipDirectory
             ->selectRaw('ROW_NUMBER() OVER (PARTITION BY subscriptions.user_id ORDER BY subscriptions.ends_at DESC, subscriptions.id DESC) AS position');
         $honour = SetTemporaryMembership::honoursExistingGrants();
         $validGrant = $honour
-            ? "complimentary_term.plan_code IN ('plus', 'pro') AND complimentary_term.starts_at <= ? AND complimentary_term.ends_at > ?"
+            ? "complimentary_term.plan_code <> 'free' AND (complimentary_term.plan_code IN ('plus', 'pro') OR grant_plan.first_published_at IS NOT NULL) AND complimentary_term.starts_at <= ? AND complimentary_term.ends_at > ?"
             : '1 = 0';
         $bindings = $honour ? [$now, $now] : [];
 
         $rows = DB::table('users as member')->leftJoin('temporary_memberships as complimentary_term', 'complimentary_term.user_id', '=', 'member.id')
+            ->leftJoin('plans as grant_plan', 'grant_plan.code', '=', 'complimentary_term.plan_code')
             ->leftJoinSub($paid, 'paid', fn ($join) => $join->on('paid.user_id', '=', 'member.id')->where('paid.position', 1))
             ->where('member.is_admin', false)
             ->when($memberId !== null, fn ($q) => $q->where('member.id', $memberId))
@@ -39,13 +40,17 @@ final class MembershipDirectory
     {
         $rows = self::members()->select('effective_plan', 'effective_source')
             ->selectRaw('COUNT(*) AS total, SUM(CASE WHEN effective_end <= ? THEN 1 ELSE 0 END) AS expiring', [now('UTC')->addDays(7)])
-            ->groupBy('effective_plan', 'effective_source')->get();
-        $plans = ['free' => 0, 'plus' => 0, 'pro' => 0];
+            ->groupBy('effective_plan', 'effective_source')
+            // Include zero-member custom tiers without a second catalog round trip.
+            ->unionAll(DB::table('plans')->whereNotNull('first_published_at')->whereNotIn('code', MembershipCatalog::BUILT_INS)
+                ->selectRaw('code AS effective_plan, NULL AS effective_source, 0 AS total, 0 AS expiring'))
+            ->get();
+        $plans = array_fill_keys(MembershipCatalog::BUILT_INS, 0);
         $sources = ['none' => 0, 'subscription' => 0, 'complimentary' => 0];
         $expiring = 0;
         foreach ($rows as $row) {
-            $plans[$row->effective_plan] += (int) $row->total;
-            $sources[$row->effective_source] += (int) $row->total;
+            $plans[$row->effective_plan] = ($plans[$row->effective_plan] ?? 0) + (int) $row->total;
+            if ($row->effective_source !== null) $sources[$row->effective_source] += (int) $row->total;
             $expiring += (int) $row->expiring;
         }
 

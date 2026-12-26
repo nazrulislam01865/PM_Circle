@@ -1,3 +1,4 @@
+import { PMDropdown } from '@/components/pm/PMDropdown';
 import { CommunityDiscussionSection } from '@/components/community/growth/CommunityDiscussionSection';
 import type communityPublic from '@/data/community-public.json';
 import { Head, Link, router, usePage } from '@inertiajs/react';
@@ -36,7 +37,11 @@ function Conversation({content,post,comments,commentSort='relevant',viewerReacti
             <GrowthPost post={{...post,comments_count:count,viewer_reaction:viewerReaction,viewer_saved:viewerSaved}} mode="detail" isGuest={!member} onJoin={setJoin}
               onRemoved={back} onHiddenChange={v=>{if(v)back();}} onUpdated={updated=>updated.status && updated.status!=='published'?router.visit(url('/community?tab=private')):router.reload({only:['post']})}/>
             <CommunityDiscussionSection id="post-comments" title={content.reader.discussionTitle} count={count}
-                controls={<select aria-label={content.reader.sortLabel} value={commentSort} onChange={e=>router.get(url('/posts/'+post.id),{sort:e.target.value},{preserveScroll:true})}>{([['relevant', content.reader.relevantLabel], ['newest', content.reader.newestLabel], ['oldest', content.reader.oldestLabel]]).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>} composer={closed?<p className="notice">{content.reader.closedNotice}</p>:member?<GrowthCommentComposer allowAnonymous={anonymousAllowed} maxLength={2000} postId={post.id} avatarName={viewer.name} avatarSrc={viewer.avatar_path} canInteract={member} onJoin={setJoin} onCreated={added}/>:<Link className="btn outline" href={url('/login')}>{content.reader.signInLabel}</Link>}>
+                controls={<PMDropdown id="community-comment-sort" aria-label={content.reader.sortLabel} value={commentSort}
+                    onValueChange={sort=>router.get(url('/posts/'+post.id),{sort},{preserveScroll:true})}
+                    placeholder={content.reader.relevantLabel} required
+                    options={[{value:'relevant',label:content.reader.relevantLabel},{value:'newest',label:content.reader.newestLabel},{value:'oldest',label:content.reader.oldestLabel}]}/>
+                } composer={closed?<p className="notice">{content.reader.closedNotice}</p>:member?<GrowthCommentComposer allowAnonymous={anonymousAllowed} maxLength={2000} postId={post.id} avatarName={viewer.name} avatarSrc={viewer.avatar_path} canInteract={member} onJoin={setJoin} onCreated={added}/>:<Link className="btn outline" href={url('/login')}>{content.reader.signInLabel}</Link>}>
               {shown.map(c=><GrowthCommunityComment growthControls={{closed,anonymousAllowed,canHighlight:member&&Boolean(post.viewer_is_author)&&formatName(post.topic)==='Question'}} key={c.id} comment={c} postId={post.id} postAuthor={post.author.name} canInteract={member} likedIds={viewerLikedCommentIds} viewerReactions={viewerCommentReactions} demo={false} viewer={viewer} onCommentAdded={n=>setCount(p=>n??p+1)}/>)}
               {!shown.length&&<div className="empty">{content.reader.emptyText}</div>}
               {comments.refresh_relevant&&<Link className="link" href={url('/posts/'+post.id+'?sort=relevant')}>{content.reader.refreshLabel}</Link>}

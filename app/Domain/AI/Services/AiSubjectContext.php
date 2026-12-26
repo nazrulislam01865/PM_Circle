@@ -5,6 +5,7 @@ namespace App\Domain\AI\Services;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\AI\Support\ResumeContactMask;
 use App\Models\ProfileResume;
+use App\Models\ScenarioResponse;
 use App\Models\User;
 use App\Services\Resume\ResumeTextExtractor;
 use Illuminate\Support\Facades\DB;
@@ -60,11 +61,17 @@ final class AiSubjectContext
                 ->join('scenarios as s', 's.id', '=', 'sr.scenario_id')
                 ->where('sr.id', $responseId)->where('sr.user_id', $user->id)->whereNull('sr.deleted_at')
                 ->where(fn ($branch) => $branch->whereNull('sr.parent_id')->orWhereExists(fn ($root) => $root->selectRaw('1')->from('scenario_responses as root')->whereColumn('root.id', 'sr.parent_id')->whereNull('root.deleted_at')))
-                ->when($feature !== 'daily_challenge_review', fn ($query) => $query->where('s.status', 'published'))
+                // Paid legacy scenario commands are not a second route into Daily
+                // Challenge review: its auto-review policy and dedicated allowance own
+                // every scheduled challenge, including the first top-level answer.
+                ->when($feature !== 'daily_challenge_review', fn ($query) => $query->whereNull('s.daily_slot')->where('s.status', 'published'))
                 ->when($feature === 'daily_challenge_review', fn ($query) => $query->whereNotNull('s.daily_slot')->whereIn('s.status', ['published', 'closed']))
                 ->first(['sr.id', 'sr.parent_id', 'sr.body', 's.id as scenario_id',
                     's.title', 's.situation', 's.known_facts', 's.difficulty', 's.focus']);
-            if (! $record || (in_array($feature, ['scenario_review', 'daily_challenge_review'], true) && $record->parent_id !== null)) {
+            // All three review aliases operate on the same challenge discussion.
+            // Manual and scheduled challenges must both reject nested and follow-up comments.
+            if (! $record || $record->parent_id !== null
+                || ScenarioResponse::hasPriorAnswer($record->scenario_id, $user->id, $record->id)) {
                 throw new AiFailure('SUBJECT_NOT_ACCESSIBLE', 404);
             }
             $rubric = DB::table('scenario_rubric_versions')->where('scenario_id', $record->scenario_id)

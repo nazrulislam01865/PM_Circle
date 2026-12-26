@@ -1,0 +1,28 @@
+{
+  "baseline": {
+    "tests": 1555,
+    "pass": 1121,
+    "fail": 434,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "candidate": {
+    "tests": 1556,
+    "pass": 1123,
+    "fail": 433,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "new_failures": [],
+  "missing_test_names": [],
+  "new_tests": [
+    "configured paid checkout requires member confirmation; guest and admin-assignment terms cannot initiate it"
+  ],
+  "resolved_failures": [
+    "membership shows real plan names, catalog prices and published comparison columns"
+  ],
+  "final_corrected_assets_retested": true,
+  "final_client_manifest_sha256": "5c8478f1d7ab2e7ca1348258c834cd4c4fe0cf359593a3af7912248bf0697699"
+}

@@ -1,0 +1,216 @@
+[
+  {
+    "viewport": 390,
+    "path": "/about",
+    "status": 200,
+    "expected": {
+      "x": 16,
+      "w": 358
+    },
+    "actual": {
+      "x": 16,
+      "w": 358
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 16,
+      "w": 358
+    }
+  },
+  {
+    "viewport": 390,
+    "path": "/pricing",
+    "status": 200,
+    "expected": {
+      "x": 16,
+      "w": 358
+    },
+    "actual": {
+      "x": 16,
+      "w": 358
+    },
+    "overflow": 0,
+    "pass": true
+  },
+  {
+    "viewport": 390,
+    "path": "/terms?view=policies",
+    "status": 200,
+    "expected": {
+      "x": 16,
+      "w": 358
+    },
+    "actual": {
+      "x": 16,
+      "w": 358
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 16,
+      "w": 358
+    }
+  },
+  {
+    "viewport": 390,
+    "path": "/refund-policy",
+    "status": 200,
+    "expected": {
+      "x": 16,
+      "w": 358
+    },
+    "actual": {
+      "x": 16,
+      "w": 358
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 16,
+      "w": 358
+    }
+  },
+  {
+    "viewport": 390,
+    "path": "/insights/coverage-qa-insight",
+    "status": 200,
+    "expected": {
+      "x": 16,
+      "w": 358
+    },
+    "actual": {
+      "x": 16,
+      "w": 358
+    },
+    "overflow": 0,
+    "pass": true
+  },
+  {
+    "viewport": 390,
+    "path": "/newsroom/coverage-qa-story",
+    "status": 200,
+    "expected": {
+      "x": 16,
+      "w": 358
+    },
+    "actual": {
+      "x": 16,
+      "w": 358
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 16,
+      "w": 358
+    },
+    "evergreenHidden": true
+  },
+  {
+    "viewport": 1440,
+    "path": "/about",
+    "status": 200,
+    "expected": {
+      "x": 80,
+      "w": 1280
+    },
+    "actual": {
+      "x": 80,
+      "w": 1280
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 80,
+      "w": 1280
+    }
+  },
+  {
+    "viewport": 1440,
+    "path": "/pricing",
+    "status": 200,
+    "expected": {
+      "x": 80,
+      "w": 1280
+    },
+    "actual": {
+      "x": 80,
+      "w": 1280
+    },
+    "overflow": 0,
+    "pass": true
+  },
+  {
+    "viewport": 1440,
+    "path": "/terms?view=policies",
+    "status": 200,
+    "expected": {
+      "x": 80,
+      "w": 1280
+    },
+    "actual": {
+      "x": 80,
+      "w": 1280
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 80,
+      "w": 1280
+    }
+  },
+  {
+    "viewport": 1440,
+    "path": "/refund-policy",
+    "status": 200,
+    "expected": {
+      "x": 80,
+      "w": 1280
+    },
+    "actual": {
+      "x": 80,
+      "w": 1280
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 80,
+      "w": 1280
+    }
+  },
+  {
+    "viewport": 1440,
+    "path": "/insights/coverage-qa-insight",
+    "status": 200,
+    "expected": {
+      "x": 80,
+      "w": 1280
+    },
+    "actual": {
+      "x": 80,
+      "w": 1280
+    },
+    "overflow": 0,
+    "pass": true
+  },
+  {
+    "viewport": 1440,
+    "path": "/newsroom/coverage-qa-story",
+    "status": 200,
+    "expected": {
+      "x": 80,
+      "w": 1280
+    },
+    "actual": {
+      "x": 80,
+      "w": 1280
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 80,
+      "w": 1280
+    },
+    "evergreenHidden": true
+  }
+]

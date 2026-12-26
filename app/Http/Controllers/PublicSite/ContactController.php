@@ -11,6 +11,8 @@ use App\Services\Security\GoogleRecaptchaVerifier;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use App\Support\Admin\PageVisibility;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -23,6 +25,12 @@ final class ContactController extends Controller
 {
     private const TOPICS = ['Account', 'Exam simulator', 'Billing', 'Feedback', 'Complaints', 'Other'];
 
+    public function legacy(Request $request): RedirectResponse
+    {
+        $member = $request->user();
+        return to_route($member && ! $member->is_admin && $member->onboarding_step >= 3 ? 'support.create' : 'help-center');
+    }
+
     public function index(Request $request): Response
     {
         $email = config('contact.support_email');
@@ -34,19 +42,18 @@ final class ContactController extends Controller
         $mailReady = $this->mailDeliveryConfigured();
 
         return Inertia::render('public/Support', [
-            'mode' => 'contact',
             'content' => PublicPageContent::load('public-support'),
             'topics' => self::TOPICS,
             'supportEmail' => $configured ? $email : null,
-            'contactAvailable' => $configured && $captchaReady && $mailReady,
-            'recaptchaSiteKey' => $captchaReady ? $recaptchaSiteKey : null,
+            'contactAvailable' => PageVisibility::available('/contact') && $configured && $captchaReady && $mailReady,
+            'recaptchaSiteKey' => PageVisibility::available('/contact') && $captchaReady ? $recaptchaSiteKey : null,
             'contactStatus' => $request->session()->get('contact_status'),
-            'chatHours' => config('contact.hours_label'),
         ]);
     }
 
     public function submit(Request $request, EmailService $emailService, GoogleRecaptchaVerifier $recaptcha): RedirectResponse
     {
+        abort_unless(PageVisibility::available('/help-center'), 404);
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:120'],
             'email' => ['required', 'email:rfc', 'max:254'],
@@ -112,7 +119,7 @@ final class ContactController extends Controller
 
         RateLimiter::hit($key, 600);
 
-        return redirect()->route('contact')->with('contact_status', 'Check your email for a verification link. Your message will be sent only after you confirm it.');
+        return redirect()->route('help-center')->with('contact_status', 'Check your email for a verification link. Your message will be sent only after you confirm it.');
     }
 
     public function confirm(string $token, EmailService $emailService): RedirectResponse
@@ -121,28 +128,38 @@ final class ContactController extends Controller
         $lock = Cache::lock('contact:confirm:'.hash('sha256', $token), 15);
 
         if (! $lock->get()) {
-            return redirect()->route('contact')->with('contact_status', 'This verification is already being processed.');
+            return redirect()->route('help-center')->with('contact_status', 'This verification is already being processed.');
         }
 
         try {
             $pending = Cache::get($key);
             if (! is_array($pending)) {
-                return redirect()->route('contact')->withErrors(['email' => 'This verification link has expired or was already used. Please send a new message.']);
+                return redirect()->route('help-center')->with('guest_support_result', true)->withErrors(['email' => 'This verification link has expired or was already used. Please send a new message.']);
             }
 
             $recipient = config('contact.support_email');
             if (! is_string($recipient) || ! filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
-                return redirect()->route('contact')->withErrors(['message' => 'Support email delivery is currently unavailable.']);
+                return redirect()->route('help-center')->with('guest_support_result', true)->withErrors(['message' => 'Support email delivery is currently unavailable.']);
             }
 
+            // A verified guest is not a member. Never associate by e-mail or expose this inbox publicly.
+            // Hash the confirmation token for idempotency, including links issued before this release.
+            $receipt = hash('sha256', $token);
+            DB::table('verified_guest_support_messages')->insertOrIgnore([
+                'receipt' => $receipt, ...array_intersect_key($pending, array_flip(['name', 'email', 'topic', 'subject', 'message'])),
+                'created_at' => now(),
+            ]);
+            if (! DB::table('verified_guest_support_messages')->where('receipt', $receipt)->exists()) {
+                throw new \RuntimeException('Unable to record confirmed guest request.');
+            }
             $emailService->send($recipient, new ContactSupportMessage($pending));
             Cache::forget($key);
 
-            return redirect()->route('contact')->with('contact_status', 'Your email was verified and your message was sent to PMwaypoint support.');
+            return redirect()->route('help-center')->with('contact_status', 'Your email was verified and your message was sent to PMwaypoint support.');
         } catch (Throwable $exception) {
             Log::warning('Verified contact delivery failed.', ['exception_type' => $exception::class]);
 
-            return redirect()->route('contact')->withErrors(['message' => 'Your message could not be delivered. Please try the verification link again before it expires.']);
+            return redirect()->route('help-center')->with('guest_support_result', true)->withErrors(['message' => 'Your message could not be delivered. Please try the verification link again before it expires.']);
         } finally {
             $lock->release();
         }

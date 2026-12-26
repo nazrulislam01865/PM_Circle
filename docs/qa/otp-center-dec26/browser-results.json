@@ -1,0 +1,5865 @@
+{
+  "clientSha256": "4a05d9ba3d132d565cab0bba025a0d7de14e42a5467e1abeffab25e8b5f82085",
+  "checks": [
+    {
+      "description": "Configured Google light 320x650 email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 320x650 password-field keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 320x650 Google keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 320x650 forgot-password link keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 320x650 OTP keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "false",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 320x650 Password keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "true",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 320x650 OTP pointer focus preserves selected violet style",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": false,
+        "width": 3,
+        "style": "none",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "true",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 320x650 OTP email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 320x650 geometry: centered compact card, unchanged header/art/rail/footer/document/scroll",
+      "pass": true,
+      "evidence": {
+        "before": {
+          "scroll": [
+            0,
+            228
+          ],
+          "doc": [
+            320,
+            320,
+            2228
+          ],
+          "header": {
+            "x": 0,
+            "y": 228,
+            "width": 320,
+            "height": 105,
+            "centerX": 160,
+            "centerY": 280.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 201.5625,
+            "width": 288,
+            "height": 160.84375,
+            "centerX": 160,
+            "centerY": 281.984375
+          },
+          "art": {
+            "x": 0,
+            "y": 228,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 228
+          },
+          "main": {
+            "x": 0,
+            "y": 169.5625,
+            "width": 320,
+            "height": 941.15625,
+            "centerX": 160,
+            "centerY": 640.140625
+          },
+          "rail": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 692.3125,
+            "centerX": 160,
+            "centerY": 732.5625
+          },
+          "card": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 692.3125,
+            "centerX": 160,
+            "centerY": 732.5625
+          },
+          "footer": {
+            "x": 0,
+            "y": 1110.71875,
+            "width": 320,
+            "height": 1051.234375,
+            "centerX": 160,
+            "centerY": 1636.3359375
+          },
+          "passwordRow": 74.390625,
+          "columns": "288px",
+          "theme": "light"
+        },
+        "after": {
+          "scroll": [
+            0,
+            228
+          ],
+          "doc": [
+            320,
+            320,
+            2226
+          ],
+          "header": {
+            "x": 0,
+            "y": 228,
+            "width": 320,
+            "height": 105,
+            "centerX": 160,
+            "centerY": 280.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 201.5625,
+            "width": 288,
+            "height": 160.84375,
+            "centerX": 160,
+            "centerY": 281.984375
+          },
+          "art": {
+            "x": 0,
+            "y": 228,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 228
+          },
+          "main": {
+            "x": 0,
+            "y": 169.5625,
+            "width": 320,
+            "height": 939.140625,
+            "centerX": 160,
+            "centerY": 639.1328125
+          },
+          "rail": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 690.296875,
+            "centerX": 160,
+            "centerY": 731.5546875
+          },
+          "card": {
+            "x": 16,
+            "y": 430.09375,
+            "width": 288,
+            "height": 602.921875,
+            "centerX": 160,
+            "centerY": 731.5546875
+          },
+          "footer": {
+            "x": 0,
+            "y": 1108.703125,
+            "width": 320,
+            "height": 1051.234375,
+            "centerX": 160,
+            "centerY": 1634.3203125
+          },
+          "passwordRow": 0,
+          "columns": "288px",
+          "theme": "light"
+        },
+        "restored": {
+          "scroll": [
+            0,
+            228
+          ],
+          "doc": [
+            320,
+            320,
+            2226
+          ],
+          "header": {
+            "x": 0,
+            "y": 228,
+            "width": 320,
+            "height": 105,
+            "centerX": 160,
+            "centerY": 280.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 201.5625,
+            "width": 288,
+            "height": 160.84375,
+            "centerX": 160,
+            "centerY": 281.984375
+          },
+          "art": {
+            "x": 0,
+            "y": 228,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 228
+          },
+          "main": {
+            "x": 0,
+            "y": 169.5625,
+            "width": 320,
+            "height": 939.15625,
+            "centerX": 160,
+            "centerY": 639.140625
+          },
+          "rail": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 690.3125,
+            "centerX": 160,
+            "centerY": 731.5625
+          },
+          "card": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 690.3125,
+            "centerX": 160,
+            "centerY": 731.5625
+          },
+          "footer": {
+            "x": 0,
+            "y": 1108.71875,
+            "width": 320,
+            "height": 1051.234375,
+            "centerX": 160,
+            "centerY": 1634.3359375
+          },
+          "passwordRow": 72.390625,
+          "columns": "288px",
+          "theme": "light"
+        }
+      }
+    },
+    {
+      "description": "Configured Google light 320x650 original mode values: email + remember retained, password cleared/re-masked, no OTP sent, Google state unchanged",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "description": "Configured Google light 390x844 email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 390x844 password-field keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 390x844 Google keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 390x844 forgot-password link keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 390x844 OTP keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "false",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 390x844 Password keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "true",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 390x844 OTP pointer focus preserves selected violet style",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": false,
+        "width": 3,
+        "style": "none",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "true",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 390x844 OTP email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 390x844 geometry: centered compact card, unchanged header/art/rail/footer/document/scroll",
+      "pass": true,
+      "evidence": {
+        "before": {
+          "scroll": [
+            0,
+            73
+          ],
+          "doc": [
+            390,
+            390,
+            2008
+          ],
+          "header": {
+            "x": 0,
+            "y": 73,
+            "width": 390,
+            "height": 77,
+            "centerX": 195,
+            "centerY": 111.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 169,
+            "width": 358,
+            "height": 160.84375,
+            "centerX": 195,
+            "centerY": 249.421875
+          },
+          "art": {
+            "x": 0,
+            "y": 73,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 73
+          },
+          "main": {
+            "x": 0,
+            "y": 137,
+            "width": 390,
+            "height": 862.78125,
+            "centerX": 195,
+            "centerY": 568.390625
+          },
+          "rail": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 613.9375,
+            "centerX": 195,
+            "centerY": 660.8125
+          },
+          "card": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 613.9375,
+            "centerX": 195,
+            "centerY": 660.8125
+          },
+          "footer": {
+            "x": 0,
+            "y": 999.78125,
+            "width": 390,
+            "height": 942.28125,
+            "centerX": 195,
+            "centerY": 1470.921875
+          },
+          "passwordRow": 74.390625,
+          "columns": "358px",
+          "theme": "light"
+        },
+        "after": {
+          "scroll": [
+            0,
+            73
+          ],
+          "doc": [
+            390,
+            390,
+            2006
+          ],
+          "header": {
+            "x": 0,
+            "y": 73,
+            "width": 390,
+            "height": 77,
+            "centerX": 195,
+            "centerY": 111.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 169,
+            "width": 358,
+            "height": 160.84375,
+            "centerX": 195,
+            "centerY": 249.421875
+          },
+          "art": {
+            "x": 0,
+            "y": 73,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 73
+          },
+          "main": {
+            "x": 0,
+            "y": 137,
+            "width": 390,
+            "height": 860.765625,
+            "centerX": 195,
+            "centerY": 567.3828125
+          },
+          "rail": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 611.921875,
+            "centerX": 195,
+            "centerY": 659.8046875
+          },
+          "card": {
+            "x": 16,
+            "y": 397.53125,
+            "width": 358,
+            "height": 524.546875,
+            "centerX": 195,
+            "centerY": 659.8046875
+          },
+          "footer": {
+            "x": 0,
+            "y": 997.765625,
+            "width": 390,
+            "height": 942.28125,
+            "centerX": 195,
+            "centerY": 1468.90625
+          },
+          "passwordRow": 0,
+          "columns": "358px",
+          "theme": "light"
+        },
+        "restored": {
+          "scroll": [
+            0,
+            73
+          ],
+          "doc": [
+            390,
+            390,
+            2006
+          ],
+          "header": {
+            "x": 0,
+            "y": 73,
+            "width": 390,
+            "height": 77,
+            "centerX": 195,
+            "centerY": 111.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 169,
+            "width": 358,
+            "height": 160.84375,
+            "centerX": 195,
+            "centerY": 249.421875
+          },
+          "art": {
+            "x": 0,
+            "y": 73,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 73
+          },
+          "main": {
+            "x": 0,
+            "y": 137,
+            "width": 390,
+            "height": 860.78125,
+            "centerX": 195,
+            "centerY": 567.390625
+          },
+          "rail": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 611.9375,
+            "centerX": 195,
+            "centerY": 659.8125
+          },
+          "card": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 611.9375,
+            "centerX": 195,
+            "centerY": 659.8125
+          },
+          "footer": {
+            "x": 0,
+            "y": 997.78125,
+            "width": 390,
+            "height": 942.28125,
+            "centerX": 195,
+            "centerY": 1468.921875
+          },
+          "passwordRow": 72.390625,
+          "columns": "358px",
+          "theme": "light"
+        }
+      }
+    },
+    {
+      "description": "Configured Google light 390x844 original mode values: email + remember retained, password cleared/re-masked, no OTP sent, Google state unchanged",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "description": "Configured Google light 820x900 email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 820x900 password-field keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 820x900 Google keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 820x900 forgot-password link keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 820x900 OTP keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "false",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 820x900 Password keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "true",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 820x900 OTP pointer focus preserves selected violet style",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": false,
+        "width": 3,
+        "style": "none",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "true",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 820x900 OTP email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 820x900 geometry: centered compact card, unchanged header/art/rail/footer/document/scroll",
+      "pass": true,
+      "evidence": {
+        "before": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            820,
+            820,
+            1601
+          ],
+          "header": {
+            "x": 0,
+            "y": 60,
+            "width": 820,
+            "height": 77,
+            "centerX": 410,
+            "centerY": 98.5
+          },
+          "intro": {
+            "x": 24.59375,
+            "y": 244.4375,
+            "width": 360.40625,
+            "height": 417.46875,
+            "centerX": 204.796875,
+            "centerY": 453.171875
+          },
+          "art": {
+            "x": 24.59375,
+            "y": 436.65625,
+            "width": 360.40625,
+            "height": 225.25,
+            "centerX": 204.796875,
+            "centerY": 549.28125
+          },
+          "main": {
+            "x": 0,
+            "y": 137,
+            "width": 820,
+            "height": 632.34375,
+            "centerX": 410,
+            "centerY": 453.171875
+          },
+          "rail": {
+            "x": 435,
+            "y": 137,
+            "width": 360.40625,
+            "height": 632.34375,
+            "centerX": 615.203125,
+            "centerY": 453.171875
+          },
+          "card": {
+            "x": 435,
+            "y": 137,
+            "width": 360.40625,
+            "height": 632.34375,
+            "centerX": 615.203125,
+            "centerY": 453.171875
+          },
+          "footer": {
+            "x": 0,
+            "y": 769.34375,
+            "width": 820,
+            "height": 764.0625,
+            "centerX": 410,
+            "centerY": 1151.375
+          },
+          "passwordRow": 74.390625,
+          "columns": "360.406px 360.406px",
+          "theme": "light"
+        },
+        "after": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            820,
+            820,
+            1599
+          ],
+          "header": {
+            "x": 0,
+            "y": 60,
+            "width": 820,
+            "height": 77,
+            "centerX": 410,
+            "centerY": 98.5
+          },
+          "intro": {
+            "x": 24.59375,
+            "y": 243.421875,
+            "width": 360.40625,
+            "height": 417.46875,
+            "centerX": 204.796875,
+            "centerY": 452.15625
+          },
+          "art": {
+            "x": 24.59375,
+            "y": 435.640625,
+            "width": 360.40625,
+            "height": 225.25,
+            "centerX": 204.796875,
+            "centerY": 548.265625
+          },
+          "main": {
+            "x": 0,
+            "y": 137,
+            "width": 820,
+            "height": 630.328125,
+            "centerX": 410,
+            "centerY": 452.1640625
+          },
+          "rail": {
+            "x": 435,
+            "y": 137,
+            "width": 360.40625,
+            "height": 630.328125,
+            "centerX": 615.203125,
+            "centerY": 452.1640625
+          },
+          "card": {
+            "x": 435,
+            "y": 180.6875,
+            "width": 360.40625,
+            "height": 542.953125,
+            "centerX": 615.203125,
+            "centerY": 452.1640625
+          },
+          "footer": {
+            "x": 0,
+            "y": 767.328125,
+            "width": 820,
+            "height": 764.0625,
+            "centerX": 410,
+            "centerY": 1149.359375
+          },
+          "passwordRow": 0,
+          "columns": "360.406px 360.406px",
+          "theme": "light"
+        },
+        "restored": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            820,
+            820,
+            1599
+          ],
+          "header": {
+            "x": 0,
+            "y": 60,
+            "width": 820,
+            "height": 77,
+            "centerX": 410,
+            "centerY": 98.5
+          },
+          "intro": {
+            "x": 24.59375,
+            "y": 243.4375,
+            "width": 360.40625,
+            "height": 417.46875,
+            "centerX": 204.796875,
+            "centerY": 452.171875
+          },
+          "art": {
+            "x": 24.59375,
+            "y": 435.65625,
+            "width": 360.40625,
+            "height": 225.25,
+            "centerX": 204.796875,
+            "centerY": 548.28125
+          },
+          "main": {
+            "x": 0,
+            "y": 137,
+            "width": 820,
+            "height": 630.34375,
+            "centerX": 410,
+            "centerY": 452.171875
+          },
+          "rail": {
+            "x": 435,
+            "y": 137,
+            "width": 360.40625,
+            "height": 630.34375,
+            "centerX": 615.203125,
+            "centerY": 452.171875
+          },
+          "card": {
+            "x": 435,
+            "y": 137,
+            "width": 360.40625,
+            "height": 630.34375,
+            "centerX": 615.203125,
+            "centerY": 452.171875
+          },
+          "footer": {
+            "x": 0,
+            "y": 767.34375,
+            "width": 820,
+            "height": 764.0625,
+            "centerX": 410,
+            "centerY": 1149.375
+          },
+          "passwordRow": 72.390625,
+          "columns": "360.406px 360.406px",
+          "theme": "light"
+        }
+      }
+    },
+    {
+      "description": "Configured Google light 820x900 original mode values: email + remember retained, password cleared/re-masked, no OTP sent, Google state unchanged",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "description": "Configured Google light 1440x900 email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 1440x900 password-field keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 1440x900 Google keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 1440x900 forgot-password link keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 1440x900 OTP keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "false",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 1440x900 Password keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "true",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 1440x900 OTP pointer focus preserves selected violet style",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": false,
+        "width": 3,
+        "style": "none",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "true",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 1440x900 OTP email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 1440x900 geometry: centered compact card, unchanged header/art/rail/footer/document/scroll",
+      "pass": true,
+      "evidence": {
+        "before": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            1440,
+            1440,
+            1413
+          ],
+          "header": {
+            "x": 0,
+            "y": 38,
+            "width": 1440,
+            "height": 77,
+            "centerX": 720,
+            "centerY": 76.5
+          },
+          "intro": {
+            "x": 112,
+            "y": 229.671875,
+            "width": 583,
+            "height": 531,
+            "centerX": 403.5,
+            "centerY": 495.171875
+          },
+          "art": {
+            "x": 112,
+            "y": 396.296875,
+            "width": 583,
+            "height": 364.375,
+            "centerX": 403.5,
+            "centerY": 578.484375
+          },
+          "main": {
+            "x": 80,
+            "y": 115,
+            "width": 1280,
+            "height": 760.34375,
+            "centerX": 720,
+            "centerY": 495.171875
+          },
+          "rail": {
+            "x": 745,
+            "y": 179,
+            "width": 583,
+            "height": 632.34375,
+            "centerX": 1036.5,
+            "centerY": 495.171875
+          },
+          "card": {
+            "x": 816.5,
+            "y": 179,
+            "width": 440,
+            "height": 632.34375,
+            "centerX": 1036.5,
+            "centerY": 495.171875
+          },
+          "footer": {
+            "x": 0,
+            "y": 875.34375,
+            "width": 1440,
+            "height": 537.84375,
+            "centerX": 720,
+            "centerY": 1144.265625
+          },
+          "passwordRow": 74.390625,
+          "columns": "583px 583px",
+          "theme": "light"
+        },
+        "after": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            1440,
+            1440,
+            1411
+          ],
+          "header": {
+            "x": 0,
+            "y": 38,
+            "width": 1440,
+            "height": 77,
+            "centerX": 720,
+            "centerY": 76.5
+          },
+          "intro": {
+            "x": 112,
+            "y": 228.65625,
+            "width": 583,
+            "height": 531,
+            "centerX": 403.5,
+            "centerY": 494.15625
+          },
+          "art": {
+            "x": 112,
+            "y": 395.28125,
+            "width": 583,
+            "height": 364.375,
+            "centerX": 403.5,
+            "centerY": 577.46875
+          },
+          "main": {
+            "x": 80,
+            "y": 115,
+            "width": 1280,
+            "height": 758.328125,
+            "centerX": 720,
+            "centerY": 494.1640625
+          },
+          "rail": {
+            "x": 745,
+            "y": 179,
+            "width": 583,
+            "height": 630.328125,
+            "centerX": 1036.5,
+            "centerY": 494.1640625
+          },
+          "card": {
+            "x": 816.5,
+            "y": 222.6875,
+            "width": 440,
+            "height": 542.953125,
+            "centerX": 1036.5,
+            "centerY": 494.1640625
+          },
+          "footer": {
+            "x": 0,
+            "y": 873.328125,
+            "width": 1440,
+            "height": 537.84375,
+            "centerX": 720,
+            "centerY": 1142.25
+          },
+          "passwordRow": 0,
+          "columns": "583px 583px",
+          "theme": "light"
+        },
+        "restored": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            1440,
+            1440,
+            1411
+          ],
+          "header": {
+            "x": 0,
+            "y": 38,
+            "width": 1440,
+            "height": 77,
+            "centerX": 720,
+            "centerY": 76.5
+          },
+          "intro": {
+            "x": 112,
+            "y": 228.671875,
+            "width": 583,
+            "height": 531,
+            "centerX": 403.5,
+            "centerY": 494.171875
+          },
+          "art": {
+            "x": 112,
+            "y": 395.296875,
+            "width": 583,
+            "height": 364.375,
+            "centerX": 403.5,
+            "centerY": 577.484375
+          },
+          "main": {
+            "x": 80,
+            "y": 115,
+            "width": 1280,
+            "height": 758.34375,
+            "centerX": 720,
+            "centerY": 494.171875
+          },
+          "rail": {
+            "x": 745,
+            "y": 179,
+            "width": 583,
+            "height": 630.34375,
+            "centerX": 1036.5,
+            "centerY": 494.171875
+          },
+          "card": {
+            "x": 816.5,
+            "y": 179,
+            "width": 440,
+            "height": 630.34375,
+            "centerX": 1036.5,
+            "centerY": 494.171875
+          },
+          "footer": {
+            "x": 0,
+            "y": 873.34375,
+            "width": 1440,
+            "height": 537.84375,
+            "centerX": 720,
+            "centerY": 1142.265625
+          },
+          "passwordRow": 72.390625,
+          "columns": "583px 583px",
+          "theme": "light"
+        }
+      }
+    },
+    {
+      "description": "Configured Google light 1440x900 original mode values: email + remember retained, password cleared/re-masked, no OTP sent, Google state unchanged",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "description": "Configured Google light 1920x1080 email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 1920x1080 password-field keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 1920x1080 Google keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 1920x1080 forgot-password link keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 1920x1080 OTP keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "false",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 1920x1080 Password keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "true",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 1920x1080 OTP pointer focus preserves selected violet style",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": false,
+        "width": 3,
+        "style": "none",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "true",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 1920x1080 OTP email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Configured Google light 1920x1080 geometry: centered compact card, unchanged header/art/rail/footer/document/scroll",
+      "pass": true,
+      "evidence": {
+        "before": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            1920,
+            1920,
+            1424
+          ],
+          "header": {
+            "x": 0,
+            "y": 48.953125,
+            "width": 1920,
+            "height": 77,
+            "centerX": 960,
+            "centerY": 87.453125
+          },
+          "intro": {
+            "x": 352,
+            "y": 240.625,
+            "width": 583,
+            "height": 531,
+            "centerX": 643.5,
+            "centerY": 506.125
+          },
+          "art": {
+            "x": 352,
+            "y": 407.25,
+            "width": 583,
+            "height": 364.375,
+            "centerX": 643.5,
+            "centerY": 589.4375
+          },
+          "main": {
+            "x": 320,
+            "y": 125.953125,
+            "width": 1280,
+            "height": 760.34375,
+            "centerX": 960,
+            "centerY": 506.125
+          },
+          "rail": {
+            "x": 985,
+            "y": 189.953125,
+            "width": 583,
+            "height": 632.34375,
+            "centerX": 1276.5,
+            "centerY": 506.125
+          },
+          "card": {
+            "x": 1056.5,
+            "y": 189.953125,
+            "width": 440,
+            "height": 632.34375,
+            "centerX": 1276.5,
+            "centerY": 506.125
+          },
+          "footer": {
+            "x": 0,
+            "y": 886.296875,
+            "width": 1920,
+            "height": 537.84375,
+            "centerX": 960,
+            "centerY": 1155.21875
+          },
+          "passwordRow": 74.390625,
+          "columns": "583px 583px",
+          "theme": "light"
+        },
+        "after": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            1920,
+            1920,
+            1422
+          ],
+          "header": {
+            "x": 0,
+            "y": 48.953125,
+            "width": 1920,
+            "height": 77,
+            "centerX": 960,
+            "centerY": 87.453125
+          },
+          "intro": {
+            "x": 352,
+            "y": 239.609375,
+            "width": 583,
+            "height": 531,
+            "centerX": 643.5,
+            "centerY": 505.109375
+          },
+          "art": {
+            "x": 352,
+            "y": 406.234375,
+            "width": 583,
+            "height": 364.375,
+            "centerX": 643.5,
+            "centerY": 588.421875
+          },
+          "main": {
+            "x": 320,
+            "y": 125.953125,
+            "width": 1280,
+            "height": 758.328125,
+            "centerX": 960,
+            "centerY": 505.1171875
+          },
+          "rail": {
+            "x": 985,
+            "y": 189.953125,
+            "width": 583,
+            "height": 630.328125,
+            "centerX": 1276.5,
+            "centerY": 505.1171875
+          },
+          "card": {
+            "x": 1056.5,
+            "y": 233.640625,
+            "width": 440,
+            "height": 542.953125,
+            "centerX": 1276.5,
+            "centerY": 505.1171875
+          },
+          "footer": {
+            "x": 0,
+            "y": 884.28125,
+            "width": 1920,
+            "height": 537.84375,
+            "centerX": 960,
+            "centerY": 1153.203125
+          },
+          "passwordRow": 0,
+          "columns": "583px 583px",
+          "theme": "light"
+        },
+        "restored": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            1920,
+            1920,
+            1422
+          ],
+          "header": {
+            "x": 0,
+            "y": 48.953125,
+            "width": 1920,
+            "height": 77,
+            "centerX": 960,
+            "centerY": 87.453125
+          },
+          "intro": {
+            "x": 352,
+            "y": 239.625,
+            "width": 583,
+            "height": 531,
+            "centerX": 643.5,
+            "centerY": 505.125
+          },
+          "art": {
+            "x": 352,
+            "y": 406.25,
+            "width": 583,
+            "height": 364.375,
+            "centerX": 643.5,
+            "centerY": 588.4375
+          },
+          "main": {
+            "x": 320,
+            "y": 125.953125,
+            "width": 1280,
+            "height": 758.34375,
+            "centerX": 960,
+            "centerY": 505.125
+          },
+          "rail": {
+            "x": 985,
+            "y": 189.953125,
+            "width": 583,
+            "height": 630.34375,
+            "centerX": 1276.5,
+            "centerY": 505.125
+          },
+          "card": {
+            "x": 1056.5,
+            "y": 189.953125,
+            "width": 440,
+            "height": 630.34375,
+            "centerX": 1276.5,
+            "centerY": 505.125
+          },
+          "footer": {
+            "x": 0,
+            "y": 884.296875,
+            "width": 1920,
+            "height": 537.84375,
+            "centerX": 960,
+            "centerY": 1153.21875
+          },
+          "passwordRow": 72.390625,
+          "columns": "583px 583px",
+          "theme": "light"
+        }
+      }
+    },
+    {
+      "description": "Configured Google light 1920x1080 original mode values: email + remember retained, password cleared/re-masked, no OTP sent, Google state unchanged",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "description": "Configured Google dark 320x650 email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 320x650 password-field keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 320x650 Google keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 320x650 forgot-password link keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 320x650 OTP keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "false",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 320x650 Password keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "true",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 320x650 OTP pointer focus preserves selected violet style",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": false,
+        "width": 3,
+        "style": "none",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "true",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 320x650 OTP email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 320x650 geometry: centered compact card, unchanged header/art/rail/footer/document/scroll",
+      "pass": true,
+      "evidence": {
+        "before": {
+          "scroll": [
+            0,
+            228
+          ],
+          "doc": [
+            320,
+            320,
+            2228
+          ],
+          "header": {
+            "x": 0,
+            "y": 228,
+            "width": 320,
+            "height": 105,
+            "centerX": 160,
+            "centerY": 280.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 201.5625,
+            "width": 288,
+            "height": 160.84375,
+            "centerX": 160,
+            "centerY": 281.984375
+          },
+          "art": {
+            "x": 0,
+            "y": 228,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 228
+          },
+          "main": {
+            "x": 0,
+            "y": 169.5625,
+            "width": 320,
+            "height": 941.15625,
+            "centerX": 160,
+            "centerY": 640.140625
+          },
+          "rail": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 692.3125,
+            "centerX": 160,
+            "centerY": 732.5625
+          },
+          "card": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 692.3125,
+            "centerX": 160,
+            "centerY": 732.5625
+          },
+          "footer": {
+            "x": 0,
+            "y": 1110.71875,
+            "width": 320,
+            "height": 1051.234375,
+            "centerX": 160,
+            "centerY": 1636.3359375
+          },
+          "passwordRow": 74.390625,
+          "columns": "288px",
+          "theme": "dark"
+        },
+        "after": {
+          "scroll": [
+            0,
+            228
+          ],
+          "doc": [
+            320,
+            320,
+            2226
+          ],
+          "header": {
+            "x": 0,
+            "y": 228,
+            "width": 320,
+            "height": 105,
+            "centerX": 160,
+            "centerY": 280.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 201.5625,
+            "width": 288,
+            "height": 160.84375,
+            "centerX": 160,
+            "centerY": 281.984375
+          },
+          "art": {
+            "x": 0,
+            "y": 228,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 228
+          },
+          "main": {
+            "x": 0,
+            "y": 169.5625,
+            "width": 320,
+            "height": 939.140625,
+            "centerX": 160,
+            "centerY": 639.1328125
+          },
+          "rail": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 690.296875,
+            "centerX": 160,
+            "centerY": 731.5546875
+          },
+          "card": {
+            "x": 16,
+            "y": 430.09375,
+            "width": 288,
+            "height": 602.921875,
+            "centerX": 160,
+            "centerY": 731.5546875
+          },
+          "footer": {
+            "x": 0,
+            "y": 1108.703125,
+            "width": 320,
+            "height": 1051.234375,
+            "centerX": 160,
+            "centerY": 1634.3203125
+          },
+          "passwordRow": 0,
+          "columns": "288px",
+          "theme": "dark"
+        },
+        "restored": {
+          "scroll": [
+            0,
+            228
+          ],
+          "doc": [
+            320,
+            320,
+            2226
+          ],
+          "header": {
+            "x": 0,
+            "y": 228,
+            "width": 320,
+            "height": 105,
+            "centerX": 160,
+            "centerY": 280.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 201.5625,
+            "width": 288,
+            "height": 160.84375,
+            "centerX": 160,
+            "centerY": 281.984375
+          },
+          "art": {
+            "x": 0,
+            "y": 228,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 228
+          },
+          "main": {
+            "x": 0,
+            "y": 169.5625,
+            "width": 320,
+            "height": 939.15625,
+            "centerX": 160,
+            "centerY": 639.140625
+          },
+          "rail": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 690.3125,
+            "centerX": 160,
+            "centerY": 731.5625
+          },
+          "card": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 690.3125,
+            "centerX": 160,
+            "centerY": 731.5625
+          },
+          "footer": {
+            "x": 0,
+            "y": 1108.71875,
+            "width": 320,
+            "height": 1051.234375,
+            "centerX": 160,
+            "centerY": 1634.3359375
+          },
+          "passwordRow": 72.390625,
+          "columns": "288px",
+          "theme": "dark"
+        }
+      }
+    },
+    {
+      "description": "Configured Google dark 320x650 original mode values: email + remember retained, password cleared/re-masked, no OTP sent, Google state unchanged",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "description": "Configured Google dark 390x844 email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 390x844 password-field keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 390x844 Google keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 390x844 forgot-password link keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 390x844 OTP keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "false",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 390x844 Password keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "true",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 390x844 OTP pointer focus preserves selected violet style",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": false,
+        "width": 3,
+        "style": "none",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "true",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 390x844 OTP email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 390x844 geometry: centered compact card, unchanged header/art/rail/footer/document/scroll",
+      "pass": true,
+      "evidence": {
+        "before": {
+          "scroll": [
+            0,
+            73
+          ],
+          "doc": [
+            390,
+            390,
+            2008
+          ],
+          "header": {
+            "x": 0,
+            "y": 73,
+            "width": 390,
+            "height": 77,
+            "centerX": 195,
+            "centerY": 111.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 169,
+            "width": 358,
+            "height": 160.84375,
+            "centerX": 195,
+            "centerY": 249.421875
+          },
+          "art": {
+            "x": 0,
+            "y": 73,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 73
+          },
+          "main": {
+            "x": 0,
+            "y": 137,
+            "width": 390,
+            "height": 862.78125,
+            "centerX": 195,
+            "centerY": 568.390625
+          },
+          "rail": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 613.9375,
+            "centerX": 195,
+            "centerY": 660.8125
+          },
+          "card": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 613.9375,
+            "centerX": 195,
+            "centerY": 660.8125
+          },
+          "footer": {
+            "x": 0,
+            "y": 999.78125,
+            "width": 390,
+            "height": 942.28125,
+            "centerX": 195,
+            "centerY": 1470.921875
+          },
+          "passwordRow": 74.390625,
+          "columns": "358px",
+          "theme": "dark"
+        },
+        "after": {
+          "scroll": [
+            0,
+            73
+          ],
+          "doc": [
+            390,
+            390,
+            2006
+          ],
+          "header": {
+            "x": 0,
+            "y": 73,
+            "width": 390,
+            "height": 77,
+            "centerX": 195,
+            "centerY": 111.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 169,
+            "width": 358,
+            "height": 160.84375,
+            "centerX": 195,
+            "centerY": 249.421875
+          },
+          "art": {
+            "x": 0,
+            "y": 73,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 73
+          },
+          "main": {
+            "x": 0,
+            "y": 137,
+            "width": 390,
+            "height": 860.765625,
+            "centerX": 195,
+            "centerY": 567.3828125
+          },
+          "rail": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 611.921875,
+            "centerX": 195,
+            "centerY": 659.8046875
+          },
+          "card": {
+            "x": 16,
+            "y": 397.53125,
+            "width": 358,
+            "height": 524.546875,
+            "centerX": 195,
+            "centerY": 659.8046875
+          },
+          "footer": {
+            "x": 0,
+            "y": 997.765625,
+            "width": 390,
+            "height": 942.28125,
+            "centerX": 195,
+            "centerY": 1468.90625
+          },
+          "passwordRow": 0,
+          "columns": "358px",
+          "theme": "dark"
+        },
+        "restored": {
+          "scroll": [
+            0,
+            73
+          ],
+          "doc": [
+            390,
+            390,
+            2006
+          ],
+          "header": {
+            "x": 0,
+            "y": 73,
+            "width": 390,
+            "height": 77,
+            "centerX": 195,
+            "centerY": 111.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 169,
+            "width": 358,
+            "height": 160.84375,
+            "centerX": 195,
+            "centerY": 249.421875
+          },
+          "art": {
+            "x": 0,
+            "y": 73,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 73
+          },
+          "main": {
+            "x": 0,
+            "y": 137,
+            "width": 390,
+            "height": 860.78125,
+            "centerX": 195,
+            "centerY": 567.390625
+          },
+          "rail": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 611.9375,
+            "centerX": 195,
+            "centerY": 659.8125
+          },
+          "card": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 611.9375,
+            "centerX": 195,
+            "centerY": 659.8125
+          },
+          "footer": {
+            "x": 0,
+            "y": 997.78125,
+            "width": 390,
+            "height": 942.28125,
+            "centerX": 195,
+            "centerY": 1468.921875
+          },
+          "passwordRow": 72.390625,
+          "columns": "358px",
+          "theme": "dark"
+        }
+      }
+    },
+    {
+      "description": "Configured Google dark 390x844 original mode values: email + remember retained, password cleared/re-masked, no OTP sent, Google state unchanged",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "description": "Configured Google dark 820x900 email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 820x900 password-field keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 820x900 Google keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 820x900 forgot-password link keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 820x900 OTP keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "false",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 820x900 Password keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "true",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 820x900 OTP pointer focus preserves selected violet style",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": false,
+        "width": 3,
+        "style": "none",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "true",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 820x900 OTP email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 820x900 geometry: centered compact card, unchanged header/art/rail/footer/document/scroll",
+      "pass": true,
+      "evidence": {
+        "before": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            820,
+            820,
+            1601
+          ],
+          "header": {
+            "x": 0,
+            "y": 60,
+            "width": 820,
+            "height": 77,
+            "centerX": 410,
+            "centerY": 98.5
+          },
+          "intro": {
+            "x": 24.59375,
+            "y": 244.4375,
+            "width": 360.40625,
+            "height": 417.46875,
+            "centerX": 204.796875,
+            "centerY": 453.171875
+          },
+          "art": {
+            "x": 24.59375,
+            "y": 436.65625,
+            "width": 360.40625,
+            "height": 225.25,
+            "centerX": 204.796875,
+            "centerY": 549.28125
+          },
+          "main": {
+            "x": 0,
+            "y": 137,
+            "width": 820,
+            "height": 632.34375,
+            "centerX": 410,
+            "centerY": 453.171875
+          },
+          "rail": {
+            "x": 435,
+            "y": 137,
+            "width": 360.40625,
+            "height": 632.34375,
+            "centerX": 615.203125,
+            "centerY": 453.171875
+          },
+          "card": {
+            "x": 435,
+            "y": 137,
+            "width": 360.40625,
+            "height": 632.34375,
+            "centerX": 615.203125,
+            "centerY": 453.171875
+          },
+          "footer": {
+            "x": 0,
+            "y": 769.34375,
+            "width": 820,
+            "height": 764.0625,
+            "centerX": 410,
+            "centerY": 1151.375
+          },
+          "passwordRow": 74.390625,
+          "columns": "360.406px 360.406px",
+          "theme": "dark"
+        },
+        "after": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            820,
+            820,
+            1599
+          ],
+          "header": {
+            "x": 0,
+            "y": 60,
+            "width": 820,
+            "height": 77,
+            "centerX": 410,
+            "centerY": 98.5
+          },
+          "intro": {
+            "x": 24.59375,
+            "y": 243.421875,
+            "width": 360.40625,
+            "height": 417.46875,
+            "centerX": 204.796875,
+            "centerY": 452.15625
+          },
+          "art": {
+            "x": 24.59375,
+            "y": 435.640625,
+            "width": 360.40625,
+            "height": 225.25,
+            "centerX": 204.796875,
+            "centerY": 548.265625
+          },
+          "main": {
+            "x": 0,
+            "y": 137,
+            "width": 820,
+            "height": 630.328125,
+            "centerX": 410,
+            "centerY": 452.1640625
+          },
+          "rail": {
+            "x": 435,
+            "y": 137,
+            "width": 360.40625,
+            "height": 630.328125,
+            "centerX": 615.203125,
+            "centerY": 452.1640625
+          },
+          "card": {
+            "x": 435,
+            "y": 180.6875,
+            "width": 360.40625,
+            "height": 542.953125,
+            "centerX": 615.203125,
+            "centerY": 452.1640625
+          },
+          "footer": {
+            "x": 0,
+            "y": 767.328125,
+            "width": 820,
+            "height": 764.0625,
+            "centerX": 410,
+            "centerY": 1149.359375
+          },
+          "passwordRow": 0,
+          "columns": "360.406px 360.406px",
+          "theme": "dark"
+        },
+        "restored": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            820,
+            820,
+            1599
+          ],
+          "header": {
+            "x": 0,
+            "y": 60,
+            "width": 820,
+            "height": 77,
+            "centerX": 410,
+            "centerY": 98.5
+          },
+          "intro": {
+            "x": 24.59375,
+            "y": 243.4375,
+            "width": 360.40625,
+            "height": 417.46875,
+            "centerX": 204.796875,
+            "centerY": 452.171875
+          },
+          "art": {
+            "x": 24.59375,
+            "y": 435.65625,
+            "width": 360.40625,
+            "height": 225.25,
+            "centerX": 204.796875,
+            "centerY": 548.28125
+          },
+          "main": {
+            "x": 0,
+            "y": 137,
+            "width": 820,
+            "height": 630.34375,
+            "centerX": 410,
+            "centerY": 452.171875
+          },
+          "rail": {
+            "x": 435,
+            "y": 137,
+            "width": 360.40625,
+            "height": 630.34375,
+            "centerX": 615.203125,
+            "centerY": 452.171875
+          },
+          "card": {
+            "x": 435,
+            "y": 137,
+            "width": 360.40625,
+            "height": 630.34375,
+            "centerX": 615.203125,
+            "centerY": 452.171875
+          },
+          "footer": {
+            "x": 0,
+            "y": 767.34375,
+            "width": 820,
+            "height": 764.0625,
+            "centerX": 410,
+            "centerY": 1149.375
+          },
+          "passwordRow": 72.390625,
+          "columns": "360.406px 360.406px",
+          "theme": "dark"
+        }
+      }
+    },
+    {
+      "description": "Configured Google dark 820x900 original mode values: email + remember retained, password cleared/re-masked, no OTP sent, Google state unchanged",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "description": "Configured Google dark 1440x900 email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 1440x900 password-field keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 1440x900 Google keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 1440x900 forgot-password link keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 1440x900 OTP keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "false",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 1440x900 Password keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "true",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 1440x900 OTP pointer focus preserves selected violet style",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": false,
+        "width": 3,
+        "style": "none",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "true",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 1440x900 OTP email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 1440x900 geometry: centered compact card, unchanged header/art/rail/footer/document/scroll",
+      "pass": true,
+      "evidence": {
+        "before": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            1440,
+            1440,
+            1413
+          ],
+          "header": {
+            "x": 0,
+            "y": 38,
+            "width": 1440,
+            "height": 77,
+            "centerX": 720,
+            "centerY": 76.5
+          },
+          "intro": {
+            "x": 112,
+            "y": 229.671875,
+            "width": 583,
+            "height": 531,
+            "centerX": 403.5,
+            "centerY": 495.171875
+          },
+          "art": {
+            "x": 112,
+            "y": 396.296875,
+            "width": 583,
+            "height": 364.375,
+            "centerX": 403.5,
+            "centerY": 578.484375
+          },
+          "main": {
+            "x": 80,
+            "y": 115,
+            "width": 1280,
+            "height": 760.34375,
+            "centerX": 720,
+            "centerY": 495.171875
+          },
+          "rail": {
+            "x": 745,
+            "y": 179,
+            "width": 583,
+            "height": 632.34375,
+            "centerX": 1036.5,
+            "centerY": 495.171875
+          },
+          "card": {
+            "x": 816.5,
+            "y": 179,
+            "width": 440,
+            "height": 632.34375,
+            "centerX": 1036.5,
+            "centerY": 495.171875
+          },
+          "footer": {
+            "x": 0,
+            "y": 875.34375,
+            "width": 1440,
+            "height": 537.84375,
+            "centerX": 720,
+            "centerY": 1144.265625
+          },
+          "passwordRow": 74.390625,
+          "columns": "583px 583px",
+          "theme": "dark"
+        },
+        "after": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            1440,
+            1440,
+            1411
+          ],
+          "header": {
+            "x": 0,
+            "y": 38,
+            "width": 1440,
+            "height": 77,
+            "centerX": 720,
+            "centerY": 76.5
+          },
+          "intro": {
+            "x": 112,
+            "y": 228.65625,
+            "width": 583,
+            "height": 531,
+            "centerX": 403.5,
+            "centerY": 494.15625
+          },
+          "art": {
+            "x": 112,
+            "y": 395.28125,
+            "width": 583,
+            "height": 364.375,
+            "centerX": 403.5,
+            "centerY": 577.46875
+          },
+          "main": {
+            "x": 80,
+            "y": 115,
+            "width": 1280,
+            "height": 758.328125,
+            "centerX": 720,
+            "centerY": 494.1640625
+          },
+          "rail": {
+            "x": 745,
+            "y": 179,
+            "width": 583,
+            "height": 630.328125,
+            "centerX": 1036.5,
+            "centerY": 494.1640625
+          },
+          "card": {
+            "x": 816.5,
+            "y": 222.6875,
+            "width": 440,
+            "height": 542.953125,
+            "centerX": 1036.5,
+            "centerY": 494.1640625
+          },
+          "footer": {
+            "x": 0,
+            "y": 873.328125,
+            "width": 1440,
+            "height": 537.84375,
+            "centerX": 720,
+            "centerY": 1142.25
+          },
+          "passwordRow": 0,
+          "columns": "583px 583px",
+          "theme": "dark"
+        },
+        "restored": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            1440,
+            1440,
+            1411
+          ],
+          "header": {
+            "x": 0,
+            "y": 38,
+            "width": 1440,
+            "height": 77,
+            "centerX": 720,
+            "centerY": 76.5
+          },
+          "intro": {
+            "x": 112,
+            "y": 228.671875,
+            "width": 583,
+            "height": 531,
+            "centerX": 403.5,
+            "centerY": 494.171875
+          },
+          "art": {
+            "x": 112,
+            "y": 395.296875,
+            "width": 583,
+            "height": 364.375,
+            "centerX": 403.5,
+            "centerY": 577.484375
+          },
+          "main": {
+            "x": 80,
+            "y": 115,
+            "width": 1280,
+            "height": 758.34375,
+            "centerX": 720,
+            "centerY": 494.171875
+          },
+          "rail": {
+            "x": 745,
+            "y": 179,
+            "width": 583,
+            "height": 630.34375,
+            "centerX": 1036.5,
+            "centerY": 494.171875
+          },
+          "card": {
+            "x": 816.5,
+            "y": 179,
+            "width": 440,
+            "height": 630.34375,
+            "centerX": 1036.5,
+            "centerY": 494.171875
+          },
+          "footer": {
+            "x": 0,
+            "y": 873.34375,
+            "width": 1440,
+            "height": 537.84375,
+            "centerX": 720,
+            "centerY": 1142.265625
+          },
+          "passwordRow": 72.390625,
+          "columns": "583px 583px",
+          "theme": "dark"
+        }
+      }
+    },
+    {
+      "description": "Configured Google dark 1440x900 original mode values: email + remember retained, password cleared/re-masked, no OTP sent, Google state unchanged",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "description": "Configured Google dark 1920x1080 email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 1920x1080 password-field keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 1920x1080 Google keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 1920x1080 forgot-password link keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 1920x1080 OTP keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "false",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 1920x1080 Password keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "true",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 1920x1080 OTP pointer focus preserves selected violet style",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": false,
+        "width": 3,
+        "style": "none",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "true",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 1920x1080 OTP email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Configured Google dark 1920x1080 geometry: centered compact card, unchanged header/art/rail/footer/document/scroll",
+      "pass": true,
+      "evidence": {
+        "before": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            1920,
+            1920,
+            1424
+          ],
+          "header": {
+            "x": 0,
+            "y": 48.953125,
+            "width": 1920,
+            "height": 77,
+            "centerX": 960,
+            "centerY": 87.453125
+          },
+          "intro": {
+            "x": 352,
+            "y": 240.625,
+            "width": 583,
+            "height": 531,
+            "centerX": 643.5,
+            "centerY": 506.125
+          },
+          "art": {
+            "x": 352,
+            "y": 407.25,
+            "width": 583,
+            "height": 364.375,
+            "centerX": 643.5,
+            "centerY": 589.4375
+          },
+          "main": {
+            "x": 320,
+            "y": 125.953125,
+            "width": 1280,
+            "height": 760.34375,
+            "centerX": 960,
+            "centerY": 506.125
+          },
+          "rail": {
+            "x": 985,
+            "y": 189.953125,
+            "width": 583,
+            "height": 632.34375,
+            "centerX": 1276.5,
+            "centerY": 506.125
+          },
+          "card": {
+            "x": 1056.5,
+            "y": 189.953125,
+            "width": 440,
+            "height": 632.34375,
+            "centerX": 1276.5,
+            "centerY": 506.125
+          },
+          "footer": {
+            "x": 0,
+            "y": 886.296875,
+            "width": 1920,
+            "height": 537.84375,
+            "centerX": 960,
+            "centerY": 1155.21875
+          },
+          "passwordRow": 74.390625,
+          "columns": "583px 583px",
+          "theme": "dark"
+        },
+        "after": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            1920,
+            1920,
+            1422
+          ],
+          "header": {
+            "x": 0,
+            "y": 48.953125,
+            "width": 1920,
+            "height": 77,
+            "centerX": 960,
+            "centerY": 87.453125
+          },
+          "intro": {
+            "x": 352,
+            "y": 239.609375,
+            "width": 583,
+            "height": 531,
+            "centerX": 643.5,
+            "centerY": 505.109375
+          },
+          "art": {
+            "x": 352,
+            "y": 406.234375,
+            "width": 583,
+            "height": 364.375,
+            "centerX": 643.5,
+            "centerY": 588.421875
+          },
+          "main": {
+            "x": 320,
+            "y": 125.953125,
+            "width": 1280,
+            "height": 758.328125,
+            "centerX": 960,
+            "centerY": 505.1171875
+          },
+          "rail": {
+            "x": 985,
+            "y": 189.953125,
+            "width": 583,
+            "height": 630.328125,
+            "centerX": 1276.5,
+            "centerY": 505.1171875
+          },
+          "card": {
+            "x": 1056.5,
+            "y": 233.640625,
+            "width": 440,
+            "height": 542.953125,
+            "centerX": 1276.5,
+            "centerY": 505.1171875
+          },
+          "footer": {
+            "x": 0,
+            "y": 884.28125,
+            "width": 1920,
+            "height": 537.84375,
+            "centerX": 960,
+            "centerY": 1153.203125
+          },
+          "passwordRow": 0,
+          "columns": "583px 583px",
+          "theme": "dark"
+        },
+        "restored": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            1920,
+            1920,
+            1422
+          ],
+          "header": {
+            "x": 0,
+            "y": 48.953125,
+            "width": 1920,
+            "height": 77,
+            "centerX": 960,
+            "centerY": 87.453125
+          },
+          "intro": {
+            "x": 352,
+            "y": 239.625,
+            "width": 583,
+            "height": 531,
+            "centerX": 643.5,
+            "centerY": 505.125
+          },
+          "art": {
+            "x": 352,
+            "y": 406.25,
+            "width": 583,
+            "height": 364.375,
+            "centerX": 643.5,
+            "centerY": 588.4375
+          },
+          "main": {
+            "x": 320,
+            "y": 125.953125,
+            "width": 1280,
+            "height": 758.34375,
+            "centerX": 960,
+            "centerY": 505.125
+          },
+          "rail": {
+            "x": 985,
+            "y": 189.953125,
+            "width": 583,
+            "height": 630.34375,
+            "centerX": 1276.5,
+            "centerY": 505.125
+          },
+          "card": {
+            "x": 1056.5,
+            "y": 189.953125,
+            "width": 440,
+            "height": 630.34375,
+            "centerX": 1276.5,
+            "centerY": 505.125
+          },
+          "footer": {
+            "x": 0,
+            "y": 884.296875,
+            "width": 1920,
+            "height": 537.84375,
+            "centerX": 960,
+            "centerY": 1153.21875
+          },
+          "passwordRow": 72.390625,
+          "columns": "583px 583px",
+          "theme": "dark"
+        }
+      }
+    },
+    {
+      "description": "Configured Google dark 1920x1080 original mode values: email + remember retained, password cleared/re-masked, no OTP sent, Google state unchanged",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "description": "Google-disabled light 320x650 email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 320x650 password-field keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 320x650 forgot-password link keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 320x650 OTP keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "false",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 320x650 Password keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "true",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 320x650 OTP pointer focus preserves selected violet style",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": false,
+        "width": 3,
+        "style": "none",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "true",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 320x650 OTP email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 320x650 geometry: centered compact card, unchanged header/art/rail/footer/document/scroll",
+      "pass": true,
+      "evidence": {
+        "before": {
+          "scroll": [
+            0,
+            228
+          ],
+          "doc": [
+            320,
+            320,
+            2138
+          ],
+          "header": {
+            "x": 0,
+            "y": 228,
+            "width": 320,
+            "height": 105,
+            "centerX": 160,
+            "centerY": 280.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 201.5625,
+            "width": 288,
+            "height": 160.84375,
+            "centerX": 160,
+            "centerY": 281.984375
+          },
+          "art": {
+            "x": 0,
+            "y": 228,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 228
+          },
+          "main": {
+            "x": 0,
+            "y": 169.5625,
+            "width": 320,
+            "height": 850.96875,
+            "centerX": 160,
+            "centerY": 595.046875
+          },
+          "rail": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 602.125,
+            "centerX": 160,
+            "centerY": 687.46875
+          },
+          "card": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 602.125,
+            "centerX": 160,
+            "centerY": 687.46875
+          },
+          "footer": {
+            "x": 0,
+            "y": 1020.53125,
+            "width": 320,
+            "height": 1051.234375,
+            "centerX": 160,
+            "centerY": 1546.1484375
+          },
+          "passwordRow": 74.390625,
+          "columns": "288px",
+          "theme": "light"
+        },
+        "after": {
+          "scroll": [
+            0,
+            228
+          ],
+          "doc": [
+            320,
+            320,
+            2136
+          ],
+          "header": {
+            "x": 0,
+            "y": 228,
+            "width": 320,
+            "height": 105,
+            "centerX": 160,
+            "centerY": 280.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 201.5625,
+            "width": 288,
+            "height": 160.84375,
+            "centerX": 160,
+            "centerY": 281.984375
+          },
+          "art": {
+            "x": 0,
+            "y": 228,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 228
+          },
+          "main": {
+            "x": 0,
+            "y": 169.5625,
+            "width": 320,
+            "height": 848.953125,
+            "centerX": 160,
+            "centerY": 594.0390625
+          },
+          "rail": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 600.109375,
+            "centerX": 160,
+            "centerY": 686.4609375
+          },
+          "card": {
+            "x": 16,
+            "y": 430.09375,
+            "width": 288,
+            "height": 512.734375,
+            "centerX": 160,
+            "centerY": 686.4609375
+          },
+          "footer": {
+            "x": 0,
+            "y": 1018.515625,
+            "width": 320,
+            "height": 1051.234375,
+            "centerX": 160,
+            "centerY": 1544.1328125
+          },
+          "passwordRow": 0,
+          "columns": "288px",
+          "theme": "light"
+        },
+        "restored": {
+          "scroll": [
+            0,
+            228
+          ],
+          "doc": [
+            320,
+            320,
+            2136
+          ],
+          "header": {
+            "x": 0,
+            "y": 228,
+            "width": 320,
+            "height": 105,
+            "centerX": 160,
+            "centerY": 280.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 201.5625,
+            "width": 288,
+            "height": 160.84375,
+            "centerX": 160,
+            "centerY": 281.984375
+          },
+          "art": {
+            "x": 0,
+            "y": 228,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 228
+          },
+          "main": {
+            "x": 0,
+            "y": 169.5625,
+            "width": 320,
+            "height": 848.96875,
+            "centerX": 160,
+            "centerY": 594.046875
+          },
+          "rail": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 600.125,
+            "centerX": 160,
+            "centerY": 686.46875
+          },
+          "card": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 600.125,
+            "centerX": 160,
+            "centerY": 686.46875
+          },
+          "footer": {
+            "x": 0,
+            "y": 1018.53125,
+            "width": 320,
+            "height": 1051.234375,
+            "centerX": 160,
+            "centerY": 1544.1484375
+          },
+          "passwordRow": 72.390625,
+          "columns": "288px",
+          "theme": "light"
+        }
+      }
+    },
+    {
+      "description": "Google-disabled light 320x650 original mode values: email + remember retained, password cleared/re-masked, no OTP sent, Google state unchanged",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "description": "Google-disabled light 390x844 email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 390x844 password-field keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 390x844 forgot-password link keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 390x844 OTP keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "false",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 390x844 Password keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "true",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 390x844 OTP pointer focus preserves selected violet style",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": false,
+        "width": 3,
+        "style": "none",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "true",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 390x844 OTP email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 390x844 geometry: centered compact card, unchanged header/art/rail/footer/document/scroll",
+      "pass": true,
+      "evidence": {
+        "before": {
+          "scroll": [
+            0,
+            73
+          ],
+          "doc": [
+            390,
+            390,
+            1918
+          ],
+          "header": {
+            "x": 0,
+            "y": 73,
+            "width": 390,
+            "height": 77,
+            "centerX": 195,
+            "centerY": 111.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 169,
+            "width": 358,
+            "height": 160.84375,
+            "centerX": 195,
+            "centerY": 249.421875
+          },
+          "art": {
+            "x": 0,
+            "y": 73,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 73
+          },
+          "main": {
+            "x": 0,
+            "y": 137,
+            "width": 390,
+            "height": 772.59375,
+            "centerX": 195,
+            "centerY": 523.296875
+          },
+          "rail": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 523.75,
+            "centerX": 195,
+            "centerY": 615.71875
+          },
+          "card": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 523.75,
+            "centerX": 195,
+            "centerY": 615.71875
+          },
+          "footer": {
+            "x": 0,
+            "y": 909.59375,
+            "width": 390,
+            "height": 942.28125,
+            "centerX": 195,
+            "centerY": 1380.734375
+          },
+          "passwordRow": 74.390625,
+          "columns": "358px",
+          "theme": "light"
+        },
+        "after": {
+          "scroll": [
+            0,
+            73
+          ],
+          "doc": [
+            390,
+            390,
+            1916
+          ],
+          "header": {
+            "x": 0,
+            "y": 73,
+            "width": 390,
+            "height": 77,
+            "centerX": 195,
+            "centerY": 111.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 169,
+            "width": 358,
+            "height": 160.84375,
+            "centerX": 195,
+            "centerY": 249.421875
+          },
+          "art": {
+            "x": 0,
+            "y": 73,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 73
+          },
+          "main": {
+            "x": 0,
+            "y": 137,
+            "width": 390,
+            "height": 770.578125,
+            "centerX": 195,
+            "centerY": 522.2890625
+          },
+          "rail": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 521.734375,
+            "centerX": 195,
+            "centerY": 614.7109375
+          },
+          "card": {
+            "x": 16,
+            "y": 397.53125,
+            "width": 358,
+            "height": 434.359375,
+            "centerX": 195,
+            "centerY": 614.7109375
+          },
+          "footer": {
+            "x": 0,
+            "y": 907.578125,
+            "width": 390,
+            "height": 942.28125,
+            "centerX": 195,
+            "centerY": 1378.71875
+          },
+          "passwordRow": 0,
+          "columns": "358px",
+          "theme": "light"
+        },
+        "restored": {
+          "scroll": [
+            0,
+            73
+          ],
+          "doc": [
+            390,
+            390,
+            1916
+          ],
+          "header": {
+            "x": 0,
+            "y": 73,
+            "width": 390,
+            "height": 77,
+            "centerX": 195,
+            "centerY": 111.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 169,
+            "width": 358,
+            "height": 160.84375,
+            "centerX": 195,
+            "centerY": 249.421875
+          },
+          "art": {
+            "x": 0,
+            "y": 73,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 73
+          },
+          "main": {
+            "x": 0,
+            "y": 137,
+            "width": 390,
+            "height": 770.59375,
+            "centerX": 195,
+            "centerY": 522.296875
+          },
+          "rail": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 521.75,
+            "centerX": 195,
+            "centerY": 614.71875
+          },
+          "card": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 521.75,
+            "centerX": 195,
+            "centerY": 614.71875
+          },
+          "footer": {
+            "x": 0,
+            "y": 907.59375,
+            "width": 390,
+            "height": 942.28125,
+            "centerX": 195,
+            "centerY": 1378.734375
+          },
+          "passwordRow": 72.390625,
+          "columns": "358px",
+          "theme": "light"
+        }
+      }
+    },
+    {
+      "description": "Google-disabled light 390x844 original mode values: email + remember retained, password cleared/re-masked, no OTP sent, Google state unchanged",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "description": "Google-disabled light 1440x900 email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 1440x900 password-field keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 1440x900 forgot-password link keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 1440x900 OTP keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "false",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 1440x900 Password keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "true",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 1440x900 OTP pointer focus preserves selected violet style",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": false,
+        "width": 3,
+        "style": "none",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": "true",
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 1440x900 OTP email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(85, 53, 212)",
+        "rgba": [
+          85,
+          53,
+          212,
+          255
+        ],
+        "selected": null,
+        "theme": "light"
+      }
+    },
+    {
+      "description": "Google-disabled light 1440x900 geometry: centered compact card, unchanged header/art/rail/footer/document/scroll",
+      "pass": true,
+      "evidence": {
+        "before": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            1440,
+            1440,
+            1323
+          ],
+          "header": {
+            "x": 0,
+            "y": 38,
+            "width": 1440,
+            "height": 77,
+            "centerX": 720,
+            "centerY": 76.5
+          },
+          "intro": {
+            "x": 112,
+            "y": 184.578125,
+            "width": 583,
+            "height": 531,
+            "centerX": 403.5,
+            "centerY": 450.078125
+          },
+          "art": {
+            "x": 112,
+            "y": 351.203125,
+            "width": 583,
+            "height": 364.375,
+            "centerX": 403.5,
+            "centerY": 533.390625
+          },
+          "main": {
+            "x": 80,
+            "y": 115,
+            "width": 1280,
+            "height": 670.15625,
+            "centerX": 720,
+            "centerY": 450.078125
+          },
+          "rail": {
+            "x": 745,
+            "y": 179,
+            "width": 583,
+            "height": 542.15625,
+            "centerX": 1036.5,
+            "centerY": 450.078125
+          },
+          "card": {
+            "x": 816.5,
+            "y": 179,
+            "width": 440,
+            "height": 542.15625,
+            "centerX": 1036.5,
+            "centerY": 450.078125
+          },
+          "footer": {
+            "x": 0,
+            "y": 785.15625,
+            "width": 1440,
+            "height": 537.84375,
+            "centerX": 720,
+            "centerY": 1054.078125
+          },
+          "passwordRow": 74.390625,
+          "columns": "583px 583px",
+          "theme": "light"
+        },
+        "after": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            1440,
+            1440,
+            1321
+          ],
+          "header": {
+            "x": 0,
+            "y": 38,
+            "width": 1440,
+            "height": 77,
+            "centerX": 720,
+            "centerY": 76.5
+          },
+          "intro": {
+            "x": 112,
+            "y": 183.5625,
+            "width": 583,
+            "height": 531,
+            "centerX": 403.5,
+            "centerY": 449.0625
+          },
+          "art": {
+            "x": 112,
+            "y": 350.1875,
+            "width": 583,
+            "height": 364.375,
+            "centerX": 403.5,
+            "centerY": 532.375
+          },
+          "main": {
+            "x": 80,
+            "y": 115,
+            "width": 1280,
+            "height": 668.140625,
+            "centerX": 720,
+            "centerY": 449.0703125
+          },
+          "rail": {
+            "x": 745,
+            "y": 179,
+            "width": 583,
+            "height": 540.140625,
+            "centerX": 1036.5,
+            "centerY": 449.0703125
+          },
+          "card": {
+            "x": 816.5,
+            "y": 222.6875,
+            "width": 440,
+            "height": 452.765625,
+            "centerX": 1036.5,
+            "centerY": 449.0703125
+          },
+          "footer": {
+            "x": 0,
+            "y": 783.140625,
+            "width": 1440,
+            "height": 537.84375,
+            "centerX": 720,
+            "centerY": 1052.0625
+          },
+          "passwordRow": 0,
+          "columns": "583px 583px",
+          "theme": "light"
+        },
+        "restored": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            1440,
+            1440,
+            1321
+          ],
+          "header": {
+            "x": 0,
+            "y": 38,
+            "width": 1440,
+            "height": 77,
+            "centerX": 720,
+            "centerY": 76.5
+          },
+          "intro": {
+            "x": 112,
+            "y": 183.578125,
+            "width": 583,
+            "height": 531,
+            "centerX": 403.5,
+            "centerY": 449.078125
+          },
+          "art": {
+            "x": 112,
+            "y": 350.203125,
+            "width": 583,
+            "height": 364.375,
+            "centerX": 403.5,
+            "centerY": 532.390625
+          },
+          "main": {
+            "x": 80,
+            "y": 115,
+            "width": 1280,
+            "height": 668.15625,
+            "centerX": 720,
+            "centerY": 449.078125
+          },
+          "rail": {
+            "x": 745,
+            "y": 179,
+            "width": 583,
+            "height": 540.15625,
+            "centerX": 1036.5,
+            "centerY": 449.078125
+          },
+          "card": {
+            "x": 816.5,
+            "y": 179,
+            "width": 440,
+            "height": 540.15625,
+            "centerX": 1036.5,
+            "centerY": 449.078125
+          },
+          "footer": {
+            "x": 0,
+            "y": 783.15625,
+            "width": 1440,
+            "height": 537.84375,
+            "centerX": 720,
+            "centerY": 1052.078125
+          },
+          "passwordRow": 72.390625,
+          "columns": "583px 583px",
+          "theme": "light"
+        }
+      }
+    },
+    {
+      "description": "Google-disabled light 1440x900 original mode values: email + remember retained, password cleared/re-masked, no OTP sent, Google state unchanged",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "description": "Google-disabled dark 320x650 email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 320x650 password-field keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 320x650 forgot-password link keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 320x650 OTP keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "false",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 320x650 Password keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "true",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 320x650 OTP pointer focus preserves selected violet style",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": false,
+        "width": 3,
+        "style": "none",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "true",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 320x650 OTP email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 320x650 geometry: centered compact card, unchanged header/art/rail/footer/document/scroll",
+      "pass": true,
+      "evidence": {
+        "before": {
+          "scroll": [
+            0,
+            228
+          ],
+          "doc": [
+            320,
+            320,
+            2138
+          ],
+          "header": {
+            "x": 0,
+            "y": 228,
+            "width": 320,
+            "height": 105,
+            "centerX": 160,
+            "centerY": 280.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 201.5625,
+            "width": 288,
+            "height": 160.84375,
+            "centerX": 160,
+            "centerY": 281.984375
+          },
+          "art": {
+            "x": 0,
+            "y": 228,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 228
+          },
+          "main": {
+            "x": 0,
+            "y": 169.5625,
+            "width": 320,
+            "height": 850.96875,
+            "centerX": 160,
+            "centerY": 595.046875
+          },
+          "rail": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 602.125,
+            "centerX": 160,
+            "centerY": 687.46875
+          },
+          "card": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 602.125,
+            "centerX": 160,
+            "centerY": 687.46875
+          },
+          "footer": {
+            "x": 0,
+            "y": 1020.53125,
+            "width": 320,
+            "height": 1051.234375,
+            "centerX": 160,
+            "centerY": 1546.1484375
+          },
+          "passwordRow": 74.390625,
+          "columns": "288px",
+          "theme": "dark"
+        },
+        "after": {
+          "scroll": [
+            0,
+            228
+          ],
+          "doc": [
+            320,
+            320,
+            2136
+          ],
+          "header": {
+            "x": 0,
+            "y": 228,
+            "width": 320,
+            "height": 105,
+            "centerX": 160,
+            "centerY": 280.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 201.5625,
+            "width": 288,
+            "height": 160.84375,
+            "centerX": 160,
+            "centerY": 281.984375
+          },
+          "art": {
+            "x": 0,
+            "y": 228,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 228
+          },
+          "main": {
+            "x": 0,
+            "y": 169.5625,
+            "width": 320,
+            "height": 848.953125,
+            "centerX": 160,
+            "centerY": 594.0390625
+          },
+          "rail": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 600.109375,
+            "centerX": 160,
+            "centerY": 686.4609375
+          },
+          "card": {
+            "x": 16,
+            "y": 430.09375,
+            "width": 288,
+            "height": 512.734375,
+            "centerX": 160,
+            "centerY": 686.4609375
+          },
+          "footer": {
+            "x": 0,
+            "y": 1018.515625,
+            "width": 320,
+            "height": 1051.234375,
+            "centerX": 160,
+            "centerY": 1544.1328125
+          },
+          "passwordRow": 0,
+          "columns": "288px",
+          "theme": "dark"
+        },
+        "restored": {
+          "scroll": [
+            0,
+            228
+          ],
+          "doc": [
+            320,
+            320,
+            2136
+          ],
+          "header": {
+            "x": 0,
+            "y": 228,
+            "width": 320,
+            "height": 105,
+            "centerX": 160,
+            "centerY": 280.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 201.5625,
+            "width": 288,
+            "height": 160.84375,
+            "centerX": 160,
+            "centerY": 281.984375
+          },
+          "art": {
+            "x": 0,
+            "y": 228,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 228
+          },
+          "main": {
+            "x": 0,
+            "y": 169.5625,
+            "width": 320,
+            "height": 848.96875,
+            "centerX": 160,
+            "centerY": 594.046875
+          },
+          "rail": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 600.125,
+            "centerX": 160,
+            "centerY": 686.46875
+          },
+          "card": {
+            "x": 16,
+            "y": 386.40625,
+            "width": 288,
+            "height": 600.125,
+            "centerX": 160,
+            "centerY": 686.46875
+          },
+          "footer": {
+            "x": 0,
+            "y": 1018.53125,
+            "width": 320,
+            "height": 1051.234375,
+            "centerX": 160,
+            "centerY": 1544.1484375
+          },
+          "passwordRow": 72.390625,
+          "columns": "288px",
+          "theme": "dark"
+        }
+      }
+    },
+    {
+      "description": "Google-disabled dark 320x650 original mode values: email + remember retained, password cleared/re-masked, no OTP sent, Google state unchanged",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "description": "Google-disabled dark 390x844 email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 390x844 password-field keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 390x844 forgot-password link keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 390x844 OTP keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "false",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 390x844 Password keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "true",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 390x844 OTP pointer focus preserves selected violet style",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": false,
+        "width": 3,
+        "style": "none",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "true",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 390x844 OTP email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 390x844 geometry: centered compact card, unchanged header/art/rail/footer/document/scroll",
+      "pass": true,
+      "evidence": {
+        "before": {
+          "scroll": [
+            0,
+            73
+          ],
+          "doc": [
+            390,
+            390,
+            1918
+          ],
+          "header": {
+            "x": 0,
+            "y": 73,
+            "width": 390,
+            "height": 77,
+            "centerX": 195,
+            "centerY": 111.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 169,
+            "width": 358,
+            "height": 160.84375,
+            "centerX": 195,
+            "centerY": 249.421875
+          },
+          "art": {
+            "x": 0,
+            "y": 73,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 73
+          },
+          "main": {
+            "x": 0,
+            "y": 137,
+            "width": 390,
+            "height": 772.59375,
+            "centerX": 195,
+            "centerY": 523.296875
+          },
+          "rail": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 523.75,
+            "centerX": 195,
+            "centerY": 615.71875
+          },
+          "card": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 523.75,
+            "centerX": 195,
+            "centerY": 615.71875
+          },
+          "footer": {
+            "x": 0,
+            "y": 909.59375,
+            "width": 390,
+            "height": 942.28125,
+            "centerX": 195,
+            "centerY": 1380.734375
+          },
+          "passwordRow": 74.390625,
+          "columns": "358px",
+          "theme": "dark"
+        },
+        "after": {
+          "scroll": [
+            0,
+            73
+          ],
+          "doc": [
+            390,
+            390,
+            1916
+          ],
+          "header": {
+            "x": 0,
+            "y": 73,
+            "width": 390,
+            "height": 77,
+            "centerX": 195,
+            "centerY": 111.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 169,
+            "width": 358,
+            "height": 160.84375,
+            "centerX": 195,
+            "centerY": 249.421875
+          },
+          "art": {
+            "x": 0,
+            "y": 73,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 73
+          },
+          "main": {
+            "x": 0,
+            "y": 137,
+            "width": 390,
+            "height": 770.578125,
+            "centerX": 195,
+            "centerY": 522.2890625
+          },
+          "rail": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 521.734375,
+            "centerX": 195,
+            "centerY": 614.7109375
+          },
+          "card": {
+            "x": 16,
+            "y": 397.53125,
+            "width": 358,
+            "height": 434.359375,
+            "centerX": 195,
+            "centerY": 614.7109375
+          },
+          "footer": {
+            "x": 0,
+            "y": 907.578125,
+            "width": 390,
+            "height": 942.28125,
+            "centerX": 195,
+            "centerY": 1378.71875
+          },
+          "passwordRow": 0,
+          "columns": "358px",
+          "theme": "dark"
+        },
+        "restored": {
+          "scroll": [
+            0,
+            73
+          ],
+          "doc": [
+            390,
+            390,
+            1916
+          ],
+          "header": {
+            "x": 0,
+            "y": 73,
+            "width": 390,
+            "height": 77,
+            "centerX": 195,
+            "centerY": 111.5
+          },
+          "intro": {
+            "x": 16,
+            "y": 169,
+            "width": 358,
+            "height": 160.84375,
+            "centerX": 195,
+            "centerY": 249.421875
+          },
+          "art": {
+            "x": 0,
+            "y": 73,
+            "width": 0,
+            "height": 0,
+            "centerX": 0,
+            "centerY": 73
+          },
+          "main": {
+            "x": 0,
+            "y": 137,
+            "width": 390,
+            "height": 770.59375,
+            "centerX": 195,
+            "centerY": 522.296875
+          },
+          "rail": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 521.75,
+            "centerX": 195,
+            "centerY": 614.71875
+          },
+          "card": {
+            "x": 16,
+            "y": 353.84375,
+            "width": 358,
+            "height": 521.75,
+            "centerX": 195,
+            "centerY": 614.71875
+          },
+          "footer": {
+            "x": 0,
+            "y": 907.59375,
+            "width": 390,
+            "height": 942.28125,
+            "centerX": 195,
+            "centerY": 1378.734375
+          },
+          "passwordRow": 72.390625,
+          "columns": "358px",
+          "theme": "dark"
+        }
+      }
+    },
+    {
+      "description": "Google-disabled dark 390x844 original mode values: email + remember retained, password cleared/re-masked, no OTP sent, Google state unchanged",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "description": "Google-disabled dark 1440x900 email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 1440x900 password-field keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 1440x900 forgot-password link keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 1440x900 OTP keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "false",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 1440x900 Password keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "true",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 1440x900 OTP pointer focus preserves selected violet style",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": false,
+        "width": 3,
+        "style": "none",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": "true",
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 1440x900 OTP email keyboard violet focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "visible": true,
+        "width": 3,
+        "style": "solid",
+        "color": "rgb(196, 184, 255)",
+        "rgba": [
+          196,
+          184,
+          255,
+          255
+        ],
+        "selected": null,
+        "theme": "dark"
+      }
+    },
+    {
+      "description": "Google-disabled dark 1440x900 geometry: centered compact card, unchanged header/art/rail/footer/document/scroll",
+      "pass": true,
+      "evidence": {
+        "before": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            1440,
+            1440,
+            1323
+          ],
+          "header": {
+            "x": 0,
+            "y": 38,
+            "width": 1440,
+            "height": 77,
+            "centerX": 720,
+            "centerY": 76.5
+          },
+          "intro": {
+            "x": 112,
+            "y": 184.578125,
+            "width": 583,
+            "height": 531,
+            "centerX": 403.5,
+            "centerY": 450.078125
+          },
+          "art": {
+            "x": 112,
+            "y": 351.203125,
+            "width": 583,
+            "height": 364.375,
+            "centerX": 403.5,
+            "centerY": 533.390625
+          },
+          "main": {
+            "x": 80,
+            "y": 115,
+            "width": 1280,
+            "height": 670.15625,
+            "centerX": 720,
+            "centerY": 450.078125
+          },
+          "rail": {
+            "x": 745,
+            "y": 179,
+            "width": 583,
+            "height": 542.15625,
+            "centerX": 1036.5,
+            "centerY": 450.078125
+          },
+          "card": {
+            "x": 816.5,
+            "y": 179,
+            "width": 440,
+            "height": 542.15625,
+            "centerX": 1036.5,
+            "centerY": 450.078125
+          },
+          "footer": {
+            "x": 0,
+            "y": 785.15625,
+            "width": 1440,
+            "height": 537.84375,
+            "centerX": 720,
+            "centerY": 1054.078125
+          },
+          "passwordRow": 74.390625,
+          "columns": "583px 583px",
+          "theme": "dark"
+        },
+        "after": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            1440,
+            1440,
+            1321
+          ],
+          "header": {
+            "x": 0,
+            "y": 38,
+            "width": 1440,
+            "height": 77,
+            "centerX": 720,
+            "centerY": 76.5
+          },
+          "intro": {
+            "x": 112,
+            "y": 183.5625,
+            "width": 583,
+            "height": 531,
+            "centerX": 403.5,
+            "centerY": 449.0625
+          },
+          "art": {
+            "x": 112,
+            "y": 350.1875,
+            "width": 583,
+            "height": 364.375,
+            "centerX": 403.5,
+            "centerY": 532.375
+          },
+          "main": {
+            "x": 80,
+            "y": 115,
+            "width": 1280,
+            "height": 668.140625,
+            "centerX": 720,
+            "centerY": 449.0703125
+          },
+          "rail": {
+            "x": 745,
+            "y": 179,
+            "width": 583,
+            "height": 540.140625,
+            "centerX": 1036.5,
+            "centerY": 449.0703125
+          },
+          "card": {
+            "x": 816.5,
+            "y": 222.6875,
+            "width": 440,
+            "height": 452.765625,
+            "centerX": 1036.5,
+            "centerY": 449.0703125
+          },
+          "footer": {
+            "x": 0,
+            "y": 783.140625,
+            "width": 1440,
+            "height": 537.84375,
+            "centerX": 720,
+            "centerY": 1052.0625
+          },
+          "passwordRow": 0,
+          "columns": "583px 583px",
+          "theme": "dark"
+        },
+        "restored": {
+          "scroll": [
+            0,
+            0
+          ],
+          "doc": [
+            1440,
+            1440,
+            1321
+          ],
+          "header": {
+            "x": 0,
+            "y": 38,
+            "width": 1440,
+            "height": 77,
+            "centerX": 720,
+            "centerY": 76.5
+          },
+          "intro": {
+            "x": 112,
+            "y": 183.578125,
+            "width": 583,
+            "height": 531,
+            "centerX": 403.5,
+            "centerY": 449.078125
+          },
+          "art": {
+            "x": 112,
+            "y": 350.203125,
+            "width": 583,
+            "height": 364.375,
+            "centerX": 403.5,
+            "centerY": 532.390625
+          },
+          "main": {
+            "x": 80,
+            "y": 115,
+            "width": 1280,
+            "height": 668.15625,
+            "centerX": 720,
+            "centerY": 449.078125
+          },
+          "rail": {
+            "x": 745,
+            "y": 179,
+            "width": 583,
+            "height": 540.15625,
+            "centerX": 1036.5,
+            "centerY": 449.078125
+          },
+          "card": {
+            "x": 816.5,
+            "y": 179,
+            "width": 440,
+            "height": 540.15625,
+            "centerX": 1036.5,
+            "centerY": 449.078125
+          },
+          "footer": {
+            "x": 0,
+            "y": 783.15625,
+            "width": 1440,
+            "height": 537.84375,
+            "centerX": 720,
+            "centerY": 1052.078125
+          },
+          "passwordRow": 72.390625,
+          "columns": "583px 583px",
+          "theme": "dark"
+        }
+      }
+    },
+    {
+      "description": "Google-disabled dark 1440x900 original mode values: email + remember retained, password cleared/re-masked, no OTP sent, Google state unchanged",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "description": "No uncaught browser exceptions and no external auth/email/provider traffic allowed",
+      "pass": true,
+      "evidence": true
+    }
+  ],
+  "errors": []
+}

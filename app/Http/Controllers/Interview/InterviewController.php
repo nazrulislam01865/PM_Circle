@@ -77,6 +77,9 @@ final class InterviewController extends Controller
         if (! $settings['allow_new_sessions']) {
             throw ValidationException::withMessages(['count' => 'New interview sessions are temporarily unavailable.']);
         }
+        if ($settings['allow_job_description'] && trim((string) ($data['jd'] ?? '')) === '') {
+            throw ValidationException::withMessages(['jd' => 'Paste a job description or upload a readable file before continuing.']);
+        }
         if (! $settings['allow_job_description'] && ! empty($data['jd'])) {
             throw ValidationException::withMessages(['jd' => 'Job description targeting is currently disabled.']);
         }
@@ -124,20 +127,16 @@ final class InterviewController extends Controller
         }
     }
 
-    public function start(StartInterviewRequest $request, QuestionCatalog $catalog): RedirectResponse
+    public function start(StartInterviewRequest $request): RedirectResponse
     {
         $data = $this->selectionData($request);
         $choices = $request->catalogChoices();
-        if ($request->filled('draft')) {
-            $draft = $request->session()->get('interview_draft');
-            if (! $draft || $draft['id'] !== $request->validated('draft') || $draft['user'] !== $request->user()->id
-                || $draft['expires'] < now()->timestamp || ! hash_equals($draft['hash'], hash('sha256', json_encode($data, JSON_THROW_ON_ERROR)))) {
-                throw ValidationException::withMessages(['draft' => 'Generate your question set again before starting.']);
-            }
-            $questions = $draft['questions'];
-        } else {
-            $questions = $catalog->select($data['industry'], $data['role'], $data['experience'], $data['types'], $data['count'], $data['question_set'] ?? null, isset($data['mix']) ? $data : [], $request->practiceSettings(), ['industry' => $choices['industry'][$data['industry']], 'role' => $choices['role'][$data['role']], 'types' => $choices['type']]);
+        $draft = $request->session()->get('interview_draft');
+        if (! $draft || $draft['id'] !== $request->validated('draft') || $draft['user'] !== $request->user()->id
+            || $draft['expires'] <= now()->timestamp || ! hash_equals($draft['hash'], hash('sha256', json_encode($data, JSON_THROW_ON_ERROR)))) {
+            throw ValidationException::withMessages(['draft' => 'Generate your question set before starting. If your selections changed, generate it again.']);
         }
+        $questions = $draft['questions'];
         $minutes = $request->practiceSettings()['minutes_per_question'];
         $labels = ['industry' => $choices['industry'][$data['industry']], 'experience' => $choices['experience'][$data['experience']], 'role' => $choices['role'][$data['role']]];
         $id = DB::table('interview_sessions')->insertGetId(['minutes_per_question' => $minutes,
@@ -189,6 +188,10 @@ final class InterviewController extends Controller
             abort_unless($record->answer_mode === 'both' || $record->answer_mode === $data['mode']
                 || ($record->answer_mode === 'speak' && $data['mode'] === 'type'), 422);
 
+            $completed = $this->scoredAnswers($session)->where('a.position', '<', $data['position'])->count();
+            if ($completed !== $data['position']) {
+                throw ValidationException::withMessages(['answer' => 'Evaluate or skip previous questions before submitting this one.']);
+            }
             $prior = $this->answersQuery($session)->where('a.position', $data['position'])->first();
             if ($prior && trim($prior->answer) === $data['answer'] && $prior->mode === $data['mode']
                 && (($prior->status === 'skipped') === ! empty($data['skip']))) {
@@ -200,13 +203,6 @@ final class InterviewController extends Controller
             if ($prior && in_array($prior->review_status, $pendingStatuses, true)) {
                 abort(409, 'An AI evaluation is pending. Check its status before changing your answer.');
             }
-            if (! $prior) {
-                $completed = $this->scoredAnswers($session)->where('a.position', '<', $data['position'])->count();
-                if ($completed !== $data['position']) {
-                    throw ValidationException::withMessages(['answer' => 'Evaluate or skip previous questions before submitting this one.']);
-                }
-            }
-
             $skipped = ! empty($data['skip']);
             $values = [
                 'answer' => $data['answer'], 'mode' => $data['mode'], 'status' => $skipped ? 'skipped' : 'submitted',

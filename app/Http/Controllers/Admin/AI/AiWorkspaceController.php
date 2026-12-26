@@ -62,6 +62,7 @@ final class AiWorkspaceController extends Controller
         }
         $featureSettings = self::FEATURE_SETTINGS[$section] ?? null;
         $data = ['section' => $section, 'initialProvider' => 'all'];
+        if ($section === 'features') $data['lessonPlanChoices'] = \App\Domain\AI\Services\AiAllowancePolicy::lessonPlanChoices();
         if ($section === 'health') {
             $view = $request->query('view');
             $data['healthView'] = in_array($view, ['events', 'failures', 'guidance'], true) ? $view : 'connections';
@@ -674,7 +675,7 @@ final class AiWorkspaceController extends Controller
             }
         }
         if ($feature === AiFeatureCatalog::LESSON_ASSISTANT) {
-            $data += $request->validate(['min_plan' => ['sometimes', Rule::in(['plus', 'pro'])]]);
+            $data += $request->validate(['min_plan' => ['sometimes', Rule::in(\App\Domain\AI\Services\AiAllowancePolicy::codes(true))]]);
         }
         DB::transaction(function () use ($feature, $data, $request, $access, $routing): void {
             $enabling = in_array($feature, AiFeatureRouting::NEWSLETTER, true) && ($data['enabled'] ?? false)

@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ContentField, HomepageImageUploader, RepeatableItems, type EditorField } from '@/components/admin/HomepageFields';
 
 type Page = string;
-type Props = { page: Page; section: string; content: Record<string, string | null | boolean | Record<string, string | null | string[]>[]>; version: number; registeredPage?: {title:string;href:string} | null; sectionKeys?: string[]; imageSections?: string[]; mediaFields?: string[] };
+type Props = { comparisonPlans?: {code:string;name:string}[]; page: Page; section: string; content: Record<string, string | null | boolean | Record<string, string | null | string[]>[]>; version: number; registeredPage?: {title:string;href:string} | null; sectionKeys?: string[]; imageSections?: string[]; mediaFields?: string[] };
 const sections: Record<Page, string[][]> = {
     'explore-ai': [['banner', 'Hero banner'], ['stats', 'Statistics'], ['features', 'AI features'], ['cta', 'Call to action'], ['notes', 'Disclaimer & back to top']],
     'ai-resume-assistant': [['banner', 'Page banner'], ['experience', 'Experience & studies'], ['steps', 'How it works'], ['examples', 'Review examples'], ['cta', 'Call to action']],
@@ -60,7 +60,7 @@ function SectionEditor(props: Props) {
     const info = props.registeredPage ?? pageInfo[page];
     const publicHref = page === 'compare-plans' && section.startsWith('growth-') ? '/pricing?view=membership'
         : page === 'simulator-previews' ? `/simulators/${section}`
-        : page === 'public-support' && ['banner', 'form', 'contactCards', 'chat'].includes(section) ? '/contact'
+        : page === 'public-support' ? '/help-center'
         : page === 'ai-resume-assistant' && section === 'entry' ? '/ai-resume-assistant?view=builder'
         : page === 'ai-resume-assistant' ? '/ai-resume-assistant?view=learn' : info.href;
     // Keep the multiline draft intact while typing (including trailing newlines).
@@ -86,7 +86,9 @@ function SectionEditor(props: Props) {
     const orderedEntries = order ? [...entries.filter(([key]) => order.includes(key)).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])), ...entries.filter(([key]) => !order.includes(key))] : entries;
     const fields = orderedEntries.map(([key, value]) => {
             if (Array.isArray(value)) {
-                const schema = repeaters[key];
+                const baseSchema = repeaters[key];
+                const custom = (page === 'compare-plans' && key === 'rows') ? (props.comparisonPlans ?? []) : [];
+                const schema = baseSchema && custom.length ? {...baseSchema, fields:[...baseSchema.fields,...custom.map(p=>field('plan_values.'+p.code,p.name+' (optional)'))]} : baseSchema;
                 if (!schema) return null;
                 const activeAi = page === 'explore-ai' && key === 'featureCards';
                 const isLegacyRow = (row: Record<string, unknown>) => row.id === 'events';
@@ -94,11 +96,16 @@ function SectionEditor(props: Props) {
                 const visibleField = activeAi ? (field: EditorField, row: Record<string, unknown>) =>
                     ['label','title','why','next','action','href','memberHref'].includes(field.key)
                         || (field.key === 'image' && ['challenge','courses','interview','resume','trends'].includes(String(row.id))) : undefined;
-                return <RepeatableItems key={key} {...schema} path={`content.${key}`} rows={editable}
+                return <RepeatableItems key={key} {...schema} path={`content.${key}`} rows={custom.length ? editable.map(row=>({...row,...Object.fromEntries(custom.map(p=>['plan_values.'+p.code, (row.plan_values as unknown as Record<string,string> | undefined)?.[p.code] ?? '']))})) : editable}
                     errors={errors} collapsible={editorial} fixedRows={activeAi} visibleField={visibleField}
                     onUploadBusy={trackUpload} uploadEndpoint="/admin/public-pages/media"
                     onChange={rows => {
-                        const next = activeAi ? value.map(old => isLegacyRow(old) ? old : rows.find(row => row.id === old.id) ?? old) : rows;
+                        const next = custom.length ? rows.map(raw => {
+                            const row = {...raw}; const values:Record<string,string> = {};
+                            for (const p of custom) {const k='plan_values.'+p.code; const v=String(row[k] ?? '').trim(); if(v) values[p.code]=v; delete row[k];}
+                            if(Object.keys(values).length) row.plan_values=values; else delete row.plan_values;
+                            return row;
+                        }) : activeAi ? value.map(old => isLegacyRow(old) ? old : rows.find(row => row.id === old.id) ?? old) : rows;
                         update(key, next as Record<string, string | null | string[]>[]);
                     }}/>;
 

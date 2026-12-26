@@ -7,21 +7,20 @@ import { Label } from '@/components/ui/label';
 import type { AiAllowance, PlanCode } from './AiAllocationEditors';
 import type { ConcurrencySettings } from './AiConcurrencyEditor';
 
-const plans = ['free', 'plus', 'pro'] as const;
-const paidPlans = ['plus', 'pro'] as const;
-const labels = { free: 'Free', plus: 'Plus', pro: 'Pro' };
-type Allocation = Record<'plus' | 'pro', { auto_issue: boolean; include_complimentary: boolean }>;
+import { planFields, planNumbers, planLabel } from './ai-plan-fields';
+type Allocation = Record<string, { auto_issue: boolean; include_complimentary: boolean }>;
 export type PlanAllowanceSettings = { revision: string; amounts: Record<PlanCode, number>; allocation: Allocation };
 export type PlanConfiguration = { allowances?: PlanAllowanceSettings; concurrency?: Pick<ConcurrencySettings, 'revision' | 'limits'> };
-const stringFields = (values?: Record<PlanCode, number>) => ({ free: String(values?.free ?? ''), plus: String(values?.plus ?? ''), pro: String(values?.pro ?? '') });
-const numberFields = (values: Record<PlanCode, string>) => ({ free: Number(values.free), plus: Number(values.plus), pro: Number(values.pro) });
-const validFields = (values: Record<PlanCode, string>, max: number) => plans.every(plan => /^\d+$/.test(values[plan]) && Number(values[plan]) <= max);
+const stringFields = (values?: Record<string,number>) => planFields(values, String);
+const validFields = (values: Record<string, string>, max: number) => Object.values(values).every(value => /^\d+$/.test(value) && Number(value) <= max);
 const utcMillis = (value: string) => new Date(/(Z|[+-]\d{2}:?\d{2})$/.test(value) ? value : `${value.replace(' ', 'T')}Z`).getTime();
 
 export function AiPlanConfiguration({ allowance, concurrency, scheduled, busy, onSave, controls }: {
     allowance: PlanAllowanceSettings | null; concurrency: ConcurrencySettings | null; scheduled: AiAllowance[]; busy: boolean;
     onSave: (data: PlanConfiguration) => Promise<void>; controls?: ReactNode;
 }) {
+    const plans = Object.keys(allowance?.amounts ?? concurrency?.limits ?? {});
+    const paidPlans = plans.filter(p=>p !== 'free');
     const [amounts, setAmounts] = useState(() => stringFields(allowance?.amounts));
     const [limits, setLimits] = useState(() => stringFields(concurrency?.limits));
     const [allocation, setAllocation] = useState(() => allowance?.allocation);
@@ -33,7 +32,7 @@ export function AiPlanConfiguration({ allowance, concurrency, scheduled, busy, o
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!dirty || !valid || busy) return;
-        void onSave({ ...(creditsDirty && allowance && allocation ? { allowances: { revision: allowance.revision, amounts: numberFields(amounts), allocation } } : {}), ...(limitsDirty && concurrency ? { concurrency: { revision: concurrency.revision, limits: numberFields(limits) } } : {}) });
+        void onSave({ ...(creditsDirty && allowance && allocation ? { allowances: { revision: allowance.revision, amounts: planNumbers(amounts), allocation } } : {}), ...(limitsDirty && concurrency ? { concurrency: { revision: concurrency.revision, limits: planNumbers(limits) } } : {}) });
     }
     return <section className="pm-admin-panel pm-ai-admin-section">
         <div className="pm-ai-admin-section-heading"><h2>Membership AI configuration</h2><p>One credit balance and concurrency limit per member, shared across eligible AI tools.</p></div>
@@ -42,7 +41,7 @@ export function AiPlanConfiguration({ allowance, concurrency, scheduled, busy, o
                 {plans.map(plan => {
                     const next = scheduled.find(row => row.plan_code === plan && utcMillis(row.active_from_utc) > Date.now());
                     return <div key={plan} className="pm-ai-plan-fields">
-                        <h3>{labels[plan]}</h3>
+                        <h3>{planLabel(plan)}</h3>
                         {allowance && <div className="pm-admin-field"><Label htmlFor={`plan-credit-${plan}`}>{plan === 'free' ? 'One-time starter credits' : 'Credits per month'}</Label><Input id={`plan-credit-${plan}`} type="number" min={0} max={100000} step={1} required value={amounts[plan]} disabled={busy} onChange={e => setAmounts(old => ({ ...old, [plan]: e.target.value }))}/></div>}
                         {concurrency && <div className="pm-admin-field"><Label htmlFor={`plan-concurrent-${plan}`}>Concurrent requests</Label><Input id={`plan-concurrent-${plan}`} type="number" min={0} max={concurrency.maximum} step={1} required value={limits[plan]} disabled={busy} onChange={e => setLimits(old => ({ ...old, [plan]: e.target.value }))}/></div>}
                         {plan !== 'free' && allocation && (['auto_issue', 'include_complimentary'] as const).map(key => <div className="pm-ai-plan-check" key={key}><Checkbox id={`${plan}-${key}`} checked={allocation[plan][key]} disabled={busy} onCheckedChange={value => setAllocation(old => old && ({ ...old, [plan]: { ...old[plan], [key]: value === true } }))}/><Label htmlFor={`${plan}-${key}`}>{key === 'auto_issue' ? 'Automatic monthly allocation' : 'Include complimentary members'}</Label></div>)}

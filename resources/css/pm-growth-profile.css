@@ -176,3 +176,19 @@ html[data-pm-brand="growth"] .growth-ui .growth-profile--owner .tabs a.active {
 .growth-ui :is(.growth-profile-editor, .growth-account-settings, .pm-setup) .pm-dropdown-trigger { min-height: 2.875rem; border: 1px solid var(--gx-line-ddd9e8); border-radius: .625rem; background-color: var(--gx-bg-ffffff); transition: border-color .16s ease, box-shadow .16s ease; }
 .growth-ui :is(.growth-profile-editor, .growth-account-settings, .pm-setup) .pm-dropdown-trigger:hover { border-color: var(--pmw-control-border); }
 .growth-ui :is(.growth-profile-editor, .growth-account-settings, .pm-setup) .pm-dropdown-trigger:is(:focus-visible, [data-state="open"]) { outline: none; border-color: var(--pmw-primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--pmw-primary) 22%, transparent); }
+
+/* The identity panel is information, not a clickable card. */
+.growth-ui .growth-profile .card:not(a):hover{border-color:var(--gx-line-e9e6ef,var(--border));box-shadow:none}
+.growth-ui .growth-profile .profile-identity{display:grid;gap:.25rem;min-width:0;margin-top:.5rem;overflow-wrap:anywhere}
+.growth-ui .growth-profile .profile-identity :is(h1,p){margin:0}
+.growth-ui .growth-profile .profile-identity .profile-profession{color:var(--pmw-ink,var(--foreground));font-weight:600}
+.growth-ui .growth-profile .profile-identity .profile-location{color:var(--pmw-muted,var(--muted-foreground))}
+.growth-ui .growth-profile .growth-profile-actions :is(.btn,.icon):hover{box-shadow:none;transform:none}
+.growth-ui .growth-profile :is(.growth-profile-actions,.growth-dialog) .btn:not(.outline):hover{background:var(--pmw-primary-fill);text-decoration:underline}
+.growth-ui .growth-profile :is(.growth-profile-actions,.growth-dialog) :is(.btn.outline,.icon):hover{color:var(--pmw-primary);background:var(--pmw-surface);border-color:var(--pmw-primary)}
+.growth-ui .growth-profile :is(.growth-profile-actions,.growth-dialog) :is(a,button,input):focus-visible{outline:2px solid var(--pmw-primary,currentColor);outline-offset:2px}
+
+/* Keep the same footprint as the default artwork. Never stretch a supplied image. */
+.growth-ui .growth-auth-intro .growth-auth-custom-art::before,
+.growth-ui .growth-auth-intro .growth-auth-custom-art::after { content: none; }
+.growth-auth-custom-art > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }

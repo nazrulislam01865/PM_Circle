@@ -6,6 +6,7 @@ const dir=path.join(__dirname,'../../resources/js');
 let page={url:'/',props:{auth:{user:null}}},prefix='';
 const original=Module._load;
 Module._load=function(id,parent,...rest){
+  if(id==='lucide-react')return new Proxy({}, {get:()=>()=>null});
   if(id==='@inertiajs/react')return {Head:()=>null,usePage:()=>page,Link:({children,href,...p})=>h('a',{href,...p},children),
     useForm:data=>({data,errors:{},processing:false,progress:null,setData(){},post(){throw Error('No writes in rendering tests');}})};
   if(id==='@/layouts/pm/GrowthLayout')return {GrowthLayout:({children,mainClassName})=>h('main',{className:mainClassName},children)};
@@ -54,5 +55,17 @@ test('membership shows real plan names, catalog prices and published comparison 
  const member=render(h(Membership,{plans,content,currentPlanCode:'pro'}));
  assert.match(member,/Current plan/);assert.match(member,/membership\?view=checkout/);assert.match(member,/membership\?view=plans/);
  const price=render(h(Billing,{view:'checkout',guest:true,selectedPlan:plans[1],selectedMonths:1,checkoutConfigured:false}));
- assert.match(price,/pricing\?view=membership/);assert.match(price,/Sign in to view billing/);assert.doesNotMatch(price,/membership\?view=billing|Simulate checkout/);
+ assert.match(price,/href="\/pricing"/);assert.match(price,/Sign in to view billing/);assert.doesNotMatch(price,/membership\?view=billing|Simulate checkout/);
+});
+
+test('configured paid checkout requires member confirmation; guest and admin-assignment terms cannot initiate it',()=>{
+ const plan={name:'Studio membership',code:'studio',benefits:[],prices:[{id:78,months:3,amount_minor:145600,currency:'BDT'}]};
+ const props={view:'checkout',selectedPlan:plan,selectedMonths:3,checkoutConfigured:true,planChanges:{scheduled_start:'2027-01-02T18:00:00Z'}};
+ const member=render(h(Billing,props));
+ assert.match(member,/Studio membership · Review plan change/);
+ assert.match(member,/1,456/);assert.match(member,/3 Jan 2027 \(after existing access\)/);
+ assert.match(member,/type="checkbox"/);assert.match(member,/disabled="">Continue to secure payment/);
+ const guest=render(h(Billing,{...props,guest:true}));
+ const grant=render(h(Billing,{...props,selectedPlan:{...plan,prices:[{...plan.prices[0],amount_minor:0}]}}));
+ for(const preview of [guest,grant])assert.doesNotMatch(preview,/Continue to secure payment|type="checkbox"/);
 });

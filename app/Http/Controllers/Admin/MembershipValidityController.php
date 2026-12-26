@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Billing\Actions\SetTemporaryMembership;
+use App\Domain\Billing\Actions\PlanCatalogPublication;
 use App\Domain\Billing\Actions\MembershipLifecycle;
 use App\Models\PlanPrice;
 use App\Domain\Billing\Queries\MembershipCatalog;
@@ -30,7 +31,7 @@ final class MembershipValidityController extends Controller
             'member_id' => ['nullable', 'integer', 'min:1'],
             'q' => ['nullable', 'string', 'max:80'],
             'view' => ['nullable', Rule::in(['plans', 'members'])],
-            'plan_filter' => ['nullable', Rule::in(['free', 'plus', 'pro'])],
+            'plan_filter' => ['nullable', 'string', 'max:12', ...($request->filled('plan_filter') ? [Rule::in($catalog->recognizedCodes())] : [])],
             'source_filter' => ['nullable', Rule::in(['none', 'subscription', 'complimentary'])],
             'status_filter' => ['nullable', Rule::in(['current', 'expiring', 'none'])],
             'after_id' => ['nullable', 'integer', 'min:1'],
@@ -48,6 +49,7 @@ final class MembershipValidityController extends Controller
         };
 
         return Inertia::render('admin/MembershipValidity', [
+            'flash' => ['status' => $request->session()->get('status')],
             // Lazy evaluation keeps member-only partial visits from reloading the catalog.
             'prices' => fn () => $catalog->durations(),
             'member' => fn () => $view !== 'plans' && $memberId ? $this->selectedMember((int) $memberId) : null,
@@ -102,19 +104,20 @@ final class MembershipValidityController extends Controller
             'benefits.*' => ['nullable', 'string', 'max:200'],
             'signup_badge' => ['nullable', 'string', 'max:40'],
             'signup_visible' => ['required', 'boolean'],
-            'active' => ['sometimes', 'boolean'],
+            'expected_revision' => ['sometimes', 'integer', 'min:0'],
         ]);
         // Keep Free available as the fallback registration option. Plan codes and
         // entitlements remain unchanged; hiding a paid card affects signup only.
-        DB::transaction(function () use ($plan, $data): void {
+        DB::transaction(function () use ($plan, $data, $request): void {
             $record = Plan::query()->where('code', $plan)->lockForUpdate()->firstOrFail();
+            if (isset($data['expected_revision'])) PlanCatalogPublication::checkRevision($record, (int) $data['expected_revision']);
             $record->update([
                 'name' => $data['name'],
                 'benefits' => array_values(array_filter(array_map(fn ($value) => trim((string) $value), $data['benefits']), fn ($value) => $value !== '')),
                 'signup_badge' => $data['signup_badge'] ?? null,
                 'signup_visible' => $plan === 'free' || (bool) $data['signup_visible'],
-                'active' => $plan === 'free' || (bool) ($data['active'] ?? $record->active),
             ]);
+            PlanCatalogPublication::record($record, (int) $request->user()->id, 'details', 'Updated plan card.');
         }, 3);
         Log::notice('Signup plan card updated.', ['actor_id' => $request->user()->id, 'plan' => $plan]);
 
@@ -124,14 +127,16 @@ final class MembershipValidityController extends Controller
     public function saveDuration(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'plan' => ['required', Rule::in(['plus', 'pro'])],
+            'plan' => ['required', 'string', 'max:12', 'not_in:free', Rule::exists('plans', 'code')],
             'months' => ['required', 'integer', 'min:1', 'max:60'],
             // Existing payment gateway accepts BDT minor units up to this ceiling.
-            'amount_minor' => ['required', 'integer', 'min:1', 'max:100000000'],
+            'amount_minor' => ['required', 'integer', 'min:0', 'max:100000000'],
             'active' => ['required', 'boolean'],
+            'expected_revision' => ['sometimes', 'integer', 'min:0'],
         ]);
-        DB::transaction(function () use ($data): void {
+        DB::transaction(function () use ($data, $request): void {
             $plan = Plan::query()->where('code', $data['plan'])->lockForUpdate()->firstOrFail();
+            if (isset($data['expected_revision'])) PlanCatalogPublication::checkRevision($plan, (int) $data['expected_revision']);
             $prices = $plan->prices()->where('months', $data['months']);
             $latest = (clone $prices)->orderByDesc('version')->first();
             if ($latest && (int) $latest->amount_minor === (int) $data['amount_minor'] && $latest->currency === 'BDT') {
@@ -144,6 +149,7 @@ final class MembershipValidityController extends Controller
                     'version' => (int) ($latest?->version ?? 0) + 1, 'active' => (bool) $data['active'],
                 ]);
             }
+            PlanCatalogPublication::record($plan, (int) $request->user()->id, 'price', 'Updated term/price.');
         }, 3);
         Log::notice('Membership duration catalog updated.', ['actor_id' => $request->user()->id, 'plan' => $data['plan'], 'months' => $data['months'], 'active' => $data['active']]);
 
@@ -155,7 +161,8 @@ final class MembershipValidityController extends Controller
         abort_unless(SetTemporaryMembership::adminGrantsEnabled(), 403, 'Complimentary membership administration is disabled.');
         $data = $request->validate([
             'action' => ['sometimes', Rule::in(['adjust', 'grant', 'revoke'])],
-            'plan' => ['required_if:action,grant', Rule::in(['plus', 'pro'])],
+            'plan' => ['required_if:action,grant', 'string', 'max:12', 'not_in:free', Rule::exists('plans', 'code')],
+            'starts_at' => ['nullable', 'prohibited_unless:action,grant', 'date', 'regex:/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,6})?)?(?:Z|[+\-]\d\d:\d\d)$/'],
             'months' => ['required_unless:action,revoke', 'integer', 'min:1', 'max:60'],
             'restart' => ['required_if:action,adjust', 'required_without:action', 'boolean'],
             'extend' => ['sometimes', 'boolean'],
@@ -169,24 +176,39 @@ final class MembershipValidityController extends Controller
             MembershipLifecycle::assertRevision($grant, (int) $data['expected_revision']);
             $action = $data['action'] ?? 'adjust';
             $now = now('UTC');
-            $hasGrant = $grant && in_array($grant->plan_code, ['plus', 'pro'], true);
+            $hasGrant = $grant && $grant->plan_code !== 'free' && app(MembershipCatalog::class)->recognizes($grant->plan_code);
             if ($action === 'revoke') {
                 abort_unless($hasGrant, 404);
                 $values = ['plan_code' => 'free', 'months' => null, 'starts_at' => null, 'ends_at' => null];
             } elseif ($action === 'grant') {
-                $price = PlanPrice::query()->whereHas('plan', fn ($q) => $q->where('code', $data['plan'])->where('active', true))
+                // Serialize acquisition with retirement/publication. Never reject historical reads on retirement.
+                $plan = Plan::query()->where('code', $data['plan'])->lockForUpdate()->first();
+                if (! $plan || ! $plan->active || (! $plan->first_published_at && ! in_array($plan->code, MembershipCatalog::BUILT_INS, true))) {
+                    throw ValidationException::withMessages(['plan' => 'Choose a published and active plan.']);
+                }
+                $price = PlanPrice::query()->where('plan_id', $plan->id)
                     ->latestVersion()->where('months', $data['months'])->where('active', true)->exists();
                 if (! $price) throw ValidationException::withMessages(['months' => 'This plan duration is unavailable.']);
-                $values = ['plan_code' => $data['plan'], 'months' => (int) $data['months'], 'starts_at' => $now,
-                    'ends_at' => $now->copy()->addMonthsNoOverflow((int) $data['months'])];
+                $start = isset($data['starts_at']) ? Carbon::parse($data['starts_at'])->utc() : $now;
+                if ($start->lt($now->copy()->startOfSecond())) {
+                    throw ValidationException::withMessages(['starts_at' => 'Choose a current or future start time.']);
+                }
+                if ($start->gt($now) && $hasGrant && $grant->ends_at && Carbon::parse($grant->ends_at, 'UTC')->gt($now)) {
+                    throw ValidationException::withMessages(['starts_at' => 'An existing grant is still active or scheduled. Extend it or wait until it ends before scheduling another.']);
+                }
+                $values = ['plan_code' => $data['plan'], 'months' => (int) $data['months'], 'starts_at' => $start,
+                    'ends_at' => $start->copy()->addMonthsNoOverflow((int) $data['months'])];
                 $action = $hasGrant ? 'switch' : 'grant';
             } else {
                 abort_unless($hasGrant, 404);
+                $plan = Plan::query()->where('code', $grant->plan_code)->lockForUpdate()->first();
+                if (! $plan || ! $plan->active || (! $plan->first_published_at && ! in_array($plan->code, MembershipCatalog::BUILT_INS, true))) {
+                    throw ValidationException::withMessages(['plan' => 'A retired plan cannot be extended or reissued. Its existing term remains valid until expiry.']);
+                }
                 $months = (int) $data['months'];
                 $restart = (bool) ($data['restart'] ?? false);
                 if (! empty($data['extend'])) {
-                    $active = $grant->starts_at && $grant->ends_at && Carbon::parse($grant->starts_at, 'UTC')->lte($now)
-                        && Carbon::parse($grant->ends_at, 'UTC')->gt($now);
+                    $active = $grant->starts_at && $grant->ends_at && Carbon::parse($grant->ends_at, 'UTC')->gt($now);
                     $start = $active ? Carbon::parse($grant->starts_at, 'UTC') : $now;
                     $base = $active ? Carbon::parse($grant->ends_at, 'UTC') : $now;
                     $end = $base->copy()->addMonthsNoOverflow($months);

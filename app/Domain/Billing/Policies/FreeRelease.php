@@ -25,7 +25,7 @@ final class FreeRelease
      */
     public static function permits(string $plan, string $key): bool
     {
-        if (! in_array($plan, ['free','plus','pro'], true)
+        if (! app(\App\Domain\Billing\Queries\MembershipCatalog::class)->recognizes($plan)
             || ! in_array($key, ['release_pmp','release_resume_ai','release_interview_ai','release_course_starting_point'], true)) {
             return false;
         }

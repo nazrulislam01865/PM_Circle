@@ -1,0 +1,76 @@
+[
+  {
+    "width": 390,
+    "types": [
+      {
+        "k": "bar",
+        "n": 1
+      },
+      {
+        "k": "line",
+        "n": 1
+      },
+      {
+        "k": "pie",
+        "n": 1
+      },
+      {
+        "k": "map",
+        "n": 1
+      }
+    ],
+    "stats": 1,
+    "tips": 1,
+    "segments": 2,
+    "pieWidth": 240,
+    "barAlignment": [
+      0,
+      0
+    ],
+    "overflow": 0,
+    "label": [
+      "AI & Project Management",
+      "AI",
+      "AI",
+      "Analysis"
+    ],
+    "pageErrors": []
+  },
+  {
+    "width": 1440,
+    "types": [
+      {
+        "k": "bar",
+        "n": 1
+      },
+      {
+        "k": "line",
+        "n": 1
+      },
+      {
+        "k": "pie",
+        "n": 1
+      },
+      {
+        "k": "map",
+        "n": 1
+      }
+    ],
+    "stats": 1,
+    "tips": 1,
+    "segments": 2,
+    "pieWidth": 231.328125,
+    "barAlignment": [
+      0,
+      0
+    ],
+    "overflow": 0,
+    "label": [
+      "AI & Project Management",
+      "AI",
+      "AI",
+      "Analysis"
+    ],
+    "pageErrors": []
+  }
+]

@@ -155,3 +155,23 @@ html[data-pm-brand="growth"] .growth-ui .growth-news-prose .growth-news-body :is
     font-size: var(--pmw-type-reader);
     line-height: var(--pmw-reader-leading);
 }
+
+/* Shared Help & Support select in editorial filters and comment ordering.
+   The Growth button reset must not erase this central field's border or surface. */
+.growth-ui :is(.growth-news, .growth-news-prose, .growth-news-reader) button.pm-dropdown-trigger:is(.pm-editorial-filter, .pm-editorial-sort),
+.growth-ui button.pm-dropdown-trigger.pm-editorial-sort {
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-control);
+    min-height: var(--pmw-control-height, var(--control-height, 44px));
+    font: var(--regular) var(--text-ui)/var(--line-ui) var(--font-ui);
+}
+.growth-ui button.pm-dropdown-trigger:is(.pm-editorial-filter, .pm-editorial-sort):is(:hover:not(:disabled), [data-state=open]) {
+    border-color: var(--blue);
+}
+.growth-ui button.pm-dropdown-trigger.pm-editorial-sort:disabled {
+    color: var(--muted); background: var(--track); cursor: not-allowed;
+}
+.growth-ui .filters > .pm-editorial-filter { flex: 1 1 9rem; min-width: 0; width: auto; }
+.growth-ui .gc-comments .pm-editorial-sort { flex: 0 1 9rem; min-width: 0; width: 9rem; max-width: 100%; }

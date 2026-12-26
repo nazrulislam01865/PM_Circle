@@ -32,7 +32,7 @@ final class AiMemberAllowance
             }
             return;
         }
-        if (! in_array($plan['code'], ['plus', 'pro'], true)) return;
+        if (! app(\App\Domain\Billing\Queries\MembershipCatalog::class)->recognizes($plan['code'])) return;
         // Paid terms take precedence for issuance (complimentary grants also exclude paid terms).
         if ($plan['source'] === 'subscription') {
             app(AiSubscriptionGrantService::class)->grantDueCycles((int) $user->id);

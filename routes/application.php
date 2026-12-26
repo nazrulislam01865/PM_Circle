@@ -40,6 +40,7 @@ use App\Http\Controllers\Admin\MasterDataController;
 use App\Http\Controllers\Admin\MemberAccessController;
 use App\Http\Controllers\Admin\MembershipAdministrationController;
 use App\Http\Controllers\Admin\MembershipValidityController;
+use App\Http\Controllers\Admin\PlanCatalogController;
 use App\Http\Controllers\Admin\ModuleAccessController;
 use App\Http\Controllers\Admin\ModuleControlController;
 use App\Http\Controllers\Admin\NewsletterController;
@@ -342,7 +343,10 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix('admin')->name('admi
     Route::get('/module-access', [ModuleAccessController::class, 'index'])->name('module-access.index');
     Route::put('/module-access', [ModuleAccessController::class, 'update'])->middleware('throttle:20,1')->name('module-access.update');
     Route::get('/membership-validity', [MembershipValidityController::class, 'index'])->middleware('throttle:60,1')->name('membership-validity.index');
-    Route::put('/membership-validity/signup-plans/{plan}', [MembershipValidityController::class, 'saveSignupPlan'])->whereIn('plan', ['free', 'plus', 'pro'])->middleware('throttle:20,1')->name('membership-validity.signup-plans');
+    Route::post('/membership-validity/plans', [PlanCatalogController::class,'create'])->middleware('throttle:20,1')->name('membership-validity.plans.create');
+    Route::post('/membership-validity/plans/{plan}/state', [PlanCatalogController::class,'state'])->middleware('throttle:20,1')->name('membership-validity.plans.state');
+    Route::get('/membership-validity/plans/{plan}/history', [PlanCatalogController::class,'history'])->middleware('throttle:60,1')->name('membership-validity.plans.history');
+    Route::put('/membership-validity/signup-plans/{plan}', [MembershipValidityController::class, 'saveSignupPlan'])->where('plan', '[a-z][a-z0-9_]{1,15}')->middleware('throttle:20,1')->name('membership-validity.signup-plans');
     Route::put('/membership-validity/durations', [MembershipValidityController::class, 'saveDuration'])->middleware('throttle:20,1')->name('membership-validity.durations');
     Route::put('/membership-validity/members/{member}', [MembershipValidityController::class, 'updateGrant'])->whereNumber('member')->middleware('throttle:20,1')->name('membership-validity.members');
     Route::get('/master-data', [MasterDataController::class, 'index'])->name('master-data.index');
@@ -453,7 +457,7 @@ Route::get('/terms', [App\Http\Controllers\PublicSite\LegalPageController::class
 Route::get('/privacy', [App\Http\Controllers\PublicSite\LegalPageController::class, 'privacy'])->name('privacy');
 // Static public support destinations for the PMP footer; no APIs or database queries.
 Route::get('/help-center', [SupportController::class, 'entry'])->middleware(EnforceModuleAccess::class.':help')->name('help-center');
-Route::get('/contact', [ContactController::class, 'index'])->name('contact');
+Route::get('/contact', [ContactController::class, 'legacy'])->name('contact');
 Route::post('/contact', [ContactController::class, 'submit'])->middleware('throttle:5,10')->name('contact.submit');
 Route::get('/contact/confirm/{token}', [ContactController::class, 'confirm'])
     ->middleware(['signed', 'throttle:10,1'])->where('token', '[A-Za-z0-9]{64}')->name('contact.confirm');
@@ -852,6 +856,8 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])
         Route::post('/membership-checkout',
             [PaymentCheckoutController::class, 'membership'])
             ->middleware('throttle:6,1')->name('membership.checkout');
+        Route::post('/membership-term-end', [PaymentCheckoutController::class, 'endAtTerm'])
+            ->middleware('throttle:6,1')->name('membership.end-at-term');
         Route::get('/orders/{uuid}',
             [PaymentCheckoutController::class, 'show'])
             ->middleware('throttle:60,1')->whereUuid('uuid')->name('orders.show');

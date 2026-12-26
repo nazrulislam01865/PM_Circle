@@ -109,8 +109,8 @@ final class AiQuotaAdminController extends Controller
         $range = ['required', 'integer', 'min:0', 'max:'.AiMemberConcurrency::hardLimit()];
         $data = $request->validate([
             'revision' => ['required', 'string', 'size:64'],
-            'limits' => ['required', 'array:free,plus,pro'],
-            'limits.free' => $range, 'limits.plus' => $range, 'limits.pro' => $range,
+            'limits' => ['required', 'array:'.implode(',', AiAllowancePolicy::policyCodes())],
+            ...collect(AiAllowancePolicy::policyCodes())->mapWithKeys(fn ($plan) => ["limits.$plan" => $range])->all(),
         ]);
         DB::transaction(function () use ($request, $access, $data): void {
             DB::table('users')->orderBy('id')->lockForUpdate()->first(['id']);
@@ -125,7 +125,7 @@ final class AiQuotaAdminController extends Controller
         if (! hash_equals($settings['revision'], $data['revision'])) {
             throw ValidationException::withMessages(['limits' => 'AI concurrency settings changed. Refresh before saving.']);
         }
-        foreach (AiMemberConcurrency::PLANS as $plan) {
+        foreach (AiAllowancePolicy::policyCodes() as $plan) {
             $limit = (int) $data['limits'][$plan];
             $version = (int) DB::table('ai_chat_limit_policies')->where('plan_code', $plan)
                 ->where('feature_scope', AiMemberConcurrency::SCOPE)->max('version') + 1;
@@ -174,10 +174,8 @@ final class AiQuotaAdminController extends Controller
         $access->authorize($request->user(), 'ai.manage_credits');
         $data = $request->validate([
             'revision' => ['required', 'string', 'size:64'],
-            'amounts' => ['required', 'array:free,plus,pro'],
-            'amounts.free' => ['required', 'integer', 'between:0,100000'],
-            'amounts.plus' => ['required', 'integer', 'between:0,100000'],
-            'amounts.pro' => ['required', 'integer', 'between:0,100000'],
+            'amounts' => ['required', 'array:'.implode(',', AiAllowancePolicy::policyCodes())],
+            ...collect(AiAllowancePolicy::policyCodes())->mapWithKeys(fn ($plan) => ["amounts.$plan" => ['required', 'integer', 'between:0,100000']])->all(),
         ]);
         DB::transaction(function () use ($request, $data, $access): void {
             DB::table('users')->orderBy('id')->lockForUpdate()->first(['id']);
@@ -192,7 +190,7 @@ final class AiQuotaAdminController extends Controller
         if (! hash_equals(AiAllowancePolicy::revision($current), $data['revision'])) {
             throw ValidationException::withMessages(['amounts' => 'AI allowances changed. Refresh data before saving.']);
         }
-        foreach (['free', 'plus', 'pro'] as $plan) {
+        foreach (AiAllowancePolicy::policyCodes() as $plan) {
             $row = $current->get($plan);
             $previous = $plan === 'free' ? AiAllowancePolicy::freeAmount($current) : (int) ($row->monthly_credits ?? 0);
             $amount = (int) $data['amounts'][$plan];
@@ -217,15 +215,15 @@ final class AiQuotaAdminController extends Controller
             'allowances' => ['required_without:concurrency', 'array:revision,amounts,allocation'],
             'concurrency' => ['required_without:allowances', 'array:revision,limits'],
             'allowances.revision' => ['required_with:allowances', 'string', 'size:64'],
-            'allowances.amounts' => ['required_with:allowances', 'array:free,plus,pro'],
-            'allowances.allocation' => ['required_with:allowances', 'array:plus,pro'],
+            'allowances.amounts' => ['required_with:allowances', 'array:'.implode(',', AiAllowancePolicy::policyCodes())],
+            'allowances.allocation' => ['required_with:allowances', 'array:'.implode(',', AiAllowancePolicy::policyCodes(true))],
             'concurrency.revision' => ['required_with:concurrency', 'string', 'size:64'],
-            'concurrency.limits' => ['required_with:concurrency', 'array:free,plus,pro'],
-            ...collect(AiMemberConcurrency::PLANS)->mapWithKeys(fn ($plan) => [
+            'concurrency.limits' => ['required_with:concurrency', 'array:'.implode(',', AiAllowancePolicy::policyCodes())],
+            ...collect(AiAllowancePolicy::policyCodes())->mapWithKeys(fn ($plan) => [
                 "allowances.amounts.$plan" => ['required_with:allowances', 'integer', 'between:0,100000'],
                 "concurrency.limits.$plan" => ['required_with:concurrency', 'integer', 'min:0', 'max:'.AiMemberConcurrency::hardLimit()],
             ])->all(),
-            ...collect(['plus', 'pro'])->mapWithKeys(fn ($plan) => [
+            ...collect(AiAllowancePolicy::policyCodes(true))->mapWithKeys(fn ($plan) => [
                 "allowances.allocation.$plan" => ['required_with:allowances', 'array:auto_issue,include_complimentary'],
                 "allowances.allocation.$plan.auto_issue" => ['required_with:allowances', 'boolean'],
                 "allowances.allocation.$plan.include_complimentary" => ['required_with:allowances', 'boolean'],
@@ -246,7 +244,7 @@ final class AiQuotaAdminController extends Controller
     {
         $access->authorize($request->user(), 'ai.manage_credits');
         $data = $request->validate([
-            'plan_code' => ['required', Rule::in(['plus', 'pro'])],
+            'plan_code' => ['required', Rule::in(AiAllowancePolicy::policyCodes(true))],
             'monthly_credits' => ['required', 'integer', 'min:0', 'max:100000'],
             'auto_issue' => ['sometimes', 'boolean'],
             'include_complimentary' => ['sometimes', 'boolean'],

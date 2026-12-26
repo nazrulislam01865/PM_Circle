@@ -36,7 +36,7 @@ test('shared header owns the central font and navigation active state', () => {
     const destinations = read('resources/js/components/pm/explore-menu.ts');
     const labels = JSON.parse(read('resources/js/data/explore-menu.json'));
     assert.equal(labels.help.title,'Help & complaints');
-    assert.ok(destinations.includes("href:'/contact?view=support', glyph:'comment', memberHref:'/help-center/contact'"));
+    assert.ok(destinations.includes("href:'/help-center', glyph:'comment', memberHref:'/help-center/contact'"));
     const modal=read('resources/js/components/pm/PublicExploreDialog.tsx');
     assert.match(modal,/className="pm-prototype-guest-grid"/);
     assert.match(header,/<PublicExploreDialog/);

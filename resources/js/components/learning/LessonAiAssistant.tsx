@@ -20,6 +20,7 @@ const prompts: { text: string; language?: 'en' | 'bn'; focus: LessonAiFocus['foc
 function errorText(code?: string, status?: number) {
     if (status === 401 || status === 419) return 'Your session expired. Sign in again and reopen this lesson.';
     if (code === 'FEATURE_DAILY_LIMIT_REACHED') return 'Your daily Course AI request allowance has been reached. It resets at midnight UTC.';
+    if (code === 'MEMBER_PERIOD_LIMIT_REACHED') return 'Your AI response or output-token allowance for this period has been reached. No new credits were charged.';
     if (code === 'COURSE_AI_DAILY_LIMIT') return 'Your shared daily AI reply allowance has been reached. It resets at midnight Dhaka time.';
     if (code === 'COURSE_AI_CYCLE_LIMIT') return 'Your membership cycle AI reply allowance has been reached. Check Plan & usage.';
     if (code === 'CONVERSATION_LIMIT_REACHED') return 'The reply allowance for this conversation has been reached.';

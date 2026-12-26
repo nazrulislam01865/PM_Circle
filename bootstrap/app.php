@@ -32,7 +32,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // One session/guard per browser, but different entry points and destinations.
         $middleware->redirectTo(
             guests: fn (Request $request) => \App\Support\ApplicationPath::matches($request, 'admin', 'admin/*')
-                ? route('admin.login') : route('login'),
+                ? route('admin.login') : route('login', $request->routeIs('dashboard') && $request->filled('growth')
+                    ? ['continue' => 'growth'] : []),
             users: fn (Request $request) => $request->user()?->is_admin === true
                 ? route('admin.dashboard') : route('dashboard'),
         );

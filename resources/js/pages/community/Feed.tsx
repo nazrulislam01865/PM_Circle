@@ -1,3 +1,4 @@
+import { PMDropdown } from '@/components/pm/PMDropdown';
 import type communityPublic from '@/data/community-public.json';
 import { applicationUrl } from '@/lib/application-url';
 import { ContentSkeleton } from '@/components/loading/ContentSkeleton';
@@ -109,9 +110,15 @@ export default function Feed({ content, posts, activeTopic, feedTab, feedScopeCo
                     <nav className="tabs" aria-label={content.filters.viewsLabel}>{(isGuest?[['latest',content.filters.latestTab]]:[['for-you',content.filters.forYouTab],['latest',content.filters.latestTab],['following',content.filters.followingTab]]).map(([v,label])=><button key={v} className={(feedTab==='following'?v==='following':feedTab==='all'&&v===(growthFilters.view||(!isGuest?'for-you':'latest')))?'active':''} onClick={()=>navigate({tab:v==='following'?'following':'all',view:v==='following'?'latest':v})}>{label}</button>)}</nav>
                     {!privateTab && <form role="search" className="filters" onSubmit={e=>{e.preventDefault();clearTimeout(searchTimer.current);navigate({search:searchTerm.trim()});}}>
                         <input type="search" maxLength={80} aria-label={content.filters.searchLabel} placeholder={content.filters.searchLabel} value={searchTerm} onChange={e=>{const next=e.target.value;setSearchTerm(next);clearTimeout(searchTimer.current);searchTimer.current=setTimeout(()=>navigate({search:next.trim()}),350);}}/>
-                        <select aria-label={content.filters.postTypeLabel} value={activeTopic} onChange={e=>navigate({topic:e.target.value})}><option value="All">{content.filters.allPostTypes}</option>{Array.from(new Set([...growthFormats,'Poll',...(activeTopic!=='All'?[activeTopic]:[])])).map(x=><option key={x}>{x}</option>)}</select>
-                        <select aria-label={content.filters.topicLabel} value={growthFilters.tag} onChange={e=>chooseTopic(e.target.value)}><option value="">{content.filters.allTopics}</option>{Array.from(new Set([...growthTopics,...(growthFilters.tag?[growthFilters.tag]:[])])).map(t=><option key={t}>{t}</option>)}</select>
-                        <select aria-label={content.filters.sortLabel} value={growthFilters.sort} onChange={e=>navigate({sort:e.target.value})}><option value="newest">{content.filters.newestLabel}</option><option value="liked">{content.filters.likedLabel}</option></select>
+                        <PMDropdown id="community-filter-format" aria-label={content.filters.postTypeLabel} value={activeTopic}
+                            onValueChange={topic=>navigate({topic})} placeholder={content.filters.allPostTypes} required
+                            options={[{value:'All',label:content.filters.allPostTypes},...Array.from(new Set([...growthFormats,'Poll',...(activeTopic!=='All'?[activeTopic]:[])])).filter(x=>x!=='All').map(x=>({value:x,label:x}))]}/>
+                        <PMDropdown id="community-filter-topic" aria-label={content.filters.topicLabel} value={growthFilters.tag?'topic:'+growthFilters.tag:'all'}
+                            onValueChange={value=>chooseTopic(value==='all'?'':value.slice(6))} placeholder={content.filters.allTopics} required
+                            options={[{value:'all',label:content.filters.allTopics},...Array.from(new Set([...growthTopics,...(growthFilters.tag?[growthFilters.tag]:[])])).filter(Boolean).map(t=>({value:'topic:'+t,label:t}))]}/>
+                        <PMDropdown id="community-filter-sort" aria-label={content.filters.sortLabel} value={growthFilters.sort}
+                            onValueChange={sort=>navigate({sort})} placeholder={content.filters.newestLabel} required
+                            options={[{value:'newest',label:content.filters.newestLabel},{value:'liked',label:content.filters.likedLabel}]}/>
                     </form>}
                     {showOwnTools && (privateTab || ['mine','saved','hidden'].includes(feedTab)) && <FeedScopeTabs active={feedTab} counts={{...counts,private:checks.private_count}} showPrivate hrefFor={hrefFor}/>}
                         {!isGuest && !privateTab && newPostsAvailable && <div className="pm-load-more-center"><button type="button" className="pm-btn-load-more" onClick={() => {

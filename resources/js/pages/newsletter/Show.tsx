@@ -8,6 +8,7 @@ import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { SocialShareDialog } from '@/components/pm/SocialShareDialog';
 import { GrowthLayout } from '@/layouts/pm/GrowthLayout';
 import { applicationUrl } from '@/lib/application-url';
+import { readerTopic, readerTag, publicEditorialLabel } from '@/lib/public-editorial-label';
 import {
     BookmarkButton,
     GrowthNewsCard,
@@ -51,6 +52,8 @@ function Reader({ issue, comments, related, pageCopy: c }: Props) {
     const bookmark = useInsightBookmark(issue, undefined, href);
     const [count, setCount] = useState(issue.commentCount ?? 0);
     const signedIn = Boolean(usePage<{auth?: {user?: {id: number} | null}}>().props.auth?.user);
+    const topic = readerTopic(issue.category, issue.tags);
+    const tag = readerTag(issue.tags, topic ?? undefined) ?? publicEditorialLabel(issue.kind);
     const { available } = usePageVisibility();
     const blocks = issue.presentation.blocks;
     const summary = <p className="growth-news-summary">{issue.summary}</p>;
@@ -94,13 +97,13 @@ function Reader({ issue, comments, related, pageCopy: c }: Props) {
             </Head>
             {!signedIn && <PublicReadingProgress/>}
             <Link className="link" href={applicationUrl('/newsroom')}>
-                {c.banner.title} / {issue.kind}
+                {c.banner.title}{topic && ` / ${topic}`}
             </Link>
             <div className="spacer" />
             <div className="between">
                 <div className="chiprow">
-                    <span className="tag">{issue.kind}</span>
-                    <span className="tag ink">{issue.category}</span>
+                    {topic && <span className="tag">{topic}</span>}
+                    {tag && <span className="tag ink">{tag}</span>}
                     {issue.geography && <span className="tag green">{issue.geography}</span>}
                 </div>
                 <div className="row">
@@ -190,7 +193,7 @@ function Reader({ issue, comments, related, pageCopy: c }: Props) {
                 )}
                 {issue.tags.length > 0 && (
                     <div className="chiprow">
-                        {issue.tags.map((t) => (
+                        {issue.tags.filter(t => publicEditorialLabel(t)).map((t) => (
                             <span className="tag ink" key={t}>
                                 {t}
                             </span>
@@ -218,7 +221,7 @@ function Reader({ issue, comments, related, pageCopy: c }: Props) {
                     <h2>{c.reader.related}</h2>
                     <div className="grid g2 growth-news-related">
                         {related.map((s, i) => (
-                            <GrowthNewsCard key={s.slug} story={s} index={i} />
+                            <GrowthNewsCard key={s.slug} story={s} index={i} publicDetails={!signedIn} />
                         ))}
                     </div>
                 </>

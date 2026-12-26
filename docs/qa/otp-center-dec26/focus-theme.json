@@ -1,0 +1,14 @@
+{
+  "scope": "Focus color only, previously mint outlines. Existing admin/legacy blue and existing violet focus geometry unchanged.",
+  "focused_checks": {
+    "total": 12,
+    "passed": 12
+  },
+  "contrast_ratios": {
+    "light violet / white": 7.38,
+    "light violet / soft lavender": 6.92,
+    "dark lavender / workspace": 9.86,
+    "launch lavender / deep ink": 9.02
+  },
+  "preservation": "Original decorative mint, semantic statuses, CSS focus widths/offsets, existing controls, layout, and base admin blue remain unchanged; only Course AI body-specific focus role now uses its existing violet."
+}

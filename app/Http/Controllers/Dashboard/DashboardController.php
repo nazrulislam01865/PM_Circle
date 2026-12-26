@@ -21,8 +21,7 @@ final class DashboardController extends Controller
             return to_route('join.profile');
         }
 
-        // The private growth workspace is the new member home. Explicit old feed
-        // URLs keep their original behavior; released clients can still navigate them.
+        // Home is the signed-in dashboard. Only an explicit Growth link opens My Growth.
         if ($request->filled('growth') && $request->query('view') !== 'community' && ! $request->hasAny(['tab', 'private_before', 'demo_plan'])
             && (! $request->header('X-Inertia-Partial-Data') || $request->header('X-Inertia-Partial-Component') === 'account/Growth')) {
             $filters = $request->validate([

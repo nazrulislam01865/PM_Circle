@@ -58,7 +58,8 @@ final class TemporaryMembershipController extends Controller
         $plans = $onboarding->catalog();
         $code = $current->code($request->user());
         return Inertia::render('billing/Membership', [
-            'plans' => $plans,
+            'plans' => $plans, 'previewPlans' => $onboarding->previewCatalog(),
+            'checkoutConfigured' => app(\App\Domain\Billing\Payments\Services\PaymentGatewayManager::class)->ready(),
             'content' => PublicPageContent::membershipComparison(),
             'currentPlan' => $code,
             'currentPlanName' => collect($plans)->firstWhere('code', $code)['name'] ?? \App\Models\Plan::query()->where('code', $code)->value('name') ?? ucfirst($code),
@@ -70,7 +71,7 @@ final class TemporaryMembershipController extends Controller
     {
         abort_unless(SetTemporaryMembership::switchingEnabled(), 403);
         $data = $request->validate([
-            'plan' => ['required', Rule::in(['free', 'plus', 'pro'])],
+            'plan' => ['required', Rule::in(array_column(app(OnboardingController::class)->catalog(), 'code'))],
             'months' => ['required_unless:plan,free', 'nullable', 'integer', 'min:1', 'max:60'],
         ]);
         $action->execute($request->user(), $data['plan'], isset($data['months']) ? (int) $data['months'] : null);

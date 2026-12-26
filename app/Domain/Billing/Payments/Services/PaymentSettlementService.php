@@ -9,7 +9,6 @@ use App\Domain\Billing\Payments\PaymentFailure;
 use App\Domain\Billing\Queries\CurrentMemberPlan;
 use App\Domain\Billing\Queries\ModuleAccess;
 use App\Models\User;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -109,13 +108,14 @@ final class PaymentSettlementService
                         $before = DB::table('subscriptions')->where('id', $order->subscription_id)->where('user_id', $order->user_id)->first();
                         $updated = DB::table('subscriptions')->where('id', $order->subscription_id)
                             ->where('user_id', $order->user_id)->update([
-                                'status' => 'revoked', 'ends_at' => now(), 'updated_at' => now(),
+                                // Status ends access immediately; preserve the originally purchased period.
+                                'status' => 'revoked', 'updated_at' => now(),
                             ]);
                         if ($updated !== 1) {
                             throw new PaymentFailure('SUBSCRIPTION_NOT_FOUND', 503);
                         }
                         app(MembershipLifecycle::class)->record((int) $order->user_id, null, 'subscription:'.$order->subscription_id.':revoked',
-                            'subscription', 'revoke', (array) $before, [...(array) $before, 'status' => 'revoked', 'ends_at' => now()->toDateTimeString()],
+                            'subscription', 'revoke', (array) $before, [...(array) $before, 'status' => 'revoked'],
                             'Verified membership payment reversal.');
                         $this->plans->forget((int) $order->user_id);
                         $reviewRequired = ! $this->credits->revokeSubscriptionCycles(
@@ -157,16 +157,23 @@ final class PaymentSettlementService
     {
         $snapshot = json_decode($order->product_snapshot, true);
         $months = (int) ($snapshot['months'] ?? 0);
-        if (! in_array($snapshot['plan_code'] ?? null, ['plus', 'pro'], true)
-            || $months < 1 || $months > 60) {
+        // Reconcile against the immutable price sold, not against today's list of
+        // selectable plans/prices. Retiring a plan cannot invalidate an already-paid order.
+        $sold = DB::table('plan_prices as pp')->join('plans as p', 'p.id', '=', 'pp.plan_id')
+            ->where('pp.id', $order->product_id)->where('p.code', '<>', 'free')
+            ->first(['pp.plan_id', 'p.code', 'pp.months', 'pp.version', 'pp.currency', 'pp.amount_minor']);
+        if (! $sold || $sold->code !== ($snapshot['plan_code'] ?? null)
+            || (isset($snapshot['plan_id']) && (int) $sold->plan_id !== (int) $snapshot['plan_id'])
+            || (int) $sold->months !== $months || $months < 1 || $months > 60
+            || (int) $sold->version !== (int) ($snapshot['price_version'] ?? 0)
+            || $sold->currency !== $order->currency || (int) $sold->amount_minor !== (int) $order->amount_minor) {
             throw new PaymentFailure('INVALID_PURCHASE', 503);
         }
-        // User-level serialization prevents concurrent renewals from assigning overlapping periods.
-        DB::table('users')->where('id', $order->user_id)->lockForUpdate()->first(['id']);
-        $lastEnd = DB::table('subscriptions')->where('user_id', $order->user_id)
-            ->whereIn('status', ['active', 'cancel_at_term_end'])
-            ->where('ends_at', '>', now())->max('ends_at');
-        $start = $lastEnd ? Carbon::parse($lastEnd) : now();
+        // Serialize confirmed purchases. Old pending orders retain their original
+        // paid-only append semantics; new checkouts also preserve an active grant's remainder.
+        $user = User::query()->whereKey($order->user_id)->lockForUpdate()->firstOrFail();
+        $start = app(MemberPlanChanges::class)->nextPaidStart($user,
+            ($snapshot['timing'] ?? null) === 'after_current_term');
         $end = $start->copy()->addMonthsNoOverflow($months);
         $id = DB::table('subscriptions')->insertGetId([
             'user_id' => $order->user_id, 'plan_price_id' => $order->product_id,

@@ -1,0 +1,17 @@
+200 /home
+200 /home/login
+200 /home/register
+200 /home/help-center
+200 /home/newsroom
+200 /home/newsroom/qa-newsroom
+200 /home/insights
+200 /home/insights/qa-insight
+200 /home/community
+302 guest admin route (redirect)
+200 build/assets/app-BteZC18k.js
+200 build/assets/app-DwQBMncb.css
+200 build/assets/AiUsageManagement-DVMrByo7.js
+  2026_12_25_000220_add_current_lesson_to_ai_course_jobs ............. [1] Ran  
+  2026_12_25_000300_vary_newsletter_visuals .......................... [1] Ran  
+  2026_12_26_210000_create_verified_guest_support_messages_table ..... [1] Ran  
+

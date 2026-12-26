@@ -341,6 +341,9 @@ final class NewsletterPipeline
         if (preg_match('~https?://|www\.|!\[~i', preg_replace('~\sxmlns(?::\w+)?="[^"]*"~i', '', $draft['body_markdown']) ?? '')) {
             $problems[] = 'Remove links and images from the body.';
         }
+        if (NewsletterCallout::unsupportedStatistics($draft['body_markdown'], $plan['sources'])) {
+            $problems[] = 'A highlighted statistic or chart label does not match the supplied evidence. Remove it or cite a supported figure.';
+        }
         if ($excluded = NewsletterDedupe::excluded($draft['title'].' '.$draft['summary'], $settings)) {
             $problems[] = "The article touches an excluded subject: $excluded.";
         }
@@ -364,6 +367,7 @@ final class NewsletterPipeline
             return $problems;
         }
         $hasChart = stripos($body, '<svg') !== false;
+        $hasReaderVisual = preg_match('/^\s*>\s*\[!(?:BAR|LINE|PIE|MAP)\]\s*$/m', $body) === 1 && str_contains(NewsletterReview::html($body), 'class="newsletter-visual ');
         if ($hasChart && ! NewsletterReview::chartRenders($body)) {
             $problems[] = 'The chart could not be read. Use only well-formed <svg>, <rect>, <line>, <polyline>, <circle> and <text> tags with quoted attributes, every tag closed, no style or script.';
         } elseif ($hasChart && NewsletterFlowDiagram::hasLongLabel($body)) {
@@ -375,10 +379,10 @@ final class NewsletterPipeline
                     ? 'Add a Markdown table of the real figures in the sources.'
                     : 'Add one Markdown table that organises the guidance (for example step, purpose and owner), with no numbers or data that are not in the brief.';
             }
-            if (! $hasChart) {
+            if (! $hasChart && ! $hasReaderVisual) {
                 $problems[] = $plan['kind'] === 'news' && $plan['sources']
-                    ? 'Add one small inline SVG chart of the real figures in the sources.'
-                    : 'Add one small inline SVG visual that fits this article: a step flow for a sequence, a two-by-two or labelled matrix for trade-offs, or a framework map of how the parts connect -- labelled boxes, lines and arrows with short <text> labels of one to four words and no numbers.';
+                    ? 'Add an evidence-supported BAR, LINE or PIE block, or a small chart of the real figures in the sources.'
+                    : 'Add one MAP relationship diagram or small inline visual that fits this article: a step flow for a sequence, a two-by-two or labelled matrix for trade-offs, or a framework map of how the parts connect -- labelled boxes, lines and arrows with short <text> labels of one to four words and no numbers.';
             }
         }
 

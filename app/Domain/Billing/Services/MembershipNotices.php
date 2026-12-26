@@ -3,6 +3,7 @@
 namespace App\Domain\Billing\Services;
 
 use App\Domain\Billing\Actions\SetTemporaryMembership;
+use App\Domain\Billing\Queries\MembershipCatalog;
 use App\Domain\Notifications\ActivityNotifier;
 use Illuminate\Support\Facades\DB;
 
@@ -24,7 +25,7 @@ final class MembershipNotices
                 ->join('plan_prices as price', 'price.id', '=', 'term.plan_price_id')
                 ->join('plans as plan', 'plan.id', '=', 'price.plan_id')
                 ->where('member.is_admin', false)->where('member.status', 'active')
-                ->whereIn('plan.code', ['plus', 'pro'])->whereIn('term.status', ['active', 'cancel_at_term_end'])
+                ->where('plan.code', '!=', 'free')->tap(fn ($q) => MembershipCatalog::published($q, 'plan'))->whereIn('term.status', ['active', 'cancel_at_term_end'])
                 ->where('term.starts_at', '<=', now('UTC'))
                 ->where('term.ends_at', '>=', $from)->where('term.ends_at', $days === 0 ? '<=' : '<', $until)
                 ->select('term.id', 'term.user_id', 'term.ends_at');
@@ -35,11 +36,11 @@ final class MembershipNotices
             $complimentary = DB::table('temporary_memberships as term')
                 ->join('users as member', 'member.id', '=', 'term.user_id')
                 ->where('member.is_admin', false)->where('member.status', 'active')
-                ->whereIn('term.plan_code', ['plus', 'pro'])->where('term.starts_at', '<=', now('UTC'))
+                ->tap(fn ($q) => MembershipCatalog::knownGrant($q, 'term.plan_code'))->where('term.starts_at', '<=', now('UTC'))
                 ->where('term.ends_at', '>=', $from)->where('term.ends_at', $days === 0 ? '<=' : '<', $until)
                 ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('subscriptions as s')
                     ->join('plan_prices as sp', 'sp.id', '=', 's.plan_price_id')->join('plans as p', 'p.id', '=', 'sp.plan_id')
-                    ->whereColumn('s.user_id', 'term.user_id')->whereIn('p.code', ['plus', 'pro'])
+                    ->whereColumn('s.user_id', 'term.user_id')->where('p.code', '!=', 'free')->tap(fn ($builder) => MembershipCatalog::published($builder, 'p'))
                     ->whereIn('s.status', ['active', 'cancel_at_term_end'])->where('s.starts_at', '<=', now('UTC'))->where('s.ends_at', '>', now('UTC')))
                 ->select('term.id', 'term.user_id', 'term.ends_at', 'term.revision');
             foreach ($complimentary->lazyById(250, 'term.id', 'id') as $term) {

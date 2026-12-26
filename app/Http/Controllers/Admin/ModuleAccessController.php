@@ -20,26 +20,28 @@ final class ModuleAccessController extends Controller
         abort_unless(StaffAccess::allows($request->user(), 'member_access.view'), 403);
         $record = DB::table('membership_module_access')->where('id', 1)->first();
         $allowances = AiAllowancePolicy::current();
-        $baseline = ModuleAccess::baseline();
+        $codes = ModuleAccess::editorCodes();
+        $baseline = ModuleAccess::ordered(ModuleAccess::baseline(), $codes);
         $published = $record->published ? json_decode($record->published, true, 512, JSON_THROW_ON_ERROR) : null;
         $draft = $record->draft ? json_decode($record->draft, true, 512, JSON_THROW_ON_ERROR) : null;
         // Central allowance rows, not historical matrix copies, are authoritative.
-        $amounts = array_values(AiAllowancePolicy::amounts($allowances));
+        $funding = AiAllowancePolicy::amounts($allowances);
+        $amounts = array_map(fn ($code) => $funding[$code] ?? 0, $codes);
         $baseline['tokens'] = $amounts;
         if ($published !== null) {
-            $published = ModuleAccessHistory::withReleaseDefaults($published);
+            $published = ModuleAccess::ordered($published, $codes);
             $published['tokens'] = $amounts;
         }
         if ($draft !== null) {
-            $draft = ModuleAccessHistory::withReleaseDefaults($draft);
+            $draft = ModuleAccess::ordered($draft, $codes);
             $draft['tokens'] = $amounts;
         }
         return Inertia::render('admin/ModuleAccess', [
-            'definitions' => ModuleAccess::definitions(), 'baseline' => $baseline,
+            'planCodes' => $codes, 'definitions' => ModuleAccess::definitions(), 'baseline' => $baseline,
             'published' => $published, 'draft' => $draft,
             'allowanceRevision' => AiAllowancePolicy::revision($allowances),
             'revision' => (int) $record->revision,
-            'history' => fn () => ModuleAccessHistory::recent($amounts),
+            'history' => fn () => ModuleAccessHistory::recent($amounts, $codes),
             'prices' => fn () => $catalog->durations(includeFree: true),
             'signupPlans' => fn () => $catalog->plans(),
         ]);
@@ -49,13 +51,15 @@ final class ModuleAccessController extends Controller
     {
         abort_unless(StaffAccess::allows($request->user(), 'member_access.view')
             && StaffAccess::allows($request->user(), 'member_access.manage'), 403);
-        $data = $request->validate(['allowance_revision' => ['required','string','size:64'], 'revision' => ['required','integer','min:0'], 'action' => ['required','in:draft,publish'], 'matrix' => ['required','array']]);
+        $data = $request->validate(['plan_codes' => ['sometimes','array','list'], 'allowance_revision' => ['required','string','size:64'], 'revision' => ['required','integer','min:0'], 'action' => ['required','in:draft,publish'], 'matrix' => ['required','array']]);
         $matrix = $data['matrix'];
+        $codes = ModuleAccess::editorCodes();
+        if (($data['plan_codes'] ?? ModuleAccess::LEGACY_CODES) !== $codes) throw ValidationException::withMessages(['matrix' => 'The list of plans changed. Reload before saving.']);
         $definitions = ModuleAccess::definitions();
         if (count($matrix) !== count($definitions)) throw ValidationException::withMessages(['matrix' => 'The feature matrix is incomplete. Reload the page.']);
         foreach ($definitions as $feature) {
             $values = $matrix[$feature['key']] ?? null;
-            if (! is_array($values) || ! array_is_list($values) || count($values) !== 3) $this->invalid($feature);
+            if (! is_array($values) || ! array_is_list($values) || count($values) !== count($codes)) $this->invalid($feature);
             foreach ($values as $value) {
                 $valid = match ($feature['kind']) {
                     'boolean' => is_bool($value),
@@ -65,7 +69,7 @@ final class ModuleAccessController extends Controller
                 if (! $valid) $this->invalid($feature);
             }
         }
-        DB::transaction(function () use ($request, $data, $matrix): void {
+        DB::transaction(function () use ($request, $data, $matrix, $codes): void {
             $record = DB::table('membership_module_access')->where('id', 1)->lockForUpdate()->first();
             if ((int) $record->revision !== (int) $data['revision']) throw ValidationException::withMessages(['matrix' => 'Another administrator changed these settings. Reload before saving.']);
             // Only AI Management may change allowances. Normalize the compatibility field
@@ -75,7 +79,10 @@ final class ModuleAccessController extends Controller
             if (! hash_equals(AiAllowancePolicy::revision($allowances), $data['allowance_revision'])) {
                 throw ValidationException::withMessages(['matrix' => 'AI allowances changed. Reload before saving.']);
             }
-            $matrix['tokens'] = array_values(AiAllowancePolicy::amounts($allowances));
+            $amounts = AiAllowancePolicy::amounts($allowances);
+            $matrix['tokens'] = array_map(fn ($code) => $amounts[$code] ?? 0, $codes);
+            $columns = array_map(ModuleAccess::column(...), $codes);
+            foreach ($matrix as $key => $cells) $matrix[$key] = array_combine($columns, $cells);
             $encoded = json_encode($matrix, JSON_THROW_ON_ERROR);
             $changes = ['draft' => $encoded, 'revision' => $record->revision + 1, 'updated_by' => $request->user()->id, 'updated_at' => now()];
             if ($data['action'] === 'publish') {

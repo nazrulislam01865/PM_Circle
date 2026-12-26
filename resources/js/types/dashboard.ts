@@ -1,6 +1,6 @@
 import type { ProfileRewardData } from '@/types/reward';
 
-export type DashboardPlan = 'free' | 'premium' | 'pro';
+export type DashboardPlan = string;
 export type MemberFeatureAccess = { examSimulator: boolean; pmp: boolean; resume: boolean; resumeAi?: boolean; interview?: boolean; events?: boolean; achievements?: boolean; activity?: boolean; insights?: boolean; resumeMinimum: string; examSample?: boolean; examBrowse?: boolean; courseBrowse?: boolean; courseTiers?: ('free' | 'plus' | 'pro')[]; learningProgress?: boolean; certificate?: boolean; daily?: boolean; profile?: boolean; community?: boolean; trends?: boolean; account?: boolean; help?: boolean; interviewResults?: boolean };
 export type DashboardTab = 'all' | 'following' | 'mine' | 'saved' | 'hidden' | 'private';
 export type DashboardPost = {
@@ -12,10 +12,10 @@ export type DashboardPost = {
     saved: boolean; hidden?: boolean; isOwner?: boolean; isMuted?: boolean; pollOptions?: { id: number; label: string; votes_count: number }[]; viewerVote?: number | null; reaction: import('@/components/home/HomeEngagement').ReactionType | null;
 };
 export type DashboardData = {
-    plan: DashboardPlan; isDemo: boolean; isPreview: boolean;
+    plan: DashboardPlan; planName?: string; isDemo: boolean; isPreview: boolean;
     member: { id: number; name: string; role: string | null; avatar_path?: string | null; completion: number };
     reward: ProfileRewardData | null;
-    planUsage: { plan: 'free' | 'plus' | 'pro'; examAccess: boolean; creditsRemaining: number };
+    planUsage: { plan: string; examAccess: boolean; creditsRemaining: number };
     scenario: { id: number; slug: string; title: string; summary: string } | null;
     learning: { time: string; scenarios: number; level: number; lessonProgress: string };
     overview: {
@@ -34,7 +34,7 @@ export type DashboardData = {
 };
 
 /** Minimal authenticated chrome props for feature pages. */
-export type DashboardShellData = Pick<DashboardData, "plan" | "isDemo" | "member"> & { featureAccess?: MemberFeatureAccess };
+export type DashboardShellData = Pick<DashboardData, "plan" | "planName" | "isDemo" | "member"> & { featureAccess?: MemberFeatureAccess };
 
 export type DashboardFeedData = Pick<DashboardData, 'posts' | 'feedPage' | 'feedTab'>;
 export type DashboardStatistics = Pick<DashboardData, 'learning' | 'overview'>;

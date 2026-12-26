@@ -71,7 +71,7 @@ final class PublicShareMetadata
                 'public/Terms' => ['terms', 'legalPage.content.title', 'legalPage.content.meta_description'],
                 'public/Privacy' => ['privacy', 'legalPage.content.title', 'legalPage.content.meta_description'],
                 'public/PolicyNotice' => ['refund-policy', 'content.banner.title', 'content.banner.description'],
-                'public/Support' => ['contact', 'content.banner.title', 'content.banner.description'],
+                'public/Support' => ['help-center', 'content.helpCentre.title', 'content.complaints.description'],
                 'public/HowToPurchase' => ['how-to-purchase', 'content.banner.title', 'content.banner.description'],
                 'public/Pricing' => ['pricing', 'content.banner.metaTitle', 'content.banner.description'],
                 'public/ExploreAi' => ['explore-ai', 'content.banner.metaTitle', 'content.banner.description'],

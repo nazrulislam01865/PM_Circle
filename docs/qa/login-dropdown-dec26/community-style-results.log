@@ -1,0 +1,10 @@
+curl: (7) Failed to connect to 127.0.0.1 port 8893 after 0 ms: Could not connect to server
+curl: (7) Failed to connect to 127.0.0.1 port 8893 after 0 ms: Could not connect to server
+{"viewport":375,"scope":"feed","width":"1px","style":"solid","border":"rgb(130, 121, 144)","expectedBorder":"rgb(130, 121, 144)","bg":"rgb(255, 255, 255)","expectedBg":"rgb(255, 255, 255)"}
+{"viewport":375,"scope":"create","width":"1px","style":"solid","border":"rgb(130, 121, 144)","expectedBorder":"rgb(130, 121, 144)","bg":"rgb(255, 255, 255)","expectedBg":"rgb(255, 255, 255)"}
+{"viewport":375,"scope":"details","width":"1px","style":"solid","border":"rgb(130, 121, 144)","expectedBorder":"rgb(130, 121, 144)","bg":"rgb(255, 255, 255)","expectedBg":"rgb(255, 255, 255)"}
+{"viewport":375,"scope":"edit","width":"1px","style":"solid","border":"rgb(130, 121, 144)","expectedBorder":"rgb(130, 121, 144)","bg":"rgb(255, 255, 255)","expectedBg":"rgb(255, 255, 255)"}
+{"viewport":1280,"scope":"feed","width":"1px","style":"solid","border":"rgb(130, 121, 144)","expectedBorder":"rgb(130, 121, 144)","bg":"rgb(255, 255, 255)","expectedBg":"rgb(255, 255, 255)"}
+{"viewport":1280,"scope":"create","width":"1px","style":"solid","border":"rgb(130, 121, 144)","expectedBorder":"rgb(130, 121, 144)","bg":"rgb(255, 255, 255)","expectedBg":"rgb(255, 255, 255)"}
+{"viewport":1280,"scope":"details","width":"1px","style":"solid","border":"rgb(130, 121, 144)","expectedBorder":"rgb(130, 121, 144)","bg":"rgb(255, 255, 255)","expectedBg":"rgb(255, 255, 255)"}
+{"viewport":1280,"scope":"edit","width":"1px","style":"solid","border":"rgb(130, 121, 144)","expectedBorder":"rgb(130, 121, 144)","bg":"rgb(255, 255, 255)","expectedBg":"rgb(255, 255, 255)"}

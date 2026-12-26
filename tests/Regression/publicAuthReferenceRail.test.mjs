@@ -27,3 +27,12 @@ test('login and all three onboarding steps retain centered readable form cards',
     }
     assert.doesNotMatch(signup, /\.pm-signup[^{}]*\.pm-auth-main\s*\{[^}]*max-width/);
 });
+
+test('OTP keeps the complete omitted password-row reserve in the rail, divided symmetrically around the shorter card', () => {
+    const reservation = signup.match(/\.growth-ui \.growth-auth-login-rail:has\(\.signup-login-password\[hidden\]\)\s*\{([^}]*)\}/)?.[1];
+    assert.ok(reservation, 'reservation belongs exclusively to the hidden password-row state');
+    assert.match(reservation, /padding-block:\s*calc\(\(var\(--field-height\)[\s\S]*var\(--pm-guide-text-control\)[\s\S]*\) \/ 2\);/);
+    assert.doesNotMatch(reservation, /padding-block-(start|end)|transform|position|height\s*:/);
+    assert.match(read('resources/js/layouts/pm/AuthPageFrame.tsx'), /\{isLogin \? <div className="growth-auth-login-rail">\{card\}<\/div> : card\}/);
+    assert.match(read('resources/js/pages/auth/login.tsx'), /className="signup-login-password" hidden=\{mode !== 'password'\}/);
+});

@@ -18,7 +18,7 @@ test('authenticated sample and contact reset only their outer canvas, not their 
   const contact = read('resources/js/pages/public/Support.tsx');
   const pub = read('resources/js/layouts/pm/PublicLayout.tsx');
   assert.match(sample, /<MemberDashboardLayout[^>]*><Head[^>]*\/><div className="pm-pmp-public-page">/);
-  assert.match(contact, /<PublicLayout siteLayout active="\/contact"[^>]*>[\s\S]*?<div className="pm-contact-page">/);
+  assert.match(contact, /<LaunchPage policy/);
   assert.match(pub, /if \(auth\?\.user && !auth\.user\.is_admin && memberShell[\s\S]*?className=\{`pm-member-public-content pm-member-page-surface/);
   assert.match(css,/\.pm-app\.pm-member-sidebar-layout :is\(\.pm-dash-body,\.pm-member-page-surface\) > :is\([^)]*\.pm-contact-page,\.pm-pmp-public-page[^)]*\)[^{]*\{\s*background: transparent;/);
   assert.match(css,/\.pm-app\.pm-member-sidebar-layout \.pm-dash-body > \.pm-pmp-public-page \{\s*padding-block-start: 0;/);

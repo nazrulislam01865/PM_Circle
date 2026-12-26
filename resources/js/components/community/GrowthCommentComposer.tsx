@@ -39,7 +39,7 @@ const MAX_DRAFTS = 24;
 let draftViewer = 0;
 
 /** Shared post/discussion comment editor. Scenario replies provide a text-submit callback; post comments use their existing media endpoint. */
-export function GrowthCommentComposer({ postId, parentId = null, avatarName, avatarSrc, canInteract, onJoin, onCreated, onSubmitText, onCancel, replyToName, replyToUserId, replyToCommentId, compact = false, allowMedia = true, allowAnonymous = false, maxLength = 2000, minLength = 2, allowMentions = true, placeholder, submitLabel, bodyValue, onBodyChange, editorLabel, formLabel, describedBy }: {
+export function GrowthCommentComposer({ postId, parentId = null, avatarName, avatarSrc, canInteract, onJoin, onCreated, onSubmitText, onCancel, replyToName, replyToUserId, replyToCommentId, compact = false, allowMedia = true, allowAnonymous = false, maxLength = 2000, unicodeLimit = false, minLength = 2, allowMentions = true, placeholder, submitLabel, bodyValue, onBodyChange, editorLabel, formLabel, describedBy }: {
     postId?: number;
     parentId?: number | null;
     avatarName: string;
@@ -50,6 +50,7 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
     onSubmitText?: (body: string, mentions: ReturnType<typeof mentionPayload>, anonymous?: boolean) => Promise<void>;
     allowMedia?: boolean; allowAnonymous?:boolean;
     maxLength?: number;
+    unicodeLimit?: boolean;
     minLength?: number;
     allowMentions?: boolean;
     placeholder?: string;
@@ -157,7 +158,7 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
     const chooseMention = (member: MentionMember) => {
         if (!mention || !mentionOpen) return;
         const result = insertCommentMention(body, mention, member.name);
-        if (result.body.length > maxLength) { setError('This mention would exceed the comment length limit.'); return; }
+        if ((unicodeLimit ? Array.from(result.body).length : result.body.length) > maxLength) { setError('This mention would exceed the comment length limit.'); return; }
         const next = [...updateCommentMentions(body, result.body, selectedMentions).filter(item => item.start !== mention.start), { id: member.id, start: mention.start, label: replyMention(member.name).trimEnd() }];
         if (next.length > 10) { setError('You can mention up to 10 people per comment.'); return; }
         if (!rememberDraft(result.body, next)) return;
@@ -187,7 +188,7 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
         const end = editor.current?.selectionEnd ?? start;
         const value = body.slice(0, start) + emoji + body.slice(end);
         const next = updateCommentMentions(body, value, selectedMentions);
-        if (value.length > maxLength || !rememberDraft(value, next)) return;
+        if ((unicodeLimit ? Array.from(value).length : value.length) > maxLength || !rememberDraft(value, next)) return;
         setSelectedMentions(next); setBody(value);
         setMention(null);
         setEmojiOpen(false);
@@ -272,9 +273,10 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
             <div ref={mirror} className="pm-comment-editor-mirror" aria-hidden="true"><CommentMentionText body={body} mentions={selectedMentions}/>{body.endsWith('\n') ? '\u200b' : ''}</div>
             <textarea ref={editor} onScroll={event => { if (mirror.current) mirror.current.scrollTop = event.currentTarget.scrollTop; }} aria-label={editorLabel ?? (isReply ? 'Write a reply' : 'Add a comment')} aria-describedby={describedBy}
                 placeholder={placeholder ?? (isReply ? 'Write a reply...' : 'Add a comment...')}
-                maxLength={maxLength} rows={1} value={body}
+                maxLength={unicodeLimit ? undefined : maxLength} rows={1} value={body}
                 onChange={event => {
-                    const value = event.target.value;
+                    const typed = event.target.value;
+                    const value = unicodeLimit ? Array.from(typed).slice(0, maxLength).join('') : typed;
                     const next = updateCommentMentions(body, value, selectedMentions);
                     if (!rememberDraft(value, next)) return;
                     setSelectedMentions(next); setBody(value);

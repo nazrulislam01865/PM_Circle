@@ -1,0 +1,626 @@
+[
+  {
+    "viewport": 390,
+    "path": "/",
+    "status": 200,
+    "expected": {
+      "x": 16,
+      "w": 358
+    },
+    "actual": {
+      "x": 16,
+      "w": 358
+    },
+    "overflow": 0,
+    "pass": true
+  },
+  {
+    "viewport": 390,
+    "path": "/about",
+    "status": 200,
+    "expected": {
+      "x": 16,
+      "w": 358
+    },
+    "actual": {
+      "x": 16,
+      "w": 358
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 16,
+      "w": 358
+    }
+  },
+  {
+    "viewport": 390,
+    "path": "/pricing",
+    "status": 200,
+    "expected": {
+      "x": 16,
+      "w": 358
+    },
+    "actual": {
+      "x": 16,
+      "w": 358
+    },
+    "overflow": 0,
+    "pass": true
+  },
+  {
+    "viewport": 390,
+    "path": "/pricing?view=membership",
+    "status": 200,
+    "expected": {
+      "x": 16,
+      "w": 358
+    },
+    "actual": {
+      "x": 16,
+      "w": 358
+    },
+    "overflow": 0,
+    "pass": true
+  },
+  {
+    "viewport": 390,
+    "path": "/terms?view=policies",
+    "status": 200,
+    "expected": {
+      "x": 16,
+      "w": 358
+    },
+    "actual": {
+      "x": 16,
+      "w": 358
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 16,
+      "w": 358
+    }
+  },
+  {
+    "viewport": 390,
+    "path": "/terms",
+    "status": 200,
+    "expected": {
+      "x": 16,
+      "w": 358
+    },
+    "actual": {
+      "x": 16,
+      "w": 358
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 16,
+      "w": 358
+    }
+  },
+  {
+    "viewport": 390,
+    "path": "/privacy",
+    "status": 200,
+    "expected": {
+      "x": 16,
+      "w": 358
+    },
+    "actual": {
+      "x": 16,
+      "w": 358
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 16,
+      "w": 358
+    }
+  },
+  {
+    "viewport": 390,
+    "path": "/refund-policy",
+    "status": 200,
+    "expected": {
+      "x": 16,
+      "w": 358
+    },
+    "actual": {
+      "x": 16,
+      "w": 358
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 16,
+      "w": 358
+    }
+  },
+  {
+    "viewport": 390,
+    "path": "/terms?view=browser-data",
+    "status": 200,
+    "expected": {
+      "x": 16,
+      "w": 358
+    },
+    "actual": {
+      "x": 16,
+      "w": 358
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 16,
+      "w": 358
+    }
+  },
+  {
+    "viewport": 390,
+    "path": "/newsroom/coverage-qa-story",
+    "status": 200,
+    "expected": {
+      "x": 16,
+      "w": 358
+    },
+    "actual": {
+      "x": 16,
+      "w": 358
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 16,
+      "w": 358
+    }
+  },
+  {
+    "viewport": 390,
+    "path": "/daily-challenge",
+    "status": 200,
+    "expected": {
+      "x": 16,
+      "w": 358
+    },
+    "actual": {
+      "x": 16,
+      "w": 358
+    },
+    "overflow": 0,
+    "pass": true
+  },
+  {
+    "viewport": 390,
+    "path": "/learning",
+    "status": 200,
+    "expected": {
+      "x": 16,
+      "w": 358
+    },
+    "actual": {
+      "x": 16,
+      "w": 358
+    },
+    "overflow": 0,
+    "pass": true
+  },
+  {
+    "viewport": 820,
+    "path": "/",
+    "status": 200,
+    "expected": {
+      "x": 36,
+      "w": 748
+    },
+    "actual": {
+      "x": 36,
+      "w": 748
+    },
+    "overflow": 0,
+    "pass": true
+  },
+  {
+    "viewport": 820,
+    "path": "/about",
+    "status": 200,
+    "expected": {
+      "x": 36,
+      "w": 748
+    },
+    "actual": {
+      "x": 36,
+      "w": 748
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 36,
+      "w": 748
+    }
+  },
+  {
+    "viewport": 820,
+    "path": "/pricing",
+    "status": 200,
+    "expected": {
+      "x": 36,
+      "w": 748
+    },
+    "actual": {
+      "x": 36,
+      "w": 748
+    },
+    "overflow": 0,
+    "pass": true
+  },
+  {
+    "viewport": 820,
+    "path": "/pricing?view=membership",
+    "status": 200,
+    "expected": {
+      "x": 36,
+      "w": 748
+    },
+    "actual": {
+      "x": 36,
+      "w": 748
+    },
+    "overflow": 0,
+    "pass": true
+  },
+  {
+    "viewport": 820,
+    "path": "/terms?view=policies",
+    "status": 200,
+    "expected": {
+      "x": 36,
+      "w": 748
+    },
+    "actual": {
+      "x": 36,
+      "w": 748
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 36,
+      "w": 748
+    }
+  },
+  {
+    "viewport": 820,
+    "path": "/terms",
+    "status": 200,
+    "expected": {
+      "x": 36,
+      "w": 748
+    },
+    "actual": {
+      "x": 36,
+      "w": 748
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 36,
+      "w": 748
+    }
+  },
+  {
+    "viewport": 820,
+    "path": "/privacy",
+    "status": 200,
+    "expected": {
+      "x": 36,
+      "w": 748
+    },
+    "actual": {
+      "x": 36,
+      "w": 748
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 36,
+      "w": 748
+    }
+  },
+  {
+    "viewport": 820,
+    "path": "/refund-policy",
+    "status": 200,
+    "expected": {
+      "x": 36,
+      "w": 748
+    },
+    "actual": {
+      "x": 36,
+      "w": 748
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 36,
+      "w": 748
+    }
+  },
+  {
+    "viewport": 820,
+    "path": "/terms?view=browser-data",
+    "status": 200,
+    "expected": {
+      "x": 36,
+      "w": 748
+    },
+    "actual": {
+      "x": 36,
+      "w": 748
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 36,
+      "w": 748
+    }
+  },
+  {
+    "viewport": 820,
+    "path": "/newsroom/coverage-qa-story",
+    "status": 200,
+    "expected": {
+      "x": 36,
+      "w": 748
+    },
+    "actual": {
+      "x": 36,
+      "w": 748
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 36,
+      "w": 748
+    }
+  },
+  {
+    "viewport": 820,
+    "path": "/daily-challenge",
+    "status": 200,
+    "expected": {
+      "x": 36,
+      "w": 748
+    },
+    "actual": {
+      "x": 36,
+      "w": 748
+    },
+    "overflow": 0,
+    "pass": true
+  },
+  {
+    "viewport": 820,
+    "path": "/learning",
+    "status": 200,
+    "expected": {
+      "x": 36,
+      "w": 748
+    },
+    "actual": {
+      "x": 36,
+      "w": 748
+    },
+    "overflow": 0,
+    "pass": true
+  },
+  {
+    "viewport": 1440,
+    "path": "/",
+    "status": 200,
+    "expected": {
+      "x": 80,
+      "w": 1280
+    },
+    "actual": {
+      "x": 80,
+      "w": 1280
+    },
+    "overflow": 0,
+    "pass": true
+  },
+  {
+    "viewport": 1440,
+    "path": "/about",
+    "status": 200,
+    "expected": {
+      "x": 80,
+      "w": 1280
+    },
+    "actual": {
+      "x": 80,
+      "w": 1280
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 80,
+      "w": 1280
+    }
+  },
+  {
+    "viewport": 1440,
+    "path": "/pricing",
+    "status": 200,
+    "expected": {
+      "x": 80,
+      "w": 1280
+    },
+    "actual": {
+      "x": 80,
+      "w": 1280
+    },
+    "overflow": 0,
+    "pass": true
+  },
+  {
+    "viewport": 1440,
+    "path": "/pricing?view=membership",
+    "status": 200,
+    "expected": {
+      "x": 80,
+      "w": 1280
+    },
+    "actual": {
+      "x": 80,
+      "w": 1280
+    },
+    "overflow": 0,
+    "pass": true
+  },
+  {
+    "viewport": 1440,
+    "path": "/terms?view=policies",
+    "status": 200,
+    "expected": {
+      "x": 80,
+      "w": 1280
+    },
+    "actual": {
+      "x": 80,
+      "w": 1280
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 80,
+      "w": 1280
+    }
+  },
+  {
+    "viewport": 1440,
+    "path": "/terms",
+    "status": 200,
+    "expected": {
+      "x": 80,
+      "w": 1280
+    },
+    "actual": {
+      "x": 80,
+      "w": 1280
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 80,
+      "w": 1280
+    }
+  },
+  {
+    "viewport": 1440,
+    "path": "/privacy",
+    "status": 200,
+    "expected": {
+      "x": 80,
+      "w": 1280
+    },
+    "actual": {
+      "x": 80,
+      "w": 1280
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 80,
+      "w": 1280
+    }
+  },
+  {
+    "viewport": 1440,
+    "path": "/refund-policy",
+    "status": 200,
+    "expected": {
+      "x": 80,
+      "w": 1280
+    },
+    "actual": {
+      "x": 80,
+      "w": 1280
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 80,
+      "w": 1280
+    }
+  },
+  {
+    "viewport": 1440,
+    "path": "/terms?view=browser-data",
+    "status": 200,
+    "expected": {
+      "x": 80,
+      "w": 1280
+    },
+    "actual": {
+      "x": 80,
+      "w": 1280
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 80,
+      "w": 1280
+    }
+  },
+  {
+    "viewport": 1440,
+    "path": "/newsroom/coverage-qa-story",
+    "status": 200,
+    "expected": {
+      "x": 80,
+      "w": 1280
+    },
+    "actual": {
+      "x": 80,
+      "w": 1280
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 80,
+      "w": 1280
+    }
+  },
+  {
+    "viewport": 1440,
+    "path": "/daily-challenge",
+    "status": 200,
+    "expected": {
+      "x": 80,
+      "w": 1280
+    },
+    "actual": {
+      "x": 80,
+      "w": 1280
+    },
+    "overflow": 0,
+    "pass": true
+  },
+  {
+    "viewport": 1440,
+    "path": "/learning",
+    "status": 200,
+    "expected": {
+      "x": 80,
+      "w": 1280
+    },
+    "actual": {
+      "x": 80,
+      "w": 1280
+    },
+    "overflow": 0,
+    "pass": true
+  }
+]

@@ -10,17 +10,63 @@ use Illuminate\Support\Facades\DB;
 /** Shared administration catalog; includes disabled terms for editing. */
 final class MembershipCatalog
 {
+    private ?array $recognized = null;
+    private ?array $policyCodes = null;
+
+    /** Known historical tiers retain their identity even when retired. Draft-only custom tiers do not. */
+    public const BUILT_INS = ['free', 'plus', 'pro'];
+
+    public function recognizedCodes(): array
+    {
+        $read = static fn () => array_values(array_unique([...self::BUILT_INS,
+            ...DB::table('plans')->useWritePdo()->whereNotNull('first_published_at')->orderBy('id')->pluck('code')->all()]));
+        return DB::transactionLevel() ? $read() : ($this->recognized ??= $read());
+    }
+
+    public function recognizes(string $code): bool
+    {
+        return in_array($code, self::BUILT_INS, true) || in_array($code, $this->recognizedCodes(), true);
+    }
+
+    /** Draft codes are editable in admin policy screens; this list never authorizes service. */
+    public function policyCodes(): array
+    {
+        return $this->policyCodes ??= [...self::BUILT_INS, ...DB::table('plans')->useWritePdo()
+            ->whereNotIn('code', self::BUILT_INS)->orderBy('code')->pluck('code')->all()];
+    }
+
+    public function forgetCatalog(): void
+    {
+        $this->recognized = $this->policyCodes = null;
+    }
+
+
+    /** Availability for new acquisitions adds active=true separately. */
+    public static function published(Builder $query, string $alias = 'plans'): Builder
+    {
+        return $query->where(fn ($q) => $q->whereIn($alias.'.code', self::BUILT_INS)
+            ->orWhereNotNull($alias.'.first_published_at'));
+    }
+
+    /** Applies to a historic grant code with no plan FK in earlier installations. */
+    public static function knownGrant(Builder $q, string $column = 'temporary_memberships.plan_code'): Builder
+    {
+        return $q->where($column, '!=', 'free')->where(fn ($w) => $w->whereIn($column, ['plus', 'pro'])
+            ->orWhereExists(fn ($p) => $p->selectRaw('1')->from('plans as grant_plan')
+                ->whereColumn('grant_plan.code', $column)->whereNotNull('grant_plan.first_published_at')));
+    }
+
     public function plans(): Collection
     {
-        return Plan::query()->whereIn('code', ['free', 'plus', 'pro'])
-            ->orderByRaw("CASE code WHEN 'free' THEN 0 WHEN 'plus' THEN 1 ELSE 2 END")
-            ->get(['code', 'name', 'benefits', 'active', 'signup_visible', 'signup_badge']);
+        return Plan::query()
+            ->orderByRaw("CASE code WHEN 'free' THEN 0 WHEN 'plus' THEN 1 WHEN 'pro' THEN 2 ELSE 3 END")
+            ->orderBy('id')->get(['id', 'first_published_at', 'catalog_revision', 'code', 'name', 'benefits', 'active', 'signup_visible', 'signup_badge']);
     }
 
     public function durations(bool $includeFree = false): Collection
     {
         return self::latestVersions(DB::table('plan_prices as price'), 'price')->join('plans as plan', 'plan.id', '=', 'price.plan_id')
-            ->whereIn('plan.code', $includeFree ? ['free', 'plus', 'pro'] : ['plus', 'pro'])
+            ->when(! $includeFree, fn ($q) => $q->where('plan.code', '!=', 'free'))
             ->orderBy('plan.code')->orderBy('price.months')
             ->get(['plan.code', 'price.months', 'price.amount_minor', 'price.currency', 'price.active'])
             ->map(function (object $price): object {

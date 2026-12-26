@@ -18,7 +18,7 @@ final class PageVisibility
         'home' => ['Public & company', 'Homepage', ['/']],
         'discover' => ['Public & company', 'Discover Project Management', ['/discover-pm']],
         'about' => ['Public & company', 'About us', ['/about']],
-        'contact' => ['Public & company', 'Contact us', ['/contact']],
+        'contact' => ['Public & company', 'Public support form (guest intake)', ['/contact']],
         'pricing' => ['Public & company', 'Compare plans', ['/pricing']],
         'purchase-guide' => ['Public & company', 'How to purchase', ['/how-to-purchase']],
         'explore-ai' => ['AI & career', 'Explore AI', ['/explore-ai']],
@@ -223,12 +223,19 @@ final class PageVisibility
     }
 
     /** Switched-off modules come first, so their message wins over an individually hidden page. */
-    private static function active(): array
+    private static function active(bool $publicVisitor = false): array
     {
-        $user = app()->bound('request') ? request()->user() : null;
+        $user = ! $publicVisitor && app()->bound('request') ? request()->user() : null;
         $plan = \App\Domain\Billing\Policies\FreeRelease::active() && $user && ! StaffAccess::active($user) ? app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($user) : null;
         $unfinished = $user && StaffAccess::active($user) ? [] : \App\Domain\Billing\Policies\FreeRelease::unfinishedVisibilityRules($plan);
-        return [...\App\Domain\Billing\Policies\FreeRelease::visibilityRules($plan), ...$unfinished, ...ModuleControl::rules(), ...self::disabled(self::load()['settings'])];
+        $modules = $publicVisitor ? ModuleControl::disabled(ModuleControl::settings(), ModuleControl::PUBLIC) : ModuleControl::rules();
+        return [...\App\Domain\Billing\Policies\FreeRelease::visibilityRules($plan), ...$unfinished, ...$modules, ...self::disabled(self::load()['settings'])];
+    }
+
+    /** Availability of a canonical directory path for a recipient without a session. */
+    public static function publicPathAvailable(string $path): bool
+    {
+        return self::blocked(self::active(true), $path) === null;
     }
 
     public static function available(string $path): bool

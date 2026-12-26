@@ -50,3 +50,22 @@
 }
 
 .pm-ai-usage .au-refresh-icon {width:var(--pm-control-dimension-16px);height:var(--pm-control-dimension-16px)}
+
+/* A membership change is an explicit secondary action, not a link-styled
+   native button that can inherit the member form's solid button background. */
+.growth-ui .pm-ai-usage #membership-actions .pm-member-term-end-trigger {
+    margin-block-start: var(--pmw-space-3, var(--s3));
+    max-width: 100%;
+    white-space: normal;
+    background: var(--pmw-white);
+    color: var(--pmw-primary);
+    border: var(--pmw-border-width, 1px) solid currentColor;
+}
+.growth-ui .pm-ai-usage #membership-actions .pm-member-term-end-trigger:hover {
+    background: color-mix(in srgb, var(--pmw-primary) 8%, var(--pmw-white));
+    color: var(--pmw-primary);
+}
+.growth-ui .pm-ai-usage #membership-actions .pm-member-term-end-trigger:focus-visible {
+    outline: 2px solid var(--pmw-primary);
+    outline-offset: 3px;
+}

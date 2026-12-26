@@ -25,7 +25,7 @@ final class PublicChromeRoutingTest extends TestCase
             $this->get($root.$path)->assertOk()->assertInertia(fn (Assert $p) => $p->component($component)
                 ->where('auth.user', null)->has('siteFooter.columns')->has('pageVisibility'));
         }
-        $this->get($root.'/help-center')->assertOk()->assertInertia(fn (Assert $p) => $p->component('support/HelpCentre')->where('publicView', true));
+        $this->get($root.'/help-center')->assertOk()->assertInertia(fn (Assert $p) => $p->component('public/Support')->has('topics')->missing('tickets'));
         $this->get($root.'/pricing?view=membership')->assertOk()->assertInertia(fn (Assert $p) => $p->component('billing/GrowthMembership')->where('guest', true));
     }
 

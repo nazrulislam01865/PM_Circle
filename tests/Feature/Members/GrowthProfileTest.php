@@ -33,7 +33,7 @@ final class GrowthProfileTest extends TestCase
             ->assertInertia(fn ($page) => $page->component('members/Show')
                 ->where('member.id', $owner->id)->where('ownerRoute', true)
                 ->where('isOwnProfile', true)->where('preview', 'owner')
-                ->where('overview.profile.about', 'Only me')->where('activeTab', 'overview'));
+                ->where('publicProfileAvailable', false)->where('publicProfileUrl', null)->where('overview.profile.about', 'Only me')->where('activeTab', 'overview'));
         foreach ([route('profile.edit'), route('profile.edit', ['tab' => 'overview'])] as $overviewUrl) {
             $this->get($overviewUrl)->assertOk()->assertInertia(fn ($page) => $page
                 ->component('members/Show')->where('ownerRoute', true)->where('member.id', $owner->id));
@@ -55,7 +55,7 @@ final class GrowthProfileTest extends TestCase
         $user = User::factory()->create(['onboarding_step' => 3]);
         $this->actingAs($user)->get(route('profile.edit', ['view' => 'owner']))->assertOk()
             ->assertInertia(fn ($page) => $page->component('members/Show')->where('ownerRoute', true)
-                ->where('member.id', $user->id)->where('isOwnProfile', true)->where('publicProfileAvailable', false));
+                ->where('member.id', $user->id)->where('isOwnProfile', true)->where('publicProfileAvailable', false)->where('publicProfileUrl', null));
         $this->assertNull($user->fresh()->profile);
     }
 
@@ -83,13 +83,32 @@ final class GrowthProfileTest extends TestCase
         $url = route('members.show', $owner->id);
         $this->get($url.'?preview=owner')->assertOk()->assertInertia(fn ($page) => $page
             ->component('members/Show')->where('ownerRoute', false)->where('isOwnProfile', false)
-            ->where('preview', null)->where('canInteract', false)
+            ->where('publicProfileAvailable', true)->where('publicProfileUrl', route('members.show', $owner->id, false))->where('preview', null)->where('canInteract', false)
             ->where('overview.profile.about', 'Public summary')->where('overview.profile.role', '')
             ->missing('overview.profile.email')->missing('overview.profile.phone'));
         $this->actingAs($this->member())->get($url.'?preview=owner')->assertOk()->assertInertia(fn ($page) => $page
             ->component('members/Show')->where('ownerRoute', false)->where('isOwnProfile', false)
             ->where('preview', null)->where('overview.profile.role', '')
             ->missing('overview.profile.email')->missing('overview.profile.phone'));
+    }
+
+    public function test_copy_link_is_offered_only_when_the_profile_is_guest_accessible(): void
+    {
+        $owner = $this->member(['visibility' => 'members_only', 'open_to_opportunities' => true]);
+        $ownerPage = route('profile.edit', ['view' => 'owner']);
+        $this->actingAs($owner)->get($ownerPage)->assertOk()
+            ->assertInertia(fn ($p) => $p->where('publicProfileAvailable', false)->where('publicProfileUrl', null));
+        $this->assertTrue((bool) $owner->profile()->value('open_to_opportunities'));
+        $owner->profile()->update(['visibility' => 'public']);
+        $this->get($ownerPage)->assertOk()->assertInertia(fn ($p) => $p->where('publicProfileAvailable', true)->where('publicProfileUrl', route('members.show', $owner->id, false)));
+        $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'onboarding_step' => 3]);
+        $this->actingAs($admin)->put('/admin/module-control', ['version' => 0, 'modules' => [
+            'members' => ['public' => false, 'members' => true],
+        ]])->assertSessionHasNoErrors();
+        $this->actingAs($owner)->get($ownerPage)->assertOk()
+            ->assertInertia(fn ($p) => $p->where('isOwnProfile', true)->where('publicProfileAvailable', false)->where('publicProfileUrl', null));
+        $this->actingAs($this->member())->get(route('members.show', $owner->id))->assertOk()
+            ->assertInertia(fn ($p) => $p->where('isOwnProfile', false)->where('publicProfileAvailable', false)->where('publicProfileUrl', null));
     }
 
     public function test_owner_guest_preview_and_other_member_cannot_expand_visibility(): void

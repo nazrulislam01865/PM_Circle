@@ -89,12 +89,26 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureViews(): void
     {
-        Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
-            'canResetPassword' => Features::enabled(Features::resetPasswords()),
-            'status' => $request->session()->get('status'),
-            'googleAuthEnabled' => \App\Support\GoogleMemberAuth::enabled(),
-            'googleAuthError' => $request->session()->get('google_auth_error'),
-        ]));
+        Fortify::loginView(function (Request $request) {
+            // A fresh sign-in should open Home, not a My Growth visit abandoned
+            // earlier in this browser. A current protected Growth link is marked
+            // by our auth middleware; the marker is never a destination URL.
+            $intended = $request->session()->get('url.intended');
+            if ($request->query('continue') !== 'growth' && is_string($intended)
+                && parse_url($intended, PHP_URL_PATH) === route('dashboard', [], false)) {
+                parse_str((string) parse_url($intended, PHP_URL_QUERY), $query);
+                if (isset($query['growth'])) {
+                    $request->session()->forget('url.intended');
+                }
+            }
+
+            return Inertia::render('auth/login', [
+                'canResetPassword' => Features::enabled(Features::resetPasswords()),
+                'status' => $request->session()->get('status'),
+                'googleAuthEnabled' => \App\Support\GoogleMemberAuth::enabled(),
+                'googleAuthError' => $request->session()->get('google_auth_error'),
+            ]);
+        });
 
         Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/reset-password', [
             'email' => $request->email,

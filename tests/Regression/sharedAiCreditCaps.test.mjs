@@ -25,7 +25,11 @@ test('legacy paid caps cannot block wallet admission and global budget accountin
     assert.ok(periodAdmission < gateway.indexOf('$this->budget->reserve('));
     assert.match(gateway, /if \(! \$explicitPeriod && \(\$featureCode === 'daily_challenge_review' \|\| \(! AiFeatureCatalog::usesSharedCredits\(\$featureCode\) && \$feature->daily_limit !== null\)\)\)/);
     const periods = read('app/Domain/AI/Services/AiMemberPeriodLimits.php');
-    assert.match(periods, /\$plan === 'free' \? \[\$audience, 'free'\] : \[\$audience\]/);
+    // The old Free-only plan scope is extended; a paid/custom member must never
+    // inherit Free's ceiling. Personal rules still replace the matching plan scope.
+    assert.match(periods, /return \$plan === 'free' \? 'free' : 'plan:'\.\$plan;/);
+    assert.match(periods, /whereIn\('audience', \[\$audience, self::planAudience\(\$plan\)\]\)/);
+    assert.match(periods, /firstWhere\('audience', \$audience\) \?\? \$rules->first\(\)/);
     const budget = read('app/Domain/AI/Services/AiBudgetService.php');
     assert.match(budget, /\$featureLimit = AiFeatureCatalog::usesSharedCredits\(\$feature\) \? null :/);
     assert.match(budget, /\['global-month', \$month, \$runtime->monthlyBudget\(\)\]/);

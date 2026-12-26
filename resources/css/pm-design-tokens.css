@@ -2397,7 +2397,7 @@
     --pm-acs-surface: #ffffff;
     --pm-acs-violet: #5535d4;
     --pm-acs-violet-hover: #4024b8;
-    --pm-acs-focus: #40dcc0;
+    --pm-acs-focus: var(--pm-acs-violet);
     --pm-acs-outline-border: #dcd6f4;
     --pm-acs-tag-bg: #eee9fd;
     --pm-acs-tag-green-bg: #d8f8ef;

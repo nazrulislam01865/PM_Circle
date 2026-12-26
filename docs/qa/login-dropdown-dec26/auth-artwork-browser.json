@@ -1,0 +1,19 @@
+{
+  "checks": [
+    "Admin Site branding exposes distinct login and signup upload fields",
+    "Unconfigured login uses original illustration",
+    "Separate uploaded files load on actual login and signup",
+    "Phone preserves hidden artwork and has no horizontal overflow",
+    "Missing stored image restores original illustration, no broken image",
+    "Login artwork can be replaced independently",
+    "Reset signup restores only its original illustration",
+    "No uncaught browser errors"
+  ],
+  "errors": [],
+  "target": "Compiled Laravel app; isolated synthetic SQLite and public disk. No production data or network provider.",
+  "manifest_sha256": "ddd5d46e8bb4b1539272c814617b57d81b5ace7992814a29f300b35f8c2fb881",
+  "asserted_viewports": [
+    390,
+    1440
+  ]
+}

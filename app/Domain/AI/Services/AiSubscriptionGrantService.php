@@ -16,11 +16,12 @@ final class AiSubscriptionGrantService
         if (! config('pm-ai.enabled')) {
             return 0;
         }
-        // Resolve the two active plan allowance snapshots once, not once per subscriber.
+        // Resolve the current plan allowance snapshots once, not once per subscriber.
         $allowances = AiAllowancePolicy::currentPaid();
         if ($allowances->isEmpty()) {
             return 0;
         }
+        $codes = AiAllowancePolicy::codes(true);
         $rows = DB::table('subscriptions as s')
             ->join('plan_prices as pp', 'pp.id', '=', 's.plan_price_id')
             ->join('plans as p', 'p.id', '=', 'pp.plan_id')
@@ -28,12 +29,12 @@ final class AiSubscriptionGrantService
             ->where('u.is_admin', false)->where('u.status', 'active')->whereNotNull('u.email_verified_at')
             ->whereIn('s.status', ['active', 'cancel_at_term_end'])
             ->where('s.starts_at', '<=', now())->where('s.ends_at', '>', now())
-            ->whereIn('p.code', ['plus', 'pro'])
-            ->whereNotExists(function ($q): void {
+            ->whereIn('p.code', $codes)
+            ->whereNotExists(function ($q) use ($codes): void {
                 $q->selectRaw('1')->from('subscriptions as newer')
                     ->join('plan_prices as np', 'np.id', '=', 'newer.plan_price_id')
                     ->join('plans as nplan', 'nplan.id', '=', 'np.plan_id')
-                    ->whereColumn('newer.user_id', 's.user_id')->whereIn('nplan.code', ['plus','pro'])
+                    ->whereColumn('newer.user_id', 's.user_id')->whereIn('nplan.code', $codes)
                     ->whereIn('newer.status', ['active','cancel_at_term_end'])
                     ->where('newer.starts_at', '<=', now())->where('newer.ends_at', '>', now())
                     ->where(fn ($q) => $q->whereColumn('newer.ends_at', '>', 's.ends_at')
@@ -70,14 +71,9 @@ final class AiSubscriptionGrantService
                     // Refund/renewal and issuance share the user lock. Do not grant against a stale scan.
                     $member = User::query()->whereKey($subscription->user_id)->lockForUpdate()->first();
                     if (! $member || $member->is_admin || $member->status !== 'active' || ! $member->email_verified_at) return false;
-                    $current = DB::table('subscriptions as s')
-                        ->join('plan_prices as pp', 'pp.id', '=', 's.plan_price_id')
-                        ->join('plans as p', 'p.id', '=', 'pp.plan_id')
-                        ->where('s.user_id', $member->id)->whereIn('p.code', ['plus', 'pro'])
-                        ->whereIn('s.status', ['active', 'cancel_at_term_end'])
-                        ->where('s.starts_at', '<=', now())->where('s.ends_at', '>', now())
-                        ->orderByDesc('s.ends_at')->orderByDesc('s.id')
-                        ->first(['s.id', 's.starts_at', 's.ends_at', 'p.code']);
+                    $current = \App\Domain\Billing\Queries\CurrentMemberPlan::activePaidTerms()
+                        ->where('subscriptions.user_id', $member->id)->orderByDesc('subscriptions.ends_at')->orderByDesc('subscriptions.id')
+                        ->first(['subscriptions.id', 'subscriptions.starts_at', 'subscriptions.ends_at', 'plans.code']);
                     return $current && (int) $current->id === (int) $subscription->id
                         && $current->code === $subscription->code
                         && (string) $current->starts_at === (string) $subscription->starts_at

@@ -104,6 +104,67 @@ final class AiGatewayIntegrityTest extends TestCase
         app(AiCreditService::class)->grant($this->member->id, 'test', 'test-grant-1', 5, now()->addWeek());
     }
 
+    public function test_free_pmp_allowance_groups_explanation_and_followup_with_no_charge_after_cap(): void
+    {
+        Http::preventStrayRequests();
+        config(['pmwaypoint.release_stage' => 'free']);
+        $this->enableFollowups();
+        // An ordinary Free member with a separately authorized starter/test-credit grant.
+        $this->member->update(['onboarding_step' => 3]);
+        DB::table('subscriptions')->where('user_id', $this->member->id)->update(['ends_at' => now()->subDay()]);
+        $access = \App\Domain\Billing\Queries\ModuleAccess::baseline();
+        foreach (['release_pmp', 'exam_browse', 'exam_review', 'exam_ai'] as $flag) $access[$flag][0] = true;
+        $access['exam_practice'][0] = [1];
+        DB::table('membership_module_access')->where('id', 1)->update(['published' => json_encode($access, JSON_THROW_ON_ERROR)]);
+        app(\App\Domain\Billing\Queries\ModuleAccess::class)->forget();
+        $admin = User::factory()->create(['is_admin' => true, 'status' => 'active']);
+        $policy = ['feature' => 'group:pmp', 'enabled' => true, 'period' => 'day', 'responses' => 1, 'reason' => 'Exam allowance fixture'];
+        $this->actingAs($admin)->putJson('/admin/ai/usage-management/request-allowances', $policy)->assertOk();
+        $fake = new class implements AiProvider {
+            public int $calls = 0;
+            public function generate(string $model, string $instructions, array $context, array $schema, int $maxOutputTokens, bool $useExternalModeration = true): array
+            {
+                $this->calls++;
+                $type = isset($schema['properties']['explanation']) ? 'explanation' : 'answer';
+                return ['id' => 'fixture-'.$this->calls, 'model' => $model,
+                    'result' => [$type => 'Review the impact first.', 'nextStep' => 'Review the change process.'],
+                    'input_tokens' => 100, 'output_tokens' => 20, 'cached_tokens' => 0];
+            }
+        };
+        $this->app->instance(AiProvider::class, $fake);
+        $url = "/exams/pmp/attempts/{$this->attempt}/questions/{$this->question}/ai-help";
+        $input = $this->input();
+        $receipt = $this->actingAs($this->member)->postJson($url, $input)->assertAccepted()->json();
+        $execute = function ($r): void {
+            $id = DB::table('ai_requests')->where('request_uuid', $r['request_id'])->value('id');
+            app(AiExecutionService::class)->execute($id);
+            $this->assertDatabaseHas('ai_requests', ['id' => $id, 'status' => 'completed']);
+        };
+        $execute($receipt);
+        $this->postJson($url, $input)->assertOk()->assertJsonPath('request_id', $receipt['request_id']);
+        $messageUrl = '/ai/conversations/'.$receipt['conversation_id'].'/messages';
+        $next = ['client_request_key' => (string) Str::uuid(), 'message' => 'What next?', 'accepted_max_credits' => 1];
+        $wallet = app(AiCreditService::class);
+        $balance = $wallet->balance($this->member->id);
+        $this->postJson($messageUrl, $next)->assertStatus(429)->assertJsonPath('code', 'MEMBER_PERIOD_LIMIT_REACHED');
+        $this->assertSame($balance, $wallet->balance($this->member->id));
+        $this->assertSame(1, $fake->calls);
+        $this->assertDatabaseCount('ai_requests', 1);
+        // A personal override grants exactly one additional reply, not a different tariff or subscription.
+        $this->actingAs($admin)->putJson('/admin/ai/usage-management/request-allowances', [
+            ...$policy, 'user_id' => $this->member->id, 'responses' => 2,
+        ])->assertOk();
+        $second = $this->actingAs($this->member)->postJson($messageUrl, $next)->assertAccepted()->json();
+        $execute($second);
+        $this->postJson('/ai/requests', [...$this->input(), 'feature' => 'pmp_followup', 'message' => 'What next?', 'accepted_max_credits' => 1])
+            ->assertStatus(429)->assertJsonPath('code', 'MEMBER_PERIOD_LIMIT_REACHED');
+        $this->assertSame(2, $fake->calls);
+        $this->assertDatabaseCount('ai_requests', 2);
+        $this->assertSame(3, $wallet->balance($this->member->id)['spent_lifetime']);
+        $this->assertSame(0, $wallet->balance($this->member->id)['reserved']);
+        Http::assertNothingSent();
+    }
+
     private function input(?string $key = null): array
     {
         return ['client_request_key' => $key ?? (string) Str::uuid(), 'feature' => 'pmp_explain',

@@ -1,8 +1,9 @@
+import { publicEditorialLabel } from '@/lib/public-editorial-label';
 import { applicationUrl } from '@/lib/application-url';
 import { MemberDashboardLayout } from '@/layouts/pm/MemberDashboardLayout';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import { ArrowLeft, Sparkles } from 'lucide-react';
+import { ArrowLeft, Sparkles, Lightbulb, ChartNoAxesCombined } from 'lucide-react';
 import { TrendCoverImage } from '@/components/trends/TrendShared';
 import { type TrendArticle, type ReaderBlock } from '@/data/pm-trends';
 import type { TrendDetailSettings, TrendReaderSettings } from '@/types/public-content';
@@ -14,6 +15,7 @@ import '../../../css/pm-trends-public.css';
 import '../../../css/pm-trends-detail.css';
 import '../../../css/pm-insights.css';
 import '../../../css/pm-insights-reader-v2.css';
+import '../../../css/pm-article-flow.css';
 
 import { SectionIcon } from '@/components/pm/EditorialSectionIcon';
 import type insightCopy from '@/data/insights-public.json';
@@ -63,11 +65,11 @@ function BlockRenderer({block, index, sourceIndex, sourceById, citationStyle, is
             return <><ul>{block.items.map((item, i) => <li key={i}>{item}</li>)}</ul>{cite}</>;
 
         case 'callout':
-            return <aside className="pm-insight-reader-callout"><strong>{block.title ?? 'Key takeaway'}</strong><div>{block.text} {cite}</div></aside>;
+            return <aside className="pm-insight-reader-callout"><strong><Lightbulb size={18} aria-hidden="true"/> {block.title ?? 'Key takeaway'}</strong><div>{block.text} {cite}</div></aside>;
 
         case 'stats':
             return <figure className="pm-insight-reader-datafigure"><div className="pm-insight-reader-statgrid">{block.items.map(([value, label], i) =>
-                <div key={i} className="pm-insight-reader-statbox"><b>{value}</b><span>{label} {cite}</span></div>
+                <div key={i} className="pm-insight-reader-statbox"><ChartNoAxesCombined size={18} aria-hidden="true"/><b>{value}</b><span>{label} {cite}</span></div>
             )}</div><figcaption>{block.caption} {cite}</figcaption></figure>;
 
         case 'chart': {
@@ -87,6 +89,21 @@ function BlockRenderer({block, index, sourceIndex, sourceById, citationStyle, is
                         <tbody>{block.items.map(([l, v], i) => <tr key={i}><td>{l}</td><td>{v}{unit}</td></tr>)}</tbody>
                     </table></div>
                     {note}
+                </figure>;
+            }
+            if (block.chartType === 'pie') {
+                const total = block.items.reduce((sum, [, value]) => sum + Number(value), 0);
+                let offset = 0;
+                return <figure className="pm-insight-reader-chartbox">
+                    <strong>{block.title}</strong>
+                    <div className="pm-insight-reader-pie" role="img" aria-label={ariaLabel}>
+                        <svg viewBox="0 0 120 120" aria-hidden="true">{block.items.map(([,value], i) => {
+                            const percent = 100 * Number(value) / total;
+                            const start = offset; offset += percent;
+                            return percent > 0 ? <circle key={i} className={`newsletter-slice-${i}`} cx="60" cy="60" r="39" fill="none" strokeWidth="36" pathLength="100" strokeDasharray={`${percent} ${100-percent}`} strokeDashoffset={-start} transform="rotate(-90 60 60)"/> : null;
+                        })}</svg>
+                        <ul>{block.items.map(([label, value],i)=><li className={`newsletter-slice-${i}`} key={i}><span>{label}</span><b>{value}%</b></li>)}</ul>
+                    </div>{note}{dataTable}
                 </figure>;
             }
             if (block.chartType === 'line' && block.items.length > 1) {
@@ -176,7 +193,7 @@ function StructuredReportDetail({article,related,comments,settings,readerSetting
     return <main className={`pm-insight-reader-detail${member ? ' pm-insight-reader-member' : ''}`}>
         <Link className="pm-insight-reader-back" title={settings.allReportsLabel} href={applicationUrl('/insights')}><ArrowLeft size={18}/>{c.back}</Link>
         <header className="pm-insight-reader-head">
-            <InsightLabels article={article}/>
+            <InsightLabels article={article} publicDetails={!member}/>
             <h1>{article.articleTitle || article.title}</h1>
             <p className="pm-insight-reader-deck">{article.articleLead || article.summary}</p>
             <InsightByline name={c.byline} date={article.publishedAt || article.date} readMinutes={article.readMinutes} note={c.bylineNote}>
@@ -219,7 +236,7 @@ function ReportDetail({article,related,recommended,trending,comments,subscribed,
             <span aria-current="page">Article</span>
         </nav>}
         <Link className="pm-insight-back" title={settings.allReportsLabel} href={applicationUrl('/insights')}><ArrowLeft size={16}/>{c.back}</Link>
-        <header className="pm-insight-article-header"><InsightLabels article={article}/><h1>{title}</h1><p>{lead}</p>
+        <header className="pm-insight-article-header"><InsightLabels article={article} publicDetails={!member}/><h1>{title}</h1><p>{lead}</p>
             <div className="pm-insight-byline"><InsightPublication article={article} detail/><InsightActions article={article} settings={settings} bookmark={bookmark} detail top count={count}/></div>
         </header>
         <div className="pm-insight-detail-grid"><div className="pm-insight-main"><article className="pm-insight-article">
@@ -231,7 +248,7 @@ function ReportDetail({article,related,recommended,trending,comments,subscribed,
                 {editorial && article.readerDocument ? <ReaderBlocks document={article.readerDocument} citationStyle={readerSettings?.inlineCitations}/> : article.bodyHtml && <div className="pm-report-markdown" dangerouslySetInnerHTML={{__html:article.bodyHtml}}/>}
                 {article.classification==='AI Analysis'&&article.keyTakeaway!==null&&!article.readerDocument?.blocks.some(block => block.type === 'callout')&&<aside className="pm-insight-takeaway"><SectionIcon size={17} icon={c.takeawayIcon} fallback={<Sparkles size={17}/>}/><p><strong>{c.takeawayLabel} </strong>{article.keyTakeaway??article.summary}</p></aside>}
                 {!!orderedSources?.length&&<section id="insight-sources"><h2>{settings.sourceTitle}</h2><ol>{orderedSources.map(source=><li key={source.url} id={source.sourceId ? `insight-source-${source.sourceId}` : undefined}>{safeSourceUrl(source.url) ? <a href={safeSourceUrl(source.url)!} target="_blank" rel="noopener noreferrer">{source.reportTitle?`${source.title} — ${source.reportTitle}`:source.title}</a> : <span>{source.reportTitle?`${source.title} — ${source.reportTitle}`:source.title}</span>}{source.description&&<> · {source.description}</>}</li>)}</ol></section>}
-                {article.tags?.length? <div className="pm-insight-tags"><span>Topics:</span>{article.tags.map(tag=><span key={tag}>{tag}</span>)}</div>:null}
+                {article.tags?.length? <div className="pm-insight-tags"><span>Topics:</span>{article.tags.filter(tag=>publicEditorialLabel(tag)).map(tag=><span key={tag}>{tag}</span>)}</div>:null}
                 <p className="pm-insight-disclaimer"><strong>{article.sample?settings.sampleNoticeTitle:settings.noticeTitle}: </strong>{article.sample?settings.sampleNoticeText:settings.noticeText}</p>
             </div><div className="pm-insight-bottom-actions"><InsightActions article={article} settings={settings} bookmark={bookmark} detail count={count}/></div>
         </article>{settings.commentsEnabled&&<InsightDiscussion title={c.discussion} empty={c.discussionEmpty} slug={article.slug} initial={comments} count={count} onCount={setCount}/>}</div>

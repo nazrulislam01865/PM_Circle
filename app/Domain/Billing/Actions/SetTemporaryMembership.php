@@ -2,6 +2,7 @@
 
 namespace App\Domain\Billing\Actions;
 
+use App\Domain\Billing\Queries\MembershipCatalog;
 use App\Domain\Billing\Queries\MembershipSettings;
 use App\Models\PlanPrice;
 use App\Models\User;
@@ -38,7 +39,9 @@ final class SetTemporaryMembership
     {
         $enabled = $signup ? self::enabled() : self::switchingEnabled();
         abort_unless($enabled || ($signup && $code === 'free'), 403);
-        if (! in_array($code, ['free', 'plus', 'pro'], true)) {
+        // An old globally-enabled demo must not give away a newly published product.
+        // Custom plans are acquired through an explicit admin grant or verified payment.
+        if (! in_array($code, MembershipCatalog::BUILT_INS, true)) {
             throw ValidationException::withMessages(['plan' => 'The selected membership is unavailable.']);
         }
 
@@ -56,6 +59,7 @@ final class SetTemporaryMembership
             if ($signup || $code !== 'free') {
                 $price = PlanPrice::query()->whereHas('plan', fn ($query) => $query->where('code', $code)->where('active', true)
                     ->when($signup, fn ($plan) => $plan->where('signup_visible', true)))
+                    ->when($code !== 'free', fn ($q) => $q->where('amount_minor', '>', 0))
                     ->latestVersion()->where('months', $months)->where('active', true)->orderByDesc('version')->first(['id']);
                 if (! $price) {
                     throw ValidationException::withMessages(['months' => 'This plan duration is unavailable.']);
@@ -72,6 +76,13 @@ final class SetTemporaryMembership
                         && $existing->starts_at <= $now->toDateTimeString()
                         && $existing->ends_at > $now->toDateTimeString()));
                 if (! $sameActive || $signup) {
+                    // Self-service cannot replace a still-active or scheduled staff grant.
+                    if ($existing && $existing->ends_at && $existing->ends_at > $now->toDateTimeString()
+                        && (! in_array($existing->plan_code, MembershipCatalog::BUILT_INS, true)
+                            || DB::table('membership_events')->where('event_key', "complimentary:{$locked->id}:{$existing->revision}")
+                                ->whereNotNull('actor_id')->where('actor_id', '!=', $locked->id)->exists())) {
+                        throw ValidationException::withMessages(['plan' => 'An administrator assigned your current or scheduled membership. It cannot be replaced through complimentary signup or demo switching.']);
+                    }
                     $term = $code === 'free' ? null : $months;
                     $values = [
                         'plan_code' => $code, 'months' => $term,

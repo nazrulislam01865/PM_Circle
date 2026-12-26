@@ -85,14 +85,14 @@ final class MembershipFoundationTest extends TestCase
     {
         $this->assertFalse(MemberFeatureAccess::allowsAi('free', 'lesson_ai_assistant', 'plus'));
         $matrix = ModuleAccess::baseline();
-        $this->assertCount(38, $matrix);
+        $this->assertCount(45, $matrix);
         $matrix['lesson_ai'][0] = true;
         $matrix['lesson_ai'][2] = false;
         DB::table('membership_module_access')->where('id', 1)->update(['published' => json_encode($matrix, JSON_THROW_ON_ERROR)]);
         app(ModuleAccess::class)->forget();
         $this->assertTrue(MemberFeatureAccess::allowsAi('free', 'lesson_ai_assistant', 'plus'));
         $this->assertFalse(MemberFeatureAccess::allowsAi('pro', 'lesson_ai_assistant', 'plus'));
-        // No approved standalone recommendation criterion: retain its existing minimum.
+        // Free needs its specific release approval; a published matrix alone must not widen the old minimum.
         $this->assertFalse(MemberFeatureAccess::allowsAi('free', 'course_starting_point', 'plus'));
         $this->assertFalse(MemberFeatureAccess::allowsAi('pro', 'trend_draft', 'staff'));
     }

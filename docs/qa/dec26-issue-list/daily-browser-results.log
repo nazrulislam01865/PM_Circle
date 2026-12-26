@@ -1,0 +1,22 @@
+Seeded isolated test accounts and challenge 1
+curl: (7) Failed to connect to 127.0.0.1 port 8897 after 0 ms: Could not connect to server
+{
+  width: 375,
+  takeawayBeforeComposer: true,
+  helperRemoved: true,
+  initialDraftRestored: true,
+  unicodeCutoff: 10000,
+  postedFirst: true,
+  followUpSaved: true,
+  guestDoesNotSeePrivate: true
+}
+{
+  width: 1280,
+  takeawayBeforeComposer: true,
+  helperRemoved: true,
+  initialDraftRestored: true,
+  unicodeCutoff: 10000,
+  postedFirst: true,
+  followUpSaved: true,
+  guestDoesNotSeePrivate: true
+}

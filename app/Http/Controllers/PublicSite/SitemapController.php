@@ -55,7 +55,7 @@ final class SitemapController
             $xml->endElement();
             $count++;
         };
-        foreach (['/', '/about', '/discover-pm', '/terms', '/privacy', '/refund-policy', '/contact', '/learning', '/daily-challenge'] as $path) {
+        foreach (['/', '/about', '/discover-pm', '/terms', '/privacy', '/refund-policy', '/help-center', '/learning', '/daily-challenge'] as $path) {
             $add($path);
         }
 

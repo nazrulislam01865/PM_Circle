@@ -33,7 +33,7 @@
       {
         "text": "If you need help cancelling, contact PMwaypoint support through ITQAN Consulting.",
         "linkLabel": "contact PMwaypoint support through ITQAN Consulting",
-        "href": "/contact"
+        "href": "/help-center"
       }
     ]
   },
@@ -44,7 +44,7 @@
       {
         "text": "If you were charged but your plan did not activate, you cannot access the features you paid for, or you see a billing error, report the issue. Include your account email, payment date and order or transaction reference. We will check the payment and resolve any confirmed billing or activation issue.",
         "linkLabel": "report the issue",
-        "href": "/contact"
+        "href": "/help-center"
       }
     ]
   },

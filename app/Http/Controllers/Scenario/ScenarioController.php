@@ -21,7 +21,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -91,7 +90,7 @@ class ScenarioController extends Controller
         if ($viewerId) {
             if (ModuleAccess::memberEnabled($request->user(), 'daily_history')) {
                 $query->addSelect(['viewer_score' => ScenarioResponse::query()->select('ai_score')
-                    ->whereColumn('scenario_id', 'scenarios.id')->where('user_id', $viewerId)->whereNull('parent_id')->latest('id')->limit(1)]);
+                    ->whereColumn('scenario_id', 'scenarios.id')->where('user_id', $viewerId)->whereNull('parent_id')->oldest('id')->limit(1)]);
             }
             $query->addSelect([
                 'viewer_reaction' => DB::table('scenario_reactions')->select('type')
@@ -196,10 +195,12 @@ class ScenarioController extends Controller
             $scenario->setAttribute('viewer_bookmarked', false);
         }
 
-        $ownAnswer = $viewerId ? $scenario->responses()->whereNull('parent_id')->where('user_id', $viewerId)->latest('id')->first() : null;
+        $ownAnswer = $viewerId ? $scenario->responses()->whereNull('parent_id')->where('user_id', $viewerId)->oldest('id')->first() : null;
         $responses = $scenario->responses()
             ->where(fn ($q) => $q->whereNull('visibility') // pre-growth discussions
-                ->when($ownAnswer, fn ($wall) => $wall->orWhereIn('visibility', ['public', 'anonymous'])))
+                ->when($ownAnswer, fn ($wall) => $wall->orWhereIn('visibility', ['public', 'anonymous'])
+                    ->orWhere(fn ($ownPrivate) => $ownPrivate->where('visibility', 'private')
+                        ->where('user_id', $viewerId)->where('id', '!=', $ownAnswer->id))))
             ->whereNull('parent_id')
             ->with([
                 'user:id,name',
@@ -271,7 +272,8 @@ class ScenarioController extends Controller
             'content' => fn () => PublicPageContent::load('daily-challenge'),
             'scenario' => $scenario,
             'ownAnswer' => $ownAnswer?->only(array_filter(['id', 'body', 'visibility', $canSeeFeedback ? 'ai_feedback' : null, $canSeeFeedback ? 'ai_review_status' : null, $canSeeFeedback ? 'ai_score' : null])),
-            'reviewAvailable' => fn () => (bool) $scenario->daily_slot && (bool) app(DailyChallengeSettings::class)->get()->auto_review,
+            'reviewAvailable' => fn () => (bool) $scenario->daily_slot && (bool) app(DailyChallengeSettings::class)->get()->auto_review
+                && (! $viewerId || ! ScenarioResponse::hasPriorAnswer($scenario->id, $viewerId)),
             'draft' => fn () => $viewerId && ! $ownAnswer ? DB::table('scenario_response_drafts')->where('scenario_id', $scenario->id)
                 ->where('user_id', $viewerId)->first(['body', 'visibility']) : null,
             'assessmentCriteria' => fn () => $this->assessmentCriteria($scenario),
@@ -359,7 +361,7 @@ class ScenarioController extends Controller
         $reviewRequested = ! $isReply && (bool) $scenario->daily_slot
             && $settings->auto_review;
 
-        $createResponse = function () use ($scenario, $request, $validated, $reviewRequested, $aiScore, $aiFeedback): ScenarioResponse {
+        $createResponse = function (bool $queueReview = false, bool $followUp = false) use ($scenario, $request, $validated, $aiScore, $aiFeedback): ScenarioResponse {
             if (isset($validated['parent_id'])) {
                 $parent = $scenario->responses()->whereKey($validated['parent_id'])->whereNull('parent_id')->lockForUpdate()->first();
                 abort_unless($parent && $parent->sharedWith((int) $request->user()->id), 422, 'This answer is not available for replies.');
@@ -376,29 +378,29 @@ class ScenarioController extends Controller
 
             return $scenario->responses()->create([
                 'user_id' => $request->user()->id,
-                'visibility' => isset($validated['parent_id']) ? null : ($validated['visibility'] ?? null),
+                'visibility' => isset($validated['parent_id']) ? null : ($validated['visibility'] ?? ($followUp ? 'public' : null)),
                 'parent_id' => $validated['parent_id'] ?? null,
                 'body' => $validated['body'],
                 'mentions' => $mentions ?: null,
                 'ai_score' => $aiScore,
                 'ai_feedback' => $aiFeedback,
-                'ai_review_status' => $reviewRequested ? 'queued' : null,
+                'ai_review_status' => $queueReview ? 'queued' : null,
                 'likes_count' => 0,
                 'loves_count' => 0,
                 'is_community_helpful' => false,
                 'is_question' => str_ends_with(trim($validated['body']), '?'),
             ]);
         };
-        $created = DB::transaction(function () use ($isReply, $createResponse, $request, $scenario, $validated) {
+        $created = DB::transaction(function () use ($isReply, $createResponse, $request, $scenario, $reviewRequested) {
             if ($isReply) {
                 return $createResponse();
             }
             // Serializes submit with pending draft saves for this member.
             DB::table('users')->where('id', $request->user()->id)->lockForUpdate()->first(['id']);
-            if (isset($validated['visibility']) && $scenario->responses()->where('user_id', $request->user()->id)->whereNull('parent_id')->exists()) {
-                throw ValidationException::withMessages(['body' => 'You already submitted a response to this challenge.']);
-            }
-            $answer = $createResponse();
+            // Follow-ups are saved normally. Only the first top-level contribution can ever
+            // enter assessment, even if it was private, later deleted, or review was disabled.
+            $followUp = ScenarioResponse::hasPriorAnswer($scenario->id, $request->user()->id);
+            $answer = $createResponse($reviewRequested && ! $followUp, $followUp);
             DB::table('scenario_response_drafts')->where('user_id', $request->user()->id)->where('scenario_id', $scenario->id)->delete();
 
             return $answer;
@@ -411,7 +413,7 @@ class ScenarioController extends Controller
                 ->forScenarioReply($request->user(), $created, $parentUserId, $scenario->slug);
         }
 
-        if ($reviewRequested) {
+        if ($created->ai_review_status === 'queued') {
             try {
                 QueueDailyChallengeReview::dispatch($created->id)->onQueue(config('pm-ai.queue'));
             } catch (Throwable $e) {

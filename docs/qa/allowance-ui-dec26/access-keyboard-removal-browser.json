@@ -1,0 +1,78 @@
+{
+  "manifestSha256": "482d7d3e8e78686f25d33902e7bc2ce18db3754e8719db9f06cd333dd0701f9a",
+  "checks": [
+    {
+      "name": "planOnly sees editorial explanation without unrelated management links",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "plan-only staff has Free editor but no private member directory",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "keyboard options open, move to next, confirm, and Escape restores focus",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "no horizontal page overflow at 360px",
+      "pass": true,
+      "evidence": {
+        "width": 360,
+        "doc": 360,
+        "body": 360
+      }
+    },
+    {
+      "name": "deleting module rule retains original exact rule, correct period and limit after reload",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "planOnly no uncaught browser errors",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "memberOnly sees editorial explanation without unrelated management links",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "member allowance operator has personal editor, no Free editor or wallet amounts/grant form",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "member panel no overflow at 390px",
+      "pass": true,
+      "evidence": {
+        "width": 390,
+        "doc": 390,
+        "body": 390
+      }
+    },
+    {
+      "name": "memberOnly no uncaught browser errors",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "viewer sees editorial explanation without unrelated management links",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "read-only staff gets no edit controls or member directory",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "viewer no uncaught browser errors",
+      "pass": true,
+      "evidence": true
+    }
+  ]
+}

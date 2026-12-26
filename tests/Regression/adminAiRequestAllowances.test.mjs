@@ -28,5 +28,5 @@ test('dedicated AI request page separates Free policy, individual allowances and
     const page=read('resources/js/pages/admin/AiUsageManagement.tsx');
     for(const part of ["key:'requests'",'capabilities.plan_periods ? <AiPeriodAllowances', 'capabilities.member_periods && !selected.member.is_admin && <AiPeriodAllowances', 'capabilities.member_credits && <details', 'api(\'/admin/ai/credits/grants\'','external_reference: reference'])assert.ok(page.includes(part),part);
     const form=read('resources/js/components/admin/ai/AiPeriodAllowances.tsx');
-    for(const part of ['value="day"','value="week"','value="month"','disabled={busy || !reason.trim()', 'New members','Name, email or member ID','user_id:memberId??null'])assert.ok(form.includes(part),part);
+    for(const part of [ "value: 'day'","value: 'week'","value: 'month'",'disabled={!validFeature || busy || !reason.trim()', 'New members','Name, email or member ID','user_id:memberId??null'])assert.ok(form.includes(part),part);
 });

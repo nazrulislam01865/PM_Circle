@@ -29,8 +29,7 @@ final class DeliverInsightWeekly implements ShouldQueue, ShouldBeUnique
         $user = User::query()->whereKey($this->userId)->where('status','active')->whereNotNull('email_verified_at')->first();
         if (! $user || ! DB::table('trend_subscribers')->where('user_id',$this->userId)->exists()) return;
         $plan = app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($user);
-        $access = app(\App\Domain\Billing\Queries\ModuleAccess::class)->published();
-        if ($access !== null && \App\Domain\Billing\Queries\ModuleAccess::value($plan,'trends',false) !== true) return;
+        if (! \App\Domain\Billing\Queries\ModuleAccess::enabled($plan, 'trends')) return;
         $end = Carbon::parse($this->week,'Asia/Dhaka')->startOfDay()->utc();
         $articles = TrendReports::listing()->where('published_at','>=',$end->copy()->subWeek())->where('published_at','<',$end)->orderByDesc('published_at')->limit(8)->get(['slug','title','summary']);
         if ($articles->isEmpty()) return;

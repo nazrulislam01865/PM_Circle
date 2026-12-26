@@ -19,8 +19,8 @@ test('current and historic policy snapshots retain legacy permissions and defaul
     for (const key of release) assert.ok(history.includes(key),key);
     assert.match(history,/if \(! array_key_exists\(\$key, \$matrix\)\) \$matrix\[\$key\] = \[false, false, false\]/);
     assert.match(history,/\$snapshot = self::withReleaseDefaults\(\$snapshot\)/);
-    assert.match(controller,/\$published = ModuleAccessHistory::withReleaseDefaults\(\$published\)/);
-    assert.match(controller,/\$draft = ModuleAccessHistory::withReleaseDefaults\(\$draft\)/);
+    assert.match(controller,/\$published = ModuleAccess::ordered\(\$published, \$codes\)/);
+    assert.match(controller,/\$draft = ModuleAccess::ordered\(\$draft, \$codes\)/);
     assert.match(controller,/if \(count\(\$matrix\) !== count\(\$definitions\)\)/);
 });
 test('matrix distinguishes Free-only switches, preserved paid permissions, and AI/purchase controls', () => {

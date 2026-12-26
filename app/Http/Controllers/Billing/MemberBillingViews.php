@@ -19,14 +19,15 @@ final class MemberBillingViews
     public function checkout(Request $request, OnboardingController $onboarding, bool $guest = false): Response
     {
         $code = $request->query('plan');
-        $plan = in_array($code, ['plus', 'pro'], true)
+        $plan = is_string($code) && $code !== 'free'
             ? collect($onboarding->catalog())->firstWhere('code', $code)
             : null;
         $selectedMonths = $request->integer('months');
 
         return Inertia::render('billing/MemberBilling', [
             'view' => 'checkout', 'selectedPlan' => $plan, 'selectedMonths' => $selectedMonths, 'guest' => $guest,
-            'checkoutConfigured' => app(PaymentGatewayManager::class)->ready(),
+            'checkoutConfigured' => ! $guest && app(PaymentGatewayManager::class)->ready(),
+            'planChanges' => $guest ? null : app(\App\Domain\Billing\Payments\Services\MemberPlanChanges::class)->summary($request->user()),
         ]);
     }
 

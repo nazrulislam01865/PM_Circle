@@ -17,7 +17,7 @@ export function OnboardingLayout({ children, step, title, subtitle, mobileRequir
     const stageNames = ['Email verification', 'Mobile verification', 'Create your account', 'Choose your plan'];
     const icons = [Mail, Smartphone, UserRound, undefined];
     const Icon = icon ?? (step ? icons[step - 1] : success ? Check : LockKeyhole);
-    return <AuthPageFrame className={`pm-signup signup-step-${step ?? 1}${success ? ' signup-complete' : ''}`} headerPrompt="Already a member?" headerLinkHref="/login" headerLinkLabel="Log in">
+    return <AuthPageFrame artworkSlot="signup" className={`pm-signup signup-step-${step ?? 1}${success ? ' signup-complete' : ''}`} headerPrompt="Already a member?" headerLinkHref="/login" headerLinkLabel="Log in">
         <section className="pm-auth-card signup-card" aria-label={title}>
             {step && current && <div className="signup-stepper" aria-label={`Step ${current} of ${stages.length}`}>
                 <div className="signup-progress-meta"><strong>{stageNames[step - 1]}</strong><span>Step {current} of {stages.length}</span></div>

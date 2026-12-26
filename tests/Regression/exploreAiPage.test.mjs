@@ -56,11 +56,14 @@ test('the private usage screen renders owner-supplied credits, completed-request
  const plan={name:'Staging account',code:'free',source:'none',status:'active'};
  const usage=[{feature_code:'resume_rewrite',tokens:420,credits:4,requests:2},{feature_code:'ask_ai',tokens:80,credits:3,requests:1}];
  const props={plan,access:{examSimulator:false,resume:false},creditUsage:{allocated:20,used:7,reserved:1,remaining:12},usage,periodStart:'2026-11-30T18:00:00Z',periodEnd:'2026-12-31T18:00:00Z',credits:{reserved:1,available:12},examAttempts:0,interviewSessions:0,interviewEnabled:false};
- const html=render(h(Usage,props));assert.match(html,/AI Usage/);assert.match(html,/>500<\/p>/);assert.match(html,/>7<\/p>/);assert.match(html,/12 credits available/);
+ const html=render(h(Usage,props));assert.match(html,/Plan &amp; usage/);assert.match(html,/>500<\/p>/);assert.match(html,/>7<\/p>/);assert.match(html,/12 credits available/);
  assert.match(html,/Resume Builder · 4 credits/);assert.match(html,/Interview Prep · 0 credits/);assert.match(html,/Daily Challenge · 0 credits/);assert.match(html,/Other AI features · 3 credits/);
- assert.match(html,/account’s shared AI allowance/);
- assert.match(html,/Back to My Growth/);assert.match(html,/Plan, refill options and payment history/);assert.doesNotMatch(html,/simulated audio|demo plan|Switch demo plan/i);
+ assert.match(html,/Shared AI credits/);assert.match(html,/AI response &amp; token limits/);assert.match(html,/No recurring response or output-token limit is assigned/);
+ assert.match(html,/Back to My Growth/);assert.match(html,/Credit details, refills &amp; account history/);assert.doesNotMatch(html,/simulated audio|demo plan|Switch demo plan/i);
  assert.match(render(h(Usage,{...props,usage:[]})),/No metered actions this month/);
+ const limits=render(h(Usage,{...props,allowances:[{feature:'group:pmp',period:'day',resets_at:'2026-12-21T18:00:00Z',personal:true,responses:4,used_responses:3,output_tokens:1000,used_output_tokens:700}]}));
+ assert.match(limits,/Exam Simulator/);assert.match(limits,/1 of 4 responses left/);assert.match(limits,/300 of 1,000 output tokens left/);assert.match(limits,/Personal limit.*Per day/);
+
  assert.match(render(h(Usage,{...props,periodStart:'2026-12-01',periodEnd:'2027-01-01'})),/1 Dec 2026 to 1 Jan 2027/);
 });
 test('current editorial copy and media reach the rendered active stages, without changing module routes',()=>{

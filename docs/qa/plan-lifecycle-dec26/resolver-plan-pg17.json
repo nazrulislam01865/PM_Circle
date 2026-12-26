@@ -1,0 +1,21 @@
+{
+  "profile": "isolated PostgreSQL 17.12, 6000 synthetic members, 3000 paid and 3000 complimentary",
+  "repeated_reads": 5,
+  "membership_queries": 1,
+  "indexed_membership_scans": [
+    {
+      "table": "subscriptions",
+      "type": "Index Scan",
+      "index": "subscriptions_user_id_status_ends_at_index",
+      "rows": 0
+    },
+    {
+      "table": "temporary_memberships",
+      "type": "Index Scan",
+      "index": "temporary_memberships_user_id_unique",
+      "rows": 1
+    }
+  ],
+  "execution_ms": 0.185,
+  "production_benchmark": false
+}

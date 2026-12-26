@@ -2,9 +2,9 @@ import { formatAmount } from '@/components/onboarding/SignupPlanCard';
 import { availableDurations, durationLabel, planCodes, planName, type Duration, type SignupPlan } from './catalog';
 import type { Matrix } from '@/components/admin/module-access/AccessMatrix';
 
-export function PlanSummaryCards({ prices, signupPlans, matrix }: { prices: Duration[]; signupPlans: SignupPlan[]; matrix: Matrix }) {
+export function PlanSummaryCards({ prices, signupPlans, matrix, codes = [...planCodes] }: { codes?: string[]; prices: Duration[]; signupPlans: SignupPlan[]; matrix: Matrix }) {
     return <div className="pm-module-plans">
-        {planCodes.map((code, index) => {
+        {codes.map((code, index) => {
             const plan = signupPlans.find(item => item.code === code);
             const terms = availableDurations(code, prices);
             const price = terms[0];

@@ -11,7 +11,7 @@ final class SiteFooterContent
 
     private const PUBLIC_LINK_ADDITIONS = [
         'Company' => [
-            ['label' => 'Contact Us', 'href' => '/contact'],
+            ['label' => 'Help & Support', 'href' => '/help-center'],
         ],
         'Learning' => [
             ['label' => 'Discover Project Management', 'href' => '/discover-pm'],
@@ -154,7 +154,19 @@ final class SiteFooterContent
                     $link['label'] = 'Newsroom';
                 }
             }
-            return $links;
+            // Map old URLs without rewriting administrator-saved configuration.
+            $seenSupport = false;
+            return array_values(array_filter(array_map(static function ($link) {
+                if (in_array($link['href'] ?? null, ['/contact', '/contact?view=support'], true)) {
+                    $link['href'] = '/help-center';
+                    if (in_array(strtolower($link['label'] ?? ''), ['contact', 'contact us'], true)) $link['label'] = 'Help & Support';
+                }
+                return $link;
+            }, $links), static function ($link) use (&$seenSupport) {
+                if (($link['href'] ?? null) !== '/help-center') return true;
+                if ($seenSupport) return false;
+                return $seenSupport = true;
+            }));
         };
         foreach ($footer['columns'] ?? [] as $i => $column) {
             if (isset($column['links'])) $footer['columns'][$i]['links'] = $rename($column['links']);
@@ -182,7 +194,7 @@ final class SiteFooterContent
         $columns = [
             ['title' => 'Company', 'visible' => true, 'links' => [
                 ...($explore ? [$link('About Us', '/about'), $link('Testimonials', '/exam-simulator/pmp/details#learner-testimonials'), ...($legacy['show_trends'] !== false ? [$link('Newsroom', '/newsroom')] : [])] : []),
-                ...($support ? [$link('Help Centre', '/help-center'), ...self::PUBLIC_LINK_ADDITIONS['Company']] : []),
+                ...($support ? self::PUBLIC_LINK_ADDITIONS['Company'] : []),
             ]],
             ['title' => 'Learning', 'visible' => true, 'links' => $explore ? [$link('Exam Simulator', '/exam-simulator/pmp'), $link('Courses', '/learning'), $link('Explore AI', '/explore-ai'), ...self::PUBLIC_LINK_ADDITIONS['Learning']] : []],
             ['title' => 'Community', 'visible' => true, 'links' => $explore ? [$link('Community Feed', '/community'), $link('Daily Challenge', '/daily-challenge'), $link('Events', '/events'), $link('Community Guidelines', '/terms#community'), ...self::PUBLIC_LINK_ADDITIONS['Community']] : []],

@@ -19,6 +19,9 @@ final class ModuleAccessHistory
         foreach (self::RELEASE_OPT_INS as $key) {
             if (! array_key_exists($key, $matrix)) $matrix[$key] = [false, false, false];
         }
+        foreach (['general_ask_ai','scenario_ai','course_starting_ai'] as $key) {
+            $matrix[$key] ??= ModuleAccess::baseline()[$key];
+        }
         return $matrix;
     }
 
@@ -42,7 +45,7 @@ final class ModuleAccessHistory
         foreach (ModuleAccess::definitions() as $feature) {
             $key = $feature['key'];
             $values = $snapshot[$key] ?? null;
-            if (! is_array($values) || ! array_is_list($values) || count($values) !== 3) return null;
+            if (! is_array($values) || ! isset($values[0], $values[1], $values[2])) return null;
             if ($feature['kind'] === 'options') {
                 foreach ($values as &$options) {
                     if (! is_array($options)) return null;
@@ -63,6 +66,22 @@ final class ModuleAccessHistory
         return $matrix;
     }
 
+    /** Called inside plan creation. Only a draft changes; published permissions remain untouched. */
+    public static function clonePlanDraft(string $source, string $target, int $actorId): void
+    {
+        $row = DB::table('membership_module_access')->where('id', 1)->lockForUpdate()->first();
+        if (! $row) return;
+        $live = $row->published ? json_decode($row->published, true, 512, JSON_THROW_ON_ERROR) : ModuleAccess::baseline();
+        $live = self::withReleaseDefaults($live);
+        $draft = $row->draft ? json_decode($row->draft, true, 512, JSON_THROW_ON_ERROR) : $live;
+        foreach (ModuleAccess::definitions() as $feature) {
+            $key = $feature['key'];
+            $draft[$key][$target] = $key === 'tokens' ? 0 : ($live[$key][ModuleAccess::column($source)] ?? ModuleAccess::unsetValue($feature['kind']));
+        }
+        DB::table('membership_module_access')->where('id', 1)->update(['draft' => json_encode($draft, JSON_THROW_ON_ERROR),
+            'revision' => $row->revision + 1, 'updated_by' => $actorId, 'updated_at' => now()]);
+    }
+
     public static function record(int $revision, array $matrix, ?int $actor, string $source = 'publish'): void
     {
         DB::table('membership_access_revisions')->insert([
@@ -71,12 +90,15 @@ final class ModuleAccessHistory
         ]);
     }
 
-    public static function recent(array $amounts): array
+    public static function recent(array $amounts, array $codes = ModuleAccess::LEGACY_CODES): array
     {
         return DB::table('membership_access_revisions')->orderByDesc('revision')->limit(20)
-            ->get(['revision', 'snapshot', 'actor_id', 'source', 'created_at'])->map(function ($row) use ($amounts) {
+            ->get(['revision', 'snapshot', 'actor_id', 'source', 'created_at'])->map(function ($row) use ($amounts, $codes) {
                 $matrix = self::restore(json_decode($row->snapshot, true, 512, JSON_THROW_ON_ERROR));
-                if ($matrix !== null) $matrix['tokens'] = $amounts;
+                if ($matrix !== null) {
+                    $matrix = ModuleAccess::ordered($matrix, $codes);
+                    $matrix['tokens'] = $amounts;
+                }
                 return ['revision' => (int) $row->revision, 'actor_id' => $row->actor_id, 'source' => $row->source,
                     'created_at' => $row->created_at, 'matrix' => $matrix];
             })->all();

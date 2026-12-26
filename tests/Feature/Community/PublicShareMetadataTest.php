@@ -42,10 +42,10 @@ final class PublicShareMetadataTest extends TestCase
     public function test_public_route_component_pairs_have_metadata_in_both_mount_modes(): void
     {
         $banner = ['title'=>'Fixture heading', 'metaTitle'=>'Fixture heading', 'pageTitle'=>'Fixture heading', 'description'=>'Published description', 'metaDescription'=>'Published description'];
-        $props = ['content'=>['banner'=>$banner,'title'=>'Fixture heading','description'=>'Published description','hero'=>['title'=>'Fixture heading','accent'=>'Second line']], 'pageCopy'=>['banner'=>$banner], 'catalogContent'=>['banner'=>$banner], 'legalPage'=>['content'=>['title'=>'Fixture heading','meta_description'=>'Published description']], 'course'=>['slug'=>'published-course','title'=>'Published course','summary'=>'Published description','coverUrl'=>'/images/branding/pmwaypoint.png'], 'event'=>['slug'=>'published-event','title'=>'Published event','description'=>'Published description']];
+        $props = ['content'=>['helpCentre'=>['title'=>'Public page'], 'complaints'=>['description'=>'Description'], 'banner'=>$banner,'title'=>'Fixture heading','description'=>'Published description','hero'=>['title'=>'Fixture heading','accent'=>'Second line']], 'pageCopy'=>['banner'=>$banner], 'catalogContent'=>['banner'=>$banner], 'legalPage'=>['content'=>['title'=>'Fixture heading','meta_description'=>'Published description']], 'course'=>['slug'=>'published-course','title'=>'Published course','summary'=>'Published description','coverUrl'=>'/images/branding/pmwaypoint.png'], 'event'=>['slug'=>'published-event','title'=>'Published event','description'=>'Published description']];
         $routes = [
             'public/Home'=>'/', 'public/About'=>'/about','public/DiscoverPm'=>'/discover-pm',
-            'public/Terms'=>'/terms','public/Privacy'=>'/privacy','public/PolicyNotice'=>'/refund-policy','public/Support'=>'/contact',
+            'public/Terms'=>'/terms','public/Privacy'=>'/privacy','public/PolicyNotice'=>'/refund-policy','public/Support'=>'/help-center',
             'public/HowToPurchase'=>'/how-to-purchase','public/Pricing'=>'/pricing','public/ExploreAi'=>'/explore-ai','public/AiResumeAssistant'=>'/ai-resume-assistant',
             'learning/Catalog'=>'/learning','scenarios/Index'=>'/daily-challenge','newsletter/Index'=>'/newsroom','community/Feed'=>'/community',
             'events/Index'=>'/events','exam/Browse'=>'/simulators','exam/Public'=>'/exam-simulator/pmp/details',
@@ -68,7 +68,7 @@ final class PublicShareMetadataTest extends TestCase
     public function test_nonpublic_component_mismatch_and_historical_and_checkout_queries_emit_no_metadata(): void
     {
         config(['app.url'=>'https://pmwaypoint.example','launch.enabled'=>false]);
-        $props = ['content'=>['banner'=>['title'=>'Private field','metaTitle'=>'Private field']]];
+        $props = ['content'=>['helpCentre'=>['title'=>'Public page'], 'complaints'=>['description'=>'Description'], 'banner'=>['title'=>'Private field','metaTitle'=>'Private field']]];
         foreach ([
             ['community/PostShow','/posts/1'], ['public/GrowthSearch','/search?q=secret'],
             ['public/About','/admin/about'], ['public/Pricing','/pricing?view=checkout'],

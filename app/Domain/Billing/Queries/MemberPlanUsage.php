@@ -21,12 +21,18 @@ final class MemberPlanUsage
             if ($plan !== null) return $plan;
             $plan = $getEffective();
             $plan['name'] = DB::table('plans')->where('code', $plan['code'])->value('name') ?? ucfirst($plan['code']);
-            $next = DB::table('subscriptions as term')->join('plan_prices as price', 'price.id', '=', 'term.plan_price_id')
-                ->join('plans as next_plan', 'next_plan.id', '=', 'price.plan_id')
-                ->where('term.user_id', $user->id)->whereIn('term.status', ['active', 'cancel_at_term_end'])
-                ->whereIn('next_plan.code', ['plus', 'pro'])->where('term.starts_at', '>', now('UTC'))
-                ->where('term.ends_at', '>', now('UTC'))->orderBy('term.starts_at')->orderBy('term.id')
-                ->first(['next_plan.name', 'term.starts_at', 'term.ends_at']);
+            $now = now('UTC');
+            $nextTerms = CurrentMemberPlan::activePaidTerms($now, true)
+                ->where('subscriptions.user_id', $user->id)->where('subscriptions.starts_at', '>', $now)
+                ->select('plans.name','subscriptions.starts_at','subscriptions.ends_at')->selectRaw("'subscription' AS source, 0 AS priority");
+            if (\App\Domain\Billing\Actions\SetTemporaryMembership::honoursExistingGrants()) {
+                $nextTerms->unionAll(CurrentMemberPlan::activeComplimentaryGrants($now, true)
+                    ->join('plans', 'plans.code', '=', 'temporary_memberships.plan_code')
+                    ->where('temporary_memberships.user_id', $user->id)->where('temporary_memberships.starts_at', '>', $now)
+                    ->select('plans.name', 'temporary_memberships.starts_at', 'temporary_memberships.ends_at')->selectRaw("'complimentary' AS source, 1 AS priority"));
+            }
+            $next = DB::query()->fromSub($nextTerms, 'future_terms')->orderBy('starts_at')->orderBy('priority')->first();
+            $plan['days_remaining'] = $plan['ends_at'] ? max(0, (int) ceil($now->diffInSeconds(Carbon::parse($plan['ends_at'], 'UTC'), false)/86400)) : null;
             $plan['next_term_at'] = $next?->starts_at;
             $plan['next_term'] = $next;
             $plan['next_cycle_at'] = $this->nextCycle($plan);
@@ -41,6 +47,8 @@ final class MemberPlanUsage
         };
         return [
             'plan' => $getPlan, 'access' => $getAccess,
+            'planChanges' => fn () => app(\App\Domain\Billing\Payments\Services\MemberPlanChanges::class)->summary($user),
+            'allowances' => fn () => \App\Domain\AI\Services\AiMemberPeriodLimits::summary((int) $user->id, $getEffective()['code']),
             'refillEligible' => fn () => ModuleAccess::refill($getEffective()),
             'creditUsage' => $getCredits,
             'usage' => fn () => $getCredits()['activity'], 'periodStart' => fn () => $getCredits()['periodStart'], 'periodEnd' => fn () => $getCredits()['periodEnd'],

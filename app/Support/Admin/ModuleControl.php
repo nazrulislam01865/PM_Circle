@@ -37,7 +37,7 @@ final class ModuleControl
         'daily_challenge' => ['title' => 'Daily Challenge', 'description' => 'Scenario library, daily scenarios, responses, discussions and saved scenarios.',
             'pages' => ['challenge'], 'paths' => [], 'ai' => ['scenario_review', 'daily_challenge_review', 'scenario_comment_review'], 'guest' => true],
         'newsroom' => ['title' => 'Newsroom', 'description' => 'Newsroom list, articles, reactions, bookmarks and comments.',
-            'pages' => ['newsroom'], 'paths' => [], 'ai' => [], 'guest' => true],
+            'pages' => ['newsroom'], 'paths' => ['/insights/*', '/pm-trends/*'], 'ai' => [], 'guest' => true],
         'events' => ['title' => 'Events', 'description' => 'Event listing, event details, registration and member-hosted events.',
             'pages' => ['events'], 'paths' => [], 'ai' => [], 'guest' => true],
         'community' => ['title' => 'Community', 'description' => 'Community feed, posts, comments, reactions and saved posts, including the feed on the member home.',
@@ -130,7 +130,10 @@ final class ModuleControl
     /** @return list<string> */
     public static function paths(string $key): array
     {
-        $paths = self::MODULES[$key]['paths'];
+        // When legacy Insights is retired, keep its existing redirects/404s instead
+        // of intercepting those routes. When enabled, both publication stores are
+        // governed by the same Newsroom visibility control (not Profile insights).
+        $paths = $key === 'newsroom' && ! config('insights.enabled') ? [] : self::MODULES[$key]['paths'];
         foreach (self::MODULES[$key]['pages'] as $page) {
             array_push($paths, ...PageVisibility::PAGES[$page][2]);
         }

@@ -7,9 +7,11 @@ const ai = name => read(`app/Domain/AI/Services/${name}.php`);
 test('membership resolves one indexed candidate query with paid precedence and one instant', () => {
     const code = read('app/Domain/Billing/Queries/CurrentMemberPlan.php');
     const resolver = code.slice(code.indexOf('private function resolve'), code.indexOf('public function dashboardCode'));
-    assert.match(resolver,/activePaidTerms\(\$now\)->where\('subscriptions.user_id'/);
-    assert.match(resolver,/activeComplimentaryGrants\(\$now\)->where\('user_id'/);
+    assert.match(resolver,/activePaidTerms\(\$now, true\)->where\('subscriptions.user_id'/);
+    assert.match(resolver,/activeComplimentaryGrants\(\$now, true\)->where\('user_id'/);
     assert.match(resolver,/0 AS priority/);
+    assert.match(resolver,/orderByRaw\('CASE WHEN starts_at <= \? THEN 0 ELSE 1 END', \[\$now\]\)/);
+    assert.match(resolver,/orderBy\('priority'\)->orderByDesc\('ends_at'\)->orderByDesc\('id'\)/);
     assert.match(resolver,/1 AS priority/);
     assert.match(resolver,/->unionAll\(\$complimentary\)/);
     assert.match(resolver,/useWritePdo\(\)->fromSub\(\$candidates/);

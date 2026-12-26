@@ -1,0 +1,14 @@
+✔ review shows saved catalog term and honest disabled provider, never offers a simulated outcome (55.181717ms)
+✔ status comes from the actual order and no grant/action is exposed (18.378374ms)
+✔ billing links respect mounted app and pagination; empty status is truthful (6.986815ms)
+✔ support question disclosures reference real member/guest destinations (5.273309ms)
+✔ membership shows real plan names, catalog prices and published comparison columns (80.459207ms)
+✔ configured paid checkout requires member confirmation; guest and admin-assignment terms cannot initiate it (19.874914ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1933.453929

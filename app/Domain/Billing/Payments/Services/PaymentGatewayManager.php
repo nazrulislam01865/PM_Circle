@@ -16,7 +16,7 @@ final class PaymentGatewayManager
         $selected = config('payments.provider');
         $provider ??= $selected;
         if (! in_array($provider, ['bkash', 'nagad', 'sslcommerz'], true)
-            || ($forCheckout && (\App\Domain\Billing\Policies\FreeRelease::active() || ! config('payments.enabled') || $provider !== $selected))) {
+            || ($forCheckout && (\App\Domain\Billing\Policies\FreeRelease::active() || ! config('payments.enabled') || ! config('payments.redirect_hosts', []) || $provider !== $selected))) {
             throw new PaymentFailure('PAYMENT_GATEWAY_NOT_CONFIGURED', 503);
         }
 

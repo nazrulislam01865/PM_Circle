@@ -1,0 +1,150 @@
+{
+  "manifestSha256": "14102eb424369d1346f3a69e3df1fbeb0de076c237fbd0a7dcad8ecfbe08bb10",
+  "checks": [
+    {
+      "name": "member scope catalogue",
+      "pass": true,
+      "detail": [
+        {
+          "code": "all",
+          "title": "All member AI combined"
+        },
+        {
+          "code": "group:pmp",
+          "title": "PMP / exam AI (combined)"
+        },
+        {
+          "code": "group:course",
+          "title": "Course AI (combined)"
+        },
+        {
+          "code": "group:resume",
+          "title": "Résumé AI (combined)"
+        },
+        {
+          "code": "pmp_explain",
+          "title": "PMP question explanations"
+        },
+        {
+          "code": "pmp_followup",
+          "title": "PMP follow-up tutoring"
+        },
+        {
+          "code": "scenario_review",
+          "title": "Scenario review"
+        },
+        {
+          "code": "daily_challenge_review",
+          "title": "Daily Challenge answer review"
+        },
+        {
+          "code": "scenario_comment_review",
+          "title": "Scenario comment review"
+        },
+        {
+          "code": "course_starting_point",
+          "title": "Find Your Starting Point"
+        },
+        {
+          "code": "ask_ai",
+          "title": "Ask AI"
+        },
+        {
+          "code": "lesson_ai_assistant",
+          "title": "Course AI Assistant"
+        },
+        {
+          "code": "interview_answer_review",
+          "title": "Interview answer review"
+        },
+        {
+          "code": "resume_analyze",
+          "title": "Résumé analysis"
+        },
+        {
+          "code": "resume_rewrite",
+          "title": "Résumé writing suggestions"
+        },
+        {
+          "code": "resume_extract",
+          "title": "Résumé extraction"
+        }
+      ]
+    },
+    {
+      "name": "saved policy",
+      "pass": true,
+      "detail": {
+        "scope": "group:pmp",
+        "period": "day",
+        "responses": 2,
+        "tokens": 3000
+      }
+    },
+    {
+      "name": "saved policy",
+      "pass": true,
+      "detail": {
+        "scope": "group:course",
+        "period": "week",
+        "responses": 4,
+        "tokens": 5000
+      }
+    },
+    {
+      "name": "saved policy",
+      "pass": true,
+      "detail": {
+        "scope": "daily_challenge_review",
+        "period": "month",
+        "responses": 3,
+        "tokens": 9000
+      }
+    },
+    {
+      "name": "reload retained policy",
+      "pass": true,
+      "detail": "group:pmp"
+    },
+    {
+      "name": "reload retained policy",
+      "pass": true,
+      "detail": "group:course"
+    },
+    {
+      "name": "reload retained policy",
+      "pass": true,
+      "detail": "daily_challenge_review"
+    },
+    {
+      "name": "All members contains both fixtures",
+      "pass": true,
+      "detail": true
+    },
+    {
+      "name": "New members excludes older fixture",
+      "pass": true,
+      "detail": true
+    },
+    {
+      "name": "saved policy",
+      "pass": true,
+      "detail": {
+        "scope": "group:pmp",
+        "period": "week",
+        "responses": 7,
+        "tokens": 7000
+      }
+    },
+    {
+      "name": "personal persisted independent of Free",
+      "pass": true,
+      "detail": true
+    },
+    {
+      "name": "uncaught browser errors",
+      "pass": true,
+      "detail": []
+    }
+  ]
+}

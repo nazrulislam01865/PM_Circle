@@ -38,7 +38,7 @@ final class AiManagementController extends Controller
         $data = $request->validate([
             'code' => ['required', Rule::in(array_keys(AiFeatureCatalog::FEATURES))],
             'enabled' => ['required', 'boolean'],
-            'min_plan' => ['required', Rule::in(['free', 'plus', 'pro', 'staff'])],
+            'min_plan' => ['required', Rule::in([...\App\Domain\AI\Services\AiAllowancePolicy::codes(), 'staff'])],
             'model' => ['required', Rule::in(app(\App\Domain\AI\Services\AiRuntimeSettings::class)->allowedModels())],
             'max_input_chars' => ['required', 'integer', 'between:100,20000'],
             'max_output_tokens' => ['required', 'integer', 'between:50,5000'],

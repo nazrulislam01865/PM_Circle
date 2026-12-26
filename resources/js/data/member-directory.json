@@ -118,6 +118,9 @@
     "previous": "Previous",
     "next": "Next",
     "share": "Share profile",
-    "link": "Profile link"
+    "link": "Public profile link",
+    "copyLink": "Copy link",
+    "copied": "Link copied.",
+    "copyManually": "Link selected. Use your browser or keyboard to copy it."
   }
 }

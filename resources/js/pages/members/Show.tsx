@@ -5,6 +5,7 @@ import { Share2 } from 'lucide-react';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { useState } from 'react';
 import { GrowthDialog } from '@/components/profile/GrowthDialog';
+import { ProfileShareDialog } from '@/components/profile/ProfileShareDialog';
 import { ProfileMediaPreview } from '@/components/profile/ProfileMediaPreview';
 import { ProfileOverviewSections } from '@/components/profile/ProfileOverviewSections';
 import { GrowthLayout } from '@/layouts/pm/GrowthLayout';
@@ -21,7 +22,7 @@ type Props = {
     member: Person; overview: {profile: Omit<ProfileData,'email'|'phone'>; visibleFields: string[]; featuredProjectId?: number | null};
     posts: { data: PostPreview[]; next_cursor:string|null; previous_cursor:string|null };
     activeTab:ProfileTab; following:boolean; isOwnProfile:boolean; canFollow:boolean; canInteract:boolean;
-    preview?:'owner'|'member'|'guest'|null; ownerRoute?:boolean; publicProfileAvailable?:boolean;
+    preview?:'owner'|'member'|'guest'|null; ownerRoute?:boolean; publicProfileUrl?:string|null;
     network?:{followers:number;following:number;people:Person[];kind:NetworkKind|null;page:number;more:boolean}|null;
     milestones?:{name:string}[]; suggestions?:Person[];
 };
@@ -30,7 +31,7 @@ const initials=(name:string)=>name.trim().split(/\s+/).slice(0,2).map(s=>s[0]).j
 const safeLink=(s:unknown)=>typeof s==='string' && /^https?:\/\//i.test(s) ? s : '';
 const text=(s:unknown)=>typeof s==='string'||typeof s==='number'?String(s):'';
 const h=(v:string)=>applicationUrl(v);
-export default function Show({copy,member,overview,posts,activeTab,following,isOwnProfile,canFollow,canInteract,preview,ownerRoute=false,publicProfileAvailable=true,network,milestones=[],suggestions=[]}:Props) {
+export default function Show({copy,member,overview,posts,activeTab,following,isOwnProfile,canFollow,canInteract,preview,ownerRoute=false,publicProfileUrl=null,network,milestones=[],suggestions=[]}:Props) {
     const profile=overview.profile, records=profile.editor_details?.records??{}, can=(key:string)=>overview.visibleFields.includes(key);
     const base='/members/'+member.id, editable=isOwnProfile&&(!preview||preview==='owner');
     const [share,setShare]=useState(false);
@@ -56,7 +57,8 @@ export default function Show({copy,member,overview,posts,activeTab,following,isO
     ];
     const compactFields = new Set(backgroundGroups.map(([,key])=>key));
     const previousDetails = overview.visibleFields.filter(key=>!compactFields.has(key));
-    const location=profile.editor_details?.compact?.display_location??[profile.city,profile.country].filter(Boolean).join(', ');
+    const profession=profile.role?.trim() || profile.headline?.trim();
+    const location=profile.editor_details?.compact?.display_location?.trim() || [profile.city,profile.country].filter(Boolean).join(', ');
     return <GrowthLayout><Head title={member.name+' · PMwaypoint'}/>
         <section className={'wrap section growth-profile'+(isOwnProfile?' growth-profile--owner':'')}>
             {!isOwnProfile&&<Link className="link growth-member-directory-link" href={h('/members')}>{copy.profileHeader.directory}</Link>}
@@ -64,8 +66,8 @@ export default function Show({copy,member,overview,posts,activeTab,following,isO
                 <div className="between"><span className="avatar big"><ProfileMediaPreview src={profile.avatar_path} fallback={initials(member.name)}/></span>
                 <div className="row growth-profile-actions">{editable?<><Link href={h('/settings/profile?tab=edit')} className="btn outline">{copy.profileHeader.edit}</Link><Link href={h('/dashboard?growth=overview')} className="btn">{copy.profileHeader.growth}</Link>{available('/dashboard/resume-assistant')&&<Link href={h('/dashboard/resume-assistant')} className="btn outline">{copy.profileHeader.resume}</Link>}</>:
                 !isOwnProfile&&(canFollow||following)&&<button className="btn" onClick={()=>canInteract?router.visit(h(base+'/follow'),{method:following?'delete':'post',preserveScroll:true}):router.visit(h('/login'))}>{following?copy.profileHeader.following:copy.profileHeader.follow}</button>}
-                {publicProfileAvailable&&available(base)&&<button type="button" className="icon" aria-label={copy.profileHeader.share} onClick={()=>setShare(true)}><Share2 size={18}/></button>}</div></div>
-                <h1>{profile.name}</h1>{(profile.headline||profile.role)&&<h3>{profile.headline||profile.role}</h3>}{location&&<p>{location}</p>}{can('availability')&&profile.open_to_opportunities&&<span className="tag green">{copy.profileHeader.opportunity}</span>}
+                {publicProfileUrl&&available(base)&&<button type="button" className="icon" aria-label={copy.profileHeader.share} onClick={()=>setShare(true)}><Share2 size={18}/></button>}</div></div>
+                <div className="profile-identity"><h1>{profile.name}</h1>{profession&&<p className="profile-profession">{profession}</p>}{location&&<p className="profile-location">{location}</p>}</div>
                 {network&&<div className="row growth-profile-network">{(['followers','following'] as const).map(k=><Link key={k} className="link" href={link(activeTab,{network:k})} preserveScroll>{network[k]} {k}</Link>)}</div>}
             </div></div>
             <nav className="tabs" aria-label={copy.profileHeader.profileSections}>{tabKeys.map(key=><Link key={key} className={activeTab===key?'active':''} aria-current={activeTab===key?'page':undefined} href={link(key)}>{copy.profileHeader[key]}</Link>)}</nav>
@@ -89,6 +91,6 @@ export default function Show({copy,member,overview,posts,activeTab,following,isO
                 {available(base)&&available('/members')&&<section className="card"><h3>{copy.profileSidebar.people}</h3>{suggestions.length?suggestions.map(person):<Link className="link" href={h('/members')}>{copy.profileSidebar.find}</Link>}</section>}
             </aside></div>
             {network?.kind&&<GrowthDialog heading={network.kind==='followers'?copy.profileDialogs.followers:copy.profileDialogs.following} close={()=>router.visit(link(),{preserveScroll:true})}>{network.people.length?network.people.map(person):<p>{copy.profileDialogs.empty}</p>}<div className="row">{network.page>1&&<Link href={link(activeTab,{network:network.kind,network_page:String(network.page-1)})}>{copy.profileDialogs.previous}</Link>}{network.more&&<Link href={link(activeTab,{network:network.kind,network_page:String(network.page+1)})}>{copy.profileDialogs.next}</Link>}</div></GrowthDialog>}
-            {share&&publicProfileAvailable&&available(base)&&<GrowthDialog heading={copy.profileDialogs.share} close={()=>setShare(false)}><label>{copy.profileDialogs.link}<input type="text" readOnly onFocus={e=>e.target.select()} value={new URL(h(base),window.location.origin).href}/></label></GrowthDialog>}
+            {share&&publicProfileUrl&&available(base)&&<ProfileShareDialog copy={copy.profileDialogs} href={new URL(publicProfileUrl,window.location.origin).href} close={()=>setShare(false)}/>}
         </section></GrowthLayout>;
 }

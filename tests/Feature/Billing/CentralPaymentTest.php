@@ -2,39 +2,14 @@
 
 namespace Tests\Feature\Billing;
 
-use App\Domain\Billing\Payments\Contracts\PaymentGateway;
+use Tests\Support\FakeMerchantGateway;
 use App\Domain\Billing\Queries\ModuleAccess;
-use App\Domain\Billing\Payments\DTO\CheckoutSession;
 use App\Domain\Billing\Payments\DTO\VerifiedPayment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
-
-final class FakeMerchantGateway implements PaymentGateway
-{
-    public ?VerifiedPayment $receipt = null;
-    public int $starts = 0;
-
-    public function __construct(private readonly string $merchant = 'bkash') {}
-
-    public function provider(): string { return $this->merchant; }
-
-    public function start(object $order): CheckoutSession
-    {
-        $this->starts++;
-        return new CheckoutSession('https://merchant-test.example/checkout/'.$order->uuid, 'session-'.$order->uuid);
-    }
-
-    public function verify(string $payload, array $headers): VerifiedPayment
-    {
-        if ($this->receipt === null) {
-            throw new \App\Domain\Billing\Payments\PaymentFailure('UNVERIFIED_PAYMENT', 403);
-        }
-        return $this->receipt;
-    }
-}
 
 final class CentralPaymentTest extends TestCase
 {

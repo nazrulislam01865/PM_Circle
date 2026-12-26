@@ -18,6 +18,7 @@ final class PublicContactTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->withoutVite();
         config()->set('contact.support_email', 'support-test@example.invalid');
         config()->set('contact.recaptcha.site_key', 'example-public-site-key');
         config()->set('contact.recaptcha.secret_key', 'example-private-secret-key');
@@ -45,14 +46,15 @@ final class PublicContactTest extends TestCase
 
     public function test_guests_can_open_contact_page_without_authentication(): void
     {
-        $this->get('/contact')->assertOk()
+        $this->get(route('contact'))->assertRedirect(route('help-center'));
+        $this->get(route('help-center'))->assertOk()
             ->assertSee('example-public-site-key')
             ->assertDontSee('example-private-secret-key');
     }
 
     public function test_contact_message_requires_validation_and_email_confirmation(): void
     {
-        $this->post('/contact', ['email' => 'not-an-email'])
+        $this->post(route('contact.submit'), ['email' => 'not-an-email'])
             ->assertSessionHasErrors(['name', 'email', 'topic', 'subject', 'message', 'recaptcha_token']);
 
         Http::assertNothingSent();
@@ -61,11 +63,11 @@ final class PublicContactTest extends TestCase
         Http::fake([
             'https://www.google.com/recaptcha/api/siteverify' => Http::response([
                 'success' => true,
-                'hostname' => 'localhost',
+                'hostname' => parse_url(route('contact.submit'), PHP_URL_HOST),
             ]),
         ]);
 
-        $this->post('/contact', $this->validContact())->assertRedirect(route('contact'));
+        $this->post(route('contact.submit'), $this->validContact())->assertRedirect(route('help-center'));
 
         Http::assertSent(function ($request): bool {
             return $request->url() === 'https://www.google.com/recaptcha/api/siteverify'
@@ -74,6 +76,7 @@ final class PublicContactTest extends TestCase
         });
         Mail::assertSent(ContactConfirmationLink::class, 1);
         Mail::assertNotSent(ContactSupportMessage::class);
+        $this->assertDatabaseCount('verified_guest_support_messages', 0);
 
         $confirmationUrl = null;
         Mail::assertSent(ContactConfirmationLink::class, function (ContactConfirmationLink $message) use (&$confirmationUrl): bool {
@@ -81,10 +84,18 @@ final class PublicContactTest extends TestCase
             return true;
         });
         $this->assertNotNull($confirmationUrl);
-        $this->get($confirmationUrl)->assertRedirect(route('contact'));
+        $this->get($confirmationUrl)->assertRedirect(route('help-center'));
         Mail::assertSent(ContactSupportMessage::class, 1);
-        $this->get($confirmationUrl)->assertRedirect(route('contact'));
+        $this->get($confirmationUrl)->assertRedirect(route('help-center'));
         Mail::assertSent(ContactSupportMessage::class, 1);
+        $this->assertDatabaseCount('verified_guest_support_messages', 1);
+        $this->assertDatabaseHas('verified_guest_support_messages', ['email' => 'visitor@example.invalid', 'subject' => 'Exam question support']);
+        $this->get(route('help-center'))->assertDontSee('visitor@example.invalid');
+        $member = \App\Models\User::factory()->create(['status' => 'active', 'email_verified_at' => now(), 'onboarding_step' => 3]);
+        $this->actingAs($member)->get(route('admin.support.index'))->assertForbidden();
+        $this->get(route('contact'))->assertRedirect(route('support.create'));
+        $admin = \App\Models\User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now(), 'onboarding_step' => 3]);
+        $this->actingAs($admin)->get(route('admin.support.index'))->assertInertia(fn ($p) => $p->where('guestMessages.data.0.email', 'visitor@example.invalid'));
     }
 
     public function test_failed_captcha_does_not_send_contact_confirmation(): void
@@ -96,7 +107,7 @@ final class PublicContactTest extends TestCase
             ]),
         ]);
 
-        $this->post('/contact', $this->validContact())->assertSessionHasErrors('recaptcha_token');
+        $this->post(route('contact.submit'), $this->validContact())->assertSessionHasErrors('recaptcha_token');
         Mail::assertNotSent(ContactConfirmationLink::class);
         Mail::assertNotSent(ContactSupportMessage::class);
     }
@@ -110,7 +121,7 @@ final class PublicContactTest extends TestCase
             ]),
         ]);
 
-        $this->post('/contact', $this->validContact())->assertSessionHasErrors('recaptcha_token');
+        $this->post(route('contact.submit'), $this->validContact())->assertSessionHasErrors('recaptcha_token');
         Mail::assertNotSent(ContactConfirmationLink::class);
     }
 
@@ -120,7 +131,7 @@ final class PublicContactTest extends TestCase
             'https://www.google.com/recaptcha/api/siteverify' => Http::response([], 503),
         ]);
 
-        $this->post('/contact', $this->validContact())->assertSessionHasErrors('recaptcha_token');
+        $this->post(route('contact.submit'), $this->validContact())->assertSessionHasErrors('recaptcha_token');
         Mail::assertNotSent(ContactConfirmationLink::class);
     }
 
@@ -128,7 +139,7 @@ final class PublicContactTest extends TestCase
     {
         config()->set('contact.recaptcha.secret_key', null);
 
-        $this->post('/contact', $this->validContact())->assertSessionHasErrors('recaptcha_token');
+        $this->post(route('contact.submit'), $this->validContact())->assertSessionHasErrors('recaptcha_token');
         Http::assertNothingSent();
         Mail::assertNotSent(ContactConfirmationLink::class);
     }
@@ -142,14 +153,14 @@ final class PublicContactTest extends TestCase
         Http::fake([
             'https://www.google.com/recaptcha/api/siteverify' => Http::response([
                 'success' => true,
-                'hostname' => 'localhost',
+                'hostname' => parse_url(route('contact.submit'), PHP_URL_HOST),
             ]),
             'https://api.e2a.dev/v1/agents/*/messages' => Http::response([
                 'status' => 'sent',
             ], 200),
         ]);
 
-        $this->post('/contact', $this->validContact())->assertRedirect(route('contact'));
+        $this->post(route('contact.submit'), $this->validContact())->assertRedirect(route('help-center'));
 
         Http::assertSent(fn ($request): bool => str_contains($request->url(), '/agents/')
             && str_ends_with($request->url(), '/messages')
@@ -161,8 +172,8 @@ final class PublicContactTest extends TestCase
     public function test_expired_or_tampered_confirmation_does_not_deliver(): void
     {
         $bad = URL::temporarySignedRoute('contact.confirm', now()->addMinutes(10), ['token' => str_repeat('x', 64)]);
-        $this->get($bad)->assertRedirect(route('contact'));
+        $this->get($bad)->assertRedirect(route('help-center'));
         Mail::assertNotSent(ContactSupportMessage::class);
-        $this->get('/contact/confirm/'.str_repeat('x', 64).'?signature=invalid')->assertForbidden();
+        $this->get(route('contact.confirm', ['token' => str_repeat('x', 64)]).'?signature=invalid')->assertForbidden();
     }
 }

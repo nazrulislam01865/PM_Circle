@@ -11,7 +11,9 @@ final class SiteBranding
 {
     public const KEY = 'site_branding';
 
-    private const CACHE_KEY = 'pmwaypoint:site-branding:v4';
+    public const ASSET_FIELDS = ['logo', 'favicon', 'footer_logo', 'login_artwork', 'signup_artwork'];
+
+    private const CACHE_KEY = 'pmwaypoint:site-branding:v5';
 
     public const NAME = 'PMwaypoint';
 
@@ -27,6 +29,8 @@ final class SiteBranding
                 'logo_url' => self::url($content['logo_path'] ?? null, '/images/branding/pmwaypoint.png'),
                 'footer_logo_url' => $footerLogo,
                 'custom_footer_logo' => $footerLogo !== '',
+                'login_artwork_url' => self::url($content['login_artwork_path'] ?? null, ''),
+                'signup_artwork_url' => self::url($content['signup_artwork_path'] ?? null, ''),
                 'favicon_url' => self::url($content['favicon_path'] ?? null, '/favicon.svg?v=pmwaypoint-1'),
                 'apple_icon_url' => self::url($content['favicon_path'] ?? null, '/apple-touch-icon.png?v=pmwaypoint-1'),
                 // An uploaded logo is complete artwork, never a symbol plus generated copy.

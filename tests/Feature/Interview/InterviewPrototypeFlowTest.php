@@ -48,10 +48,26 @@ final class InterviewPrototypeFlowTest extends TestCase
         $this->assertDatabaseCount('interview_sessions', 1);
     }
 
+    public function test_incomplete_job_and_missing_or_expired_preview_do_not_start_practice(): void
+    {
+        $member = $this->member();
+        $this->actingAs($member);
+        foreach (['preview', 'start'] as $stage) {
+            $this->postJson('/interview-preparation/'.$stage, array_replace($this->payload(), ['jd' => '   ']))->assertUnprocessable()->assertJsonValidationErrors('jd');
+        }
+        $this->postJson('/interview-preparation/start', $this->payload())->assertUnprocessable()->assertJsonValidationErrors('draft');
+        $draft = $this->postJson('/interview-preparation/preview', $this->payload())->assertOk()->json('draft');
+        $this->travel(31)->minutes();
+        $this->postJson('/interview-preparation/start', $this->payload() + ['draft' => $draft])->assertUnprocessable()->assertJsonValidationErrors('draft');
+        $this->assertDatabaseCount('interview_sessions', 0);
+        $this->assertDatabaseCount('interview_ai_usage', 0);
+    }
+
     public function test_evaluation_skip_completion_and_ownership(): void
     {
         $member = $this->member();
-        $this->actingAs($member)->post('/interview-preparation/start', $this->payload())->assertRedirect();
+        $draft = $this->actingAs($member)->postJson('/interview-preparation/preview', $this->payload())->assertOk()->json('draft');
+        $this->post('/interview-preparation/start', $this->payload() + ['draft' => $draft])->assertSessionHasNoErrors()->assertRedirect();
         $id = DB::table('interview_sessions')->where('user_id', $member->id)->value('id');
         $url = '/interview-preparation/sessions/'.$id;
         $this->postJson($url.'/finish')->assertUnprocessable();
@@ -63,9 +79,16 @@ final class InterviewPrototypeFlowTest extends TestCase
         $this->postJson($url.'/finish')->assertUnprocessable();
         $this->postJson($url.'/answer', ['position' => 1, 'mode' => 'type', 'skip' => true])->assertUnprocessable();
         $this->postJson($url.'/answer', ['position' => 0, 'mode' => 'type', 'skip' => true])->assertOk();
+        $this->travel(2)->minutes(); // A real session spans multiple throttle windows.
         for ($i = 1; $i < 5; $i++) {
             $this->postJson($url.'/answer', ['position' => $i, 'mode' => 'type', 'skip' => true])->assertOk()->assertJsonPath('answer.status', 'skipped')->assertJsonPath('answer.score', 0);
         }
+        $this->travel(2)->minutes();
+        // Revisiting an earlier answer must not let an already-saved later position jump the gate.
+        $this->postJson($url.'/answer', ['position' => 0, 'mode' => 'type', 'answer' => 'I revisited the release plan.'])->assertOk()->assertJsonPath('answer.status', 'submitted');
+        $this->postJson($url.'/answer', ['position' => 1, 'mode' => 'type', 'skip' => true])->assertUnprocessable()->assertJsonValidationErrors('answer');
+        $this->postJson($url.'/finish')->assertUnprocessable();
+        $this->postJson($url.'/answer', ['position' => 0, 'mode' => 'type', 'skip' => true])->assertOk();
         $this->postJson($url.'/finish')->assertOk();
         $this->assertDatabaseHas('interview_sessions', ['id' => $id, 'status' => 'completed', 'overall_score' => null]);
         $this->assertDatabaseCount('interview_ai_usage', 0);

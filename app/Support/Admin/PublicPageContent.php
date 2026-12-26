@@ -15,7 +15,7 @@ final class PublicPageContent
         'launch-content' => ['title' => 'Coming Soon page sections', 'href' => '/coming-soon'],
         'simulator-catalog' => ['title' => 'Exam simulator catalogue sections', 'href' => '/simulators'],
         'simulator-previews' => ['title' => 'Exam simulator preview sections', 'href' => '/simulators/project'],
-        'help-guides' => ['title' => 'Help guide sections', 'href' => '/help-center'],
+        'help-guides' => ['title' => 'Help guide sections', 'href' => '/help-center?view=guides'],
         'explore-menu' => ['title' => 'Explore menu content', 'href' => '/'],
         'daily-challenge' => ['title' => 'Daily Challenge page control', 'href' => '/daily-challenge'],
         'newsroom' => ['title' => 'Newsroom page control', 'href' => '/newsroom'],
@@ -26,7 +26,7 @@ final class PublicPageContent
         'policy-centre' => ['title' => 'Policy Centre control', 'href' => '/terms?view=policies'],
         'browser-data' => ['title' => 'Cookies & local data control', 'href' => '/terms?view=browser-data'],
         'how-to-purchase' => ['title' => 'Payments page control', 'href' => '/how-to-purchase'],
-        'public-support' => ['title' => 'Public Help & Complaints control', 'href' => '/contact?view=support'],
+        'public-support' => ['title' => 'Public Help & Complaints control', 'href' => '/help-center'],
     ];
 
     public static function editorPages(): array
@@ -124,11 +124,17 @@ final class PublicPageContent
         $published = app(ModuleAccess::class)->published();
         $freeLaunch = FreeRelease::active();
         $features = array_column(ModuleAccess::definitions(), null, 'name');
+        $custom = \App\Models\Plan::query()->whereNotIn('code', ModuleAccess::LEGACY_CODES)
+            ->whereNotNull('first_published_at')->where('active',true)->where('signup_visible',true)->pluck('code')->all();
         // The editable page predates two policy label changes. Resolve the legacy
         // defaults, but leave truly custom rows and labels under the editor's control.
         $aliases = ['Included AI tokens' => 'Included AI credits', 'Career Trends' => 'Newsroom'];
         foreach (['community','learning','exams','career','ai-support'] as $section) {
             foreach ($content[$section]['rows'] as &$row) {
+                // Only approved public plans may leave the server, including in Inertia JSON.
+                $cells = array_intersect_key((array)($row['plan_values'] ?? []), array_flip($custom));
+                if ($cells === []) unset($row['plan_values']);
+                else $row['plan_values'] = $cells;
                 $label = $row['label'];
                 $feature = $features[$aliases[$label] ?? $label] ?? null;
                 if (! $feature) continue;
@@ -142,6 +148,17 @@ final class PublicPageContent
                         'options' => $value === [] ? 'Not Included' : implode(' + ', array_map(fn ($i) => $feature['options'][$i], $value)),
                         default => $value ? $feature['options'][0] : 'Not Included',
                     };
+                }
+                foreach ($custom as $plan) {
+                    // Known capability rows always use the published matrix, never editorial claims.
+                    $value = $published[$key][$plan] ?? ModuleAccess::unsetValue($feature['kind']);
+                    $cell = match ($feature['kind']) {
+                        'number' => 'Set by the administrator',
+                        'options' => $value === [] ? 'Not Included' : implode(' + ',array_map(fn($i) => $feature['options'][$i], $value)),
+                        default => $value ? $feature['options'][0] : 'Not Included',
+                    };
+                    if ($freeLaunch && (($key === 'refill') || (str_starts_with($key, 'exam_') && ! FreeRelease::permits($plan,'release_pmp')))) $cell = 'Not Included';
+                    $row['plan_values'][$plan] = $cell;
                 }
                 if (! $freeLaunch) continue;
                 // The public comparison is not a grant. No prospective credit totals

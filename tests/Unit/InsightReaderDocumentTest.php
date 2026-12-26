@@ -7,6 +7,15 @@ use PHPUnit\Framework\TestCase;
 
 final class InsightReaderDocumentTest extends TestCase
 {
+    public function test_pie_requires_a_complete_nonnegative_composition(): void
+    {
+        self::assertTrue(InsightReaderDocument::validPie([['A', 42], ['B', 58]], '%'));
+        self::assertFalse(InsightReaderDocument::validPie([['A', 42], ['B', 17]], '%'));
+        self::assertFalse(InsightReaderDocument::validPie([['A', -1], ['B', 101]], '%'));
+        self::assertFalse(InsightReaderDocument::validPie([['A', 42], ['A', 58]], '%'));
+        self::assertFalse(InsightReaderDocument::validPie([['A', 42], ['B', 58]], 'count'));
+    }
+
     public function test_ai_sections_keep_order_and_verified_source_ids(): void
     {
         $sources = [['id' => 'S12', 'url' => 'https://example.org/report', 'publisher' => 'Example', 'title' => 'Report', 'published_date' => '2026-12-01']];

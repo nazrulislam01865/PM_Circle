@@ -1,0 +1,100 @@
+{
+  "results": [
+    {
+      "name": "390 login responds",
+      "pass": true,
+      "detail": {
+        "url": "http://127.0.0.1:8877/login",
+        "status": 200
+      }
+    },
+    {
+      "name": "390 login no horizontal overflow",
+      "pass": true,
+      "detail": {
+        "viewport": 390,
+        "scroll": 390
+      }
+    },
+    {
+      "name": "390 normal sign-in lands in Home",
+      "pass": true,
+      "detail": "http://127.0.0.1:8877/dashboard"
+    },
+    {
+      "name": "390 redesigned profile responds",
+      "pass": true,
+      "detail": {
+        "url": "http://127.0.0.1:8877/settings/profile?view=owner",
+        "status": 200
+      }
+    },
+    {
+      "name": "390 redesigned profile no horizontal overflow",
+      "pass": true,
+      "detail": {
+        "viewport": 390,
+        "scroll": 390
+      }
+    },
+    {
+      "name": "390 new profile name rendered",
+      "pass": true
+    },
+    {
+      "name": "390 no availability badge",
+      "pass": true
+    },
+    {
+      "name": "1440 login responds",
+      "pass": true,
+      "detail": {
+        "url": "http://127.0.0.1:8877/login",
+        "status": 200
+      }
+    },
+    {
+      "name": "1440 login no horizontal overflow",
+      "pass": true,
+      "detail": {
+        "viewport": 1440,
+        "scroll": 1440
+      }
+    },
+    {
+      "name": "1440 normal sign-in lands in Home",
+      "pass": true,
+      "detail": "http://127.0.0.1:8877/dashboard"
+    },
+    {
+      "name": "1440 redesigned profile responds",
+      "pass": true,
+      "detail": {
+        "url": "http://127.0.0.1:8877/settings/profile?view=owner",
+        "status": 200
+      }
+    },
+    {
+      "name": "1440 redesigned profile no horizontal overflow",
+      "pass": true,
+      "detail": {
+        "viewport": 1440,
+        "scroll": 1440
+      }
+    },
+    {
+      "name": "1440 new profile name rendered",
+      "pass": true
+    },
+    {
+      "name": "1440 no availability badge",
+      "pass": true
+    },
+    {
+      "name": "No uncaught browser errors",
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "errors": []
+}

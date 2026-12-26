@@ -1,0 +1,8 @@
+{
+  "zero payment_orders": true,
+  "zero payment_events": true,
+  "exactly 3 preserved terms": true,
+  "current/next purchased dates contiguous": true,
+  "other member unchanged": true,
+  "one confirmed term-end event": true
+}

@@ -1,6 +1,8 @@
 :root {
     --pmw-primary: #5535d4; /* Electric Violet */
     --pmw-accent: #40dcc0; /* Fresh Mint */
+    /* Interaction focus is independent of decorative/semantic mint. */
+    --pmw-focus: var(--pmw-primary);
     --pmw-ink: #211d35; /* Deep Ink */
     --pmw-surface: #f8f7fc; /* Soft Lavender */
     --pmw-white: #ffffff;

@@ -159,7 +159,7 @@ export function MemberHomeHeader({ dashboard, active, actions, brandHref, joinLa
                     <Link href={applicationUrl("/dashboard/features/career")} onClick={closeOnVisit}><BookOpen aria-hidden="true"/>Career Tools</Link>
                     <Link href={applicationUrl("/newsroom")} onClick={closeOnVisit}><Newspaper aria-hidden="true"/>Newsroom</Link>
                     <Link href={applicationUrl("/help-center")} onClick={closeOnVisit}><CircleHelp aria-hidden="true"/>Help Center</Link>
-                    <Link href={applicationUrl("/contact")} onClick={closeOnVisit}><Mail aria-hidden="true"/>Contact Us</Link>
+                    {isMember && <Link href={applicationUrl("/help-center/contact")} onClick={closeOnVisit}><Mail aria-hidden="true"/>Contact support</Link>}
                 </div>
             </nav>
             {isMember && <div className="pm-member-home-header-actions">{actions ?? <DashboardHeader name={name} avatar={avatar} isDemo={isDemo} compact />}</div>}
@@ -174,7 +174,7 @@ export function MemberHomeHeader({ dashboard, active, actions, brandHref, joinLa
                     <Link href={applicationUrl("/dashboard/features/career")} onClick={Link === 'a' ? undefined : closeDropdown}><BookOpen aria-hidden="true"/>Career Tools</Link>
                     <Link href={applicationUrl("/newsroom")} onClick={Link === 'a' ? undefined : closeDropdown}><Newspaper aria-hidden="true"/>Newsroom</Link>
                     <Link href={applicationUrl("/help-center")} onClick={Link === 'a' ? undefined : closeDropdown}><CircleHelp aria-hidden="true"/>Help Center</Link>
-                    <Link href={applicationUrl("/contact")} onClick={Link === 'a' ? undefined : closeDropdown}><Mail aria-hidden="true"/>Contact Us</Link>
+                    {isMember && <Link href={applicationUrl("/help-center/contact")} onClick={Link === 'a' ? undefined : closeDropdown}><Mail aria-hidden="true"/>Contact support</Link>}
                 </div>
             </details>
             <button type="button" className="pm-member-home-menu-toggle" aria-label={mobileOpen ? 'Close navigation' : 'Open navigation'} aria-controls="pm-member-home-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(value => !value)}>

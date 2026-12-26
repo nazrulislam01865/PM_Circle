@@ -1,0 +1,27 @@
+{
+  "baseline": {
+    "tests": 1551,
+    "pass": 1117,
+    "fail": 434,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "candidate": {
+    "tests": 1555,
+    "pass": 1121,
+    "fail": 434,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "missing_test_names": [],
+  "added_test_names": [
+    "normal module dropdown is ordered by member-facing areas and advanced retains every exact key",
+    "only server-advertised module choices are shown and an unfamiliar key remains editable under advanced",
+    "both modes use the shared admin dropdown, preserve keys and list saved rules with direct edit actions",
+    "editorial routing and module authorization remain separate and permission guarded"
+  ],
+  "new_failing_tests": [],
+  "resolved_failures": []
+}

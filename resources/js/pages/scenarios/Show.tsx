@@ -100,7 +100,7 @@ function WallCard({
     // Replies always attach to the top-level response (item.id); replying to a reply mentions its author.
     const composer = (target: WallItem) =>
         canReact && replyTo?.id === target.id ? (
-            <CommentComposer key={target.id} compact parentId={item.id} allowMedia={false} maxLength={1000000}
+            <CommentComposer key={target.id} compact parentId={item.id} allowMedia={false} maxLength={10000} unicodeLimit
                 avatarName={member?.name ?? 'Member'} avatarSrc={member?.avatar_path} canInteract onJoin={onJoin} onCancel={() => setReplyTo(null)}
                 replyToName={target.visibility === 'anonymous' ? undefined : target.user?.name}
                 replyToUserId={target.visibility === 'anonymous' ? undefined : target.user?.id}
@@ -125,9 +125,9 @@ function WallCard({
                 authorRole={anon ? null : item.user?.profile?.role}
                 createdAt={item.created_at} body={item.body} mentions={item.mentions}
                 menu={mine && <ContentActionMenu kind="answer" endpoint={'/scenarios/' + scenario.id + '/responses/' + item.id} isOwner onDeleted={refresh} />}>
-                <CommentEngagementActions endpoint={`/scenarios/${scenario.id}/responses/${item.id}/reactions`}
+                {item.visibility === 'private' ? <small>Only me</small> : <CommentEngagementActions endpoint={`/scenarios/${scenario.id}/responses/${item.id}/reactions`}
                     initial={item.reactions?.[0]?.type ?? null} total={item.reactions_count ?? 0} canInteract={canReact}
-                    onJoin={onJoin} onReply={() => replyToItem(item)} replying={replyTo?.id === item.id} showReply={canReact} />
+                    onJoin={onJoin} onReply={() => replyToItem(item)} replying={replyTo?.id === item.id} showReply={canReact} />}
                 {composer(item)}
             </GrowthCommentFrame>
             {item.replies?.map((r) => {
@@ -195,7 +195,7 @@ export default function Show({
         }, 8000);
         return () => window.clearInterval(id);
     }, [ownAnswer?.id, ownAnswer?.ai_review_status]);
-    const wall = responses.data.filter((r) => r.visibility !== 'private');
+    const wall = responses.data; // Private follow-ups are included by the server for their author only.
     // Published generated challenges store the approved learner prompt as their final paragraph.
     const situation = scenario.situation
         .split(/\n\s*\n/)
@@ -283,6 +283,10 @@ export default function Show({
                     )}
                 </div>
             </article>
+            <div className="card mintcard">
+                <h3>{content.detail.takeawayTitle}</h3>
+                <p>{scenario.summary}</p>
+            </div>
             <h2>{content.response.title}</h2>
             {ownAnswer ? (
                 <>
@@ -300,6 +304,9 @@ export default function Show({
                         <p className="gc-body">{ownAnswer.body}</p>
                     </div>
                     <GrowthAssessment answer={ownAnswer} />
+                    {canRespond && <GrowthResponseForm key={`followup-${scenario.id}`} scenarioId={scenario.id}
+                        draft={null} reviewAvailable={false} followUp defaultVisibility={ownAnswer.visibility ?? 'public'}
+                        avatarName={auth.user?.name ?? 'Member'} avatarSrc={auth.user?.avatar_path} />}
                 </>
             ) : canRespond ? (
                 <GrowthResponseForm
@@ -330,10 +337,6 @@ export default function Show({
                     )}
                 </div>
             )}
-            <div className="card mintcard">
-                <h3>{content.detail.takeawayTitle}</h3>
-                <p>{scenario.summary}</p>
-            </div>
             <CommunityDiscussionSection id="scenario-responses" title={content.discussion.title}
                 count={ownAnswer || wall.length ? <>{responses.total ?? wall.length} {content.discussion.countLabel}</> : undefined}>
             {ownAnswer || wall.length ? (

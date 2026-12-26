@@ -38,6 +38,7 @@ type Feature = {
     max_output_tokens: number;
 };
 type Props = {
+    lessonPlanChoices?: {value:string;label:string}[];
     feature: Feature | null;
     connection: Connection;
     gatewayEnabled: boolean;
@@ -295,6 +296,7 @@ export default function CourseAssistantSettings({
     feature,
     connection,
     gatewayEnabled,
+    lessonPlanChoices = [],
     courseGeneration = null,
 }: Props) {
     const { can } = useAdminAccess();
@@ -429,12 +431,9 @@ export default function CourseAssistantSettings({
                             </div>
                             <AdminChoice
                                 id="course-ai-membership"
-                                label="Minimum membership"
+                                label="Eligible membership policy"
                                 value={form.data.min_plan}
-                                options={[
-                                    { value: 'plus', label: 'Plus and Pro' },
-                                    { value: 'pro', label: 'Pro only' },
-                                ]}
+                                options={lessonPlanChoices}
                                 disabled={disabled}
                                 onChange={(value) =>
                                     form.setData('min_plan', value)

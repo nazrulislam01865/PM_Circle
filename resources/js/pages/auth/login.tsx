@@ -58,7 +58,7 @@ export default function Login({ status, canResetPassword, googleAuthEnabled = fa
         catch (reason) { setError(reason instanceof Error ? reason.message : 'Unable to restart login.'); }
         finally { setBusy(false); }
     }
-    return <AuthPageFrame className="pm-signup pm-login-v8" headerPrompt="Already a member?" headerLinkHref="/login" headerLinkLabel="Log in">
+    return <AuthPageFrame artworkSlot="login" className="pm-signup pm-login-v8" headerPrompt="Already a member?" headerLinkHref="/login" headerLinkLabel="Log in">
         <Head title="Log in"/>
         <section className="pm-auth-card signup-card">
             <AuthIntro title={challenge ? 'Verify your login' : 'Welcome back'} subtitle={challenge ? 'Enter the six-digit code to sign in securely.' : 'Log in to your PMwaypoint account.'} icon={challenge ? ShieldCheck : LockKeyhole}/>

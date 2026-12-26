@@ -8,12 +8,12 @@ export default function GrowthProfileSetup(props:Props) {return <Step key={props
 function Step({step,value,topics,contact}:Props) {
     const form=useForm<{step:number;value:string;phone?:string;timezone?:string}>({step,value:step===3 && !topics.includes(value)?'':value});
     const title=['Tell us about yourself','Your career','What interests you?','Ready to grow'][step-1];
-    const workspace=applicationUrl('/dashboard?growth=overview');
+    const workspace=applicationUrl('/dashboard');
     return <GrowthLayout mainClassName="reader pm-setup"><Head title={title}/><div className="card">
         <div className="between"><small>Optional setup · {step} of 4</small><Link className="link" href={workspace}>Skip for now</Link></div>
         <div className="bar" role="progressbar" aria-label="Optional setup" aria-valuenow={step} aria-valuemin={0} aria-valuemax={4}><i style={{width:step*25+'%'}}/></div>
         <div className="spacer"/><h2>{title}</h2><div className="spacer"/>
-        {step===4?<div className="stack"><p>You can update your profile anytime. Start with a challenge or explore your community.</p><Link className="btn" href={workspace}>Open My Growth</Link></div>:
+        {step===4?<div className="stack"><p>You can update your profile anytime. Start with a challenge or explore your community.</p><Link className="btn" href={workspace}>Open Home</Link></div>:
         <form className="stack" noValidate onSubmit={e=>{e.preventDefault();form.clearErrors();
             if(step===1){const fields=new FormData(e.currentTarget);const phone=String(fields.get('phone')??'');const problem=phoneProblem(phone);
                 if(!form.data.value.trim()||problem){form.setError({...(!form.data.value.trim()?{value:'Enter your name.'}:{}),...(problem?{phone:problem}:{})});return;}

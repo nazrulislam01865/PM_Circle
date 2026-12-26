@@ -1,4 +1,5 @@
 import { GrowthProfileEditor } from '@/components/profile/GrowthProfileEditor';
+import { PlanBadge } from '@/components/pm/PlanBadge';
 import { applicationUrl } from '@/lib/application-url';
 import { imageUploadGuidance } from '@/components/pm/imageUploadGuidance';
 import { LatestBadgeCards } from '@/components/achievements/AchievementCards';
@@ -20,7 +21,6 @@ import {
     FileText,
     MapPin,
     ImagePlus,
-    Sparkle,
     Sparkles,
     UserRound,
 } from 'lucide-react';
@@ -278,7 +278,7 @@ export default function Profile({ contactForm, advancedEditor=false, growthSecti
 
                                     <div className="pm-hero-name-row">
                                         <h2 className="pm-hero-name">{profileData.name}</h2>
-                                        <span className="pm-member-plan-badge">{dashboardShell.plan !== 'free' && <Sparkle size={12} fill="currentColor" aria-hidden="true" />}{dashboardShell.plan === 'free' ? 'Free member' : dashboardShell.plan === 'pro' ? 'Pro' : 'Plus'}</span>
+                                        <PlanBadge plan={dashboardShell.plan} member/>
                                     </div>
 
                                     {overviewHeadline && <p className="pm-hero-headline">{overviewHeadline}</p>}

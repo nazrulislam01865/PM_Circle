@@ -36,7 +36,6 @@ test('existing saved private CV is not written by profile editing and new sectio
 });
 test('profile retains its jump panel while builder uses its five-group stepper', () => {
     assert.match(edit, /<ProfileSectionJump sections={navigation} targetPrefix="editor-"/);
-    assert.match(assistant, /<ResumeBuilderStepper active=\{activeGroup\}/);
     assert.match(jump, /scrollIntoView/);
     assert.match(jump, /prefers-reduced-motion/);
     assert.match(jump, /scrollMarginTop/);

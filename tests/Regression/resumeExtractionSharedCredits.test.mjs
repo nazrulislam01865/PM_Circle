@@ -33,6 +33,6 @@ test('existing token tariff rounds actual usage and caps settlement at reserved 
 test('private direct requests have safe history without persisting raw output', () => {
     assert.match(read('app/Domain/AI/Services/AiDirectUsage.php'), /Crypt::encryptString\('\{\}'\)/);
     assert.match(read('app/Http/Controllers/AI/AiRequestController.php'), /if \(\$row->result_encrypted !== null\)/);
-    assert.match(read('resources/js/pages/account/ResumeAssistant.tsx'), /AI credits used:/);
+    assert.match(read('resources/js/components/profile/ResumeImportReview.tsx'), /AI credits used:/);
     assert.match(read('app/Http/Controllers/Account/ResumeAssistantController.php'), /'EXTRACTION_OUTPUT_LIMIT' =>/);
 });

@@ -84,8 +84,8 @@ test('compact icon tools retain descriptive labels, zoom actions and explicit sa
     assert.match(preview,/className="pm-resume-template-name"/);
     assert.match(fields,/label=\{`Remove \$\{section.title\} entry \$\{index\+1\}`\}/);
     assert.match(page,/>Save Draft<\/button>/);
-    assert.match(page,/'Save & Continue'/);
-    assert.match(page,/AI Score:.*Review with AI/);
+    assert.doesNotMatch(page,/ResumeBuilderStepper|Save & Continue/);
+    assert.match(page,/AI Score:.*Review experience with AI/);
     assert.match(stepper,/aria-current=\{active === group.id \? 'step'/);
     assert.match(stepper,/\{group.label\}/);
     assert.match(stepper,/<small>\{state\}<\/small>/);
@@ -119,9 +119,9 @@ test('selected section indicator is rendered inside the document only and scroll
     assert.doesNotMatch(preview,/className="pm-resume-preview-state"/);
     assert.match(css,/\.pm-cv-section.is-suggesting::before/);
     assert.match(preview,/adjustable&&activeSection!==undefined&&activeSection!=='basic'/);
-    assert.match(page,/> Template<\/button>/);
-    assert.match(page,/Other import options/);
-    assert.match(page,/Use sample CV/);
+    assert.match(page,/>Choose template<\/button>/);
+    assert.match(page,/Return to my resume/);
+    assert.match(page,/Try the sample/);
 });
 
 test('concise AI controls disclose credits once and draft actions sit inside the editor card',()=>{
@@ -157,8 +157,8 @@ test('live completeness reflects existing profile, imports and edits without mar
     assert.deepEqual(resumeCompleteGroups({name:'Test User',email:'invalid'},{},template,[]),[]);
     const page=read('resources/js/pages/account/ResumeAssistant.tsx');
     assert.match(page,/resumeCompleteGroups\(data, cv, template, completed\)/);
-    assert.match(page,/aria-label="Résumé content completeness"[^>]*value=\{completeGroups.length\}/);
-    assert.match(page,/completed=\{completeGroups\}/);
+    assert.match(read('resources/js/components/profile/ResumeToolbar.tsx'),/aria-label="Résumé content completeness" max=\{total\} value=\{done\}/);
+    assert.match(page,/\{toolbar\}\s*\{careerView === 'start'/);
 });
 test('split workspace shows two cards and preserves the paper and scroll regions',()=>{
     const css=read('resources/css/pm-resume-assistant.css');
@@ -215,7 +215,6 @@ test('month pickers preserve unknown dates and recognize existing imported forma
 test('step labels distinguish content completeness from saved review and inactive incomplete groups',()=>{
     const page=read('resources/js/pages/account/ResumeAssistant.tsx');
     const stepper=read('resources/js/components/profile/ResumeBuilderStepper.tsx');
-    assert.match(page,/completed=\{completeGroups\} started=\{started\}/);
     assert.match(page,/completed_groups:nextCompleted/);
     assert.match(stepper,/active === group.id \? 'In progress' : started.includes\(group.id\) \? 'Incomplete'/);
 });

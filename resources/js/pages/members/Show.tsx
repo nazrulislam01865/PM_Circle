@@ -9,6 +9,8 @@ import { ProfileShareDialog } from '@/components/profile/ProfileShareDialog';
 import { ProfileMediaPreview } from '@/components/profile/ProfileMediaPreview';
 import { ProfileOverviewSections } from '@/components/profile/ProfileOverviewSections';
 import { GrowthLayout } from '@/layouts/pm/GrowthLayout';
+import { PlanBadge } from '@/components/pm/PlanBadge';
+import { useApplicationPage as usePage } from '@/hooks/use-application-page';
 import type { ProfileData, RowData } from '@/components/profile/profileResumeFields';
 import { PostCard, type PostPreview } from '@/components/community/PostCard';
 import { AdjacentPagination } from '@/components/pm/Pagination';
@@ -34,6 +36,8 @@ const h=(v:string)=>applicationUrl(v);
 export default function Show({copy,member,overview,posts,activeTab,following,isOwnProfile,canFollow,canInteract,preview,ownerRoute=false,publicProfileUrl=null,network,milestones=[],suggestions=[]}:Props) {
     const profile=overview.profile, records=profile.editor_details?.records??{}, can=(key:string)=>overview.visibleFields.includes(key);
     const base='/members/'+member.id, editable=isOwnProfile&&(!preview||preview==='owner');
+    // Only the member sees their own plan; visitors and previews as a visitor do not.
+    const plan=usePage<{memberShell?:{plan?:string}|null}>().props.memberShell?.plan;
     const [share,setShare]=useState(false);
     const { available } = usePageVisibility();
     const link=(tab:ProfileTab=activeTab,more:Record<string,string>={})=>{
@@ -67,7 +71,7 @@ export default function Show({copy,member,overview,posts,activeTab,following,isO
                 <div className="row growth-profile-actions">{editable?<><Link href={h('/settings/profile?tab=edit')} className="btn outline">{copy.profileHeader.edit}</Link><Link href={h('/dashboard?growth=overview')} className="btn">{copy.profileHeader.growth}</Link>{available('/dashboard/resume-assistant')&&<Link href={h('/dashboard/resume-assistant')} className="btn outline">{copy.profileHeader.resume}</Link>}</>:
                 !isOwnProfile&&(canFollow||following)&&<button className="btn" onClick={()=>canInteract?router.visit(h(base+'/follow'),{method:following?'delete':'post',preserveScroll:true}):router.visit(h('/login'))}>{following?copy.profileHeader.following:copy.profileHeader.follow}</button>}
                 {publicProfileUrl&&available(base)&&<button type="button" className="icon" aria-label={copy.profileHeader.share} onClick={()=>setShare(true)}><Share2 size={18}/></button>}</div></div>
-                <div className="profile-identity"><h1>{profile.name}</h1>{profession&&<p className="profile-profession">{profession}</p>}{location&&<p className="profile-location">{location}</p>}</div>
+                <div className="profile-identity"><div className="profile-identity-name"><h1>{profile.name}</h1>{editable&&plan&&<PlanBadge plan={plan} member/>}</div>{profession&&<p className="profile-profession">{profession}</p>}{location&&<p className="profile-location">{location}</p>}</div>
                 {network&&<div className="row growth-profile-network">{(['followers','following'] as const).map(k=><Link key={k} className="link" href={link(activeTab,{network:k})} preserveScroll>{network[k]} {k}</Link>)}</div>}
             </div></div>
             <nav className="tabs" aria-label={copy.profileHeader.profileSections}>{tabKeys.map(key=><Link key={key} className={activeTab===key?'active':''} aria-current={activeTab===key?'page':undefined} href={link(key)}>{copy.profileHeader[key]}</Link>)}</nav>

@@ -25,7 +25,7 @@ export function ResumeRepeatableSection({ section, hiddenFields = [], rows, onCh
     const fields = (section.id === 'experience' ? [...section.fields].sort((a,b)=>experienceOrder.indexOf(a[0])-experienceOrder.indexOf(b[0])) : section.fields).filter(([key])=>!hiddenFields.includes(key));
     return <>
         {rows.map((row,index)=><div key={index} className="pm-resume-entry-editor">
-            <div className="pm-resume-builder-row"><strong>{section.id==='experience'?'Job':section.title} {index+1}</strong><ResumeIconButton className="pm-resume-remove-entry" disabled={disabled} onClick={()=>onChange(rows.filter((_,i)=>i!==index))} label={`Remove ${section.title} entry ${index+1}`}><Trash2 aria-hidden="true"/></ResumeIconButton></div>
+            <div className="pm-resume-builder-row"><strong>{section.title} {index+1}</strong><ResumeIconButton className="pm-resume-remove-entry" disabled={disabled} onClick={()=>onChange(rows.filter((_,i)=>i!==index))} label={`Remove ${section.title} entry ${index+1}`}><Trash2 aria-hidden="true"/></ResumeIconButton></div>
             <div className="pm-resume-field-grid">{fields.map(([key,label])=>{
                 const id=`resume-${section.id}-${index}-${key}`;
                 const error=errors[`document.${section.id}.${index}.${key}`];
@@ -47,6 +47,6 @@ export function ResumeRepeatableSection({ section, hiddenFields = [], rows, onCh
                 </div>;
             })}</div>
         </div>)}
-        <button type="button" className="pm-button pm-button-outline pm-resume-add" disabled={disabled||rows.length>=20} onClick={()=>onChange([...rows,{}])}><Plus aria-hidden="true"/> {section.id==='experience'?'Add another experience':`Add ${section.title.toLowerCase()} entry`}</button>
+        <button type="button" className="pm-button pm-button-outline pm-resume-add" disabled={disabled||rows.length>=20} onClick={()=>onChange([...rows,{}])}><Plus aria-hidden="true"/> {section.id==='experience'?'Add experience':`Add ${section.title.toLowerCase()} entry`}</button>
     </>;
 }

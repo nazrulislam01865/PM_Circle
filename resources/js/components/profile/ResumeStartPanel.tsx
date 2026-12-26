@@ -28,17 +28,16 @@ export function ResumeStartPanel({ fields, document: doc, hasDraft, onEdit, onIm
         <div className="career-start-grid">
             <section className="career-panel" aria-labelledby="career-build-title">
                 <div className="career-between"><h2 id="career-build-title">Build from your profile</h2><span className={'career-tag ' + (ready ? 'is-ready' : '')}>{ready ? 'Ready to start' : 'More info needed'}</span></div>
-                <p>Bring in your saved information as a separate draft. Editing the résumé does not overwrite your profile.</p>
+                <p>Bring in your saved information as a separate draft. Editing the resume does not overwrite your profile. Building, editing and export use no AI credits.</p>
                 <dl className="career-checklist">{available.map(([label, present]) => <div className="career-between" key={label}><dt>{label}</dt><dd className={'career-tag ' + (present ? 'is-ready' : '')}>{present ? 'Available' : 'Not added'}</dd></div>)}</dl>
-                <div className="career-actions"><button type="button" className="career-primary" disabled={busy} onClick={hasDraft ? onFreshDraft : onEdit}>{hasDraft || ready ? 'Build from profile' : 'Start a résumé'}</button><Link href={applicationUrl('/settings/profile')} className="career-secondary">Update my profile</Link></div>
+                <div className="career-actions"><button type="button" className="career-primary" disabled={busy} onClick={hasDraft ? onFreshDraft : onEdit}>{hasDraft || ready ? 'Build from profile' : 'Start a resume'}</button><Link href={applicationUrl('/settings/profile')} className="career-secondary">Update my profile</Link></div>
             </section>
             <section className="career-panel" aria-labelledby="career-import-title">
-                <div className="career-between"><h2 id="career-import-title">Import an existing résumé</h2><FileText aria-hidden="true"/></div>
-                <p>Bring over information from a résumé, review what was extracted, then choose what to keep in your draft.</p>
-                <div className="career-path"><div><b>Extract</b><span>PDF, DOCX, TXT or pasted text</span></div><div><b>Review</b><span>Check fields before applying changes</span></div><div><b>Build</b><span>Use the details you confirmed</span></div></div>
-                <div className="career-actions"><button type="button" className="career-secondary" onClick={onImport}>Import a résumé</button></div>
+                <div className="career-between"><h2 id="career-import-title">Import an existing resume</h2><FileText aria-hidden="true"/></div>
+                <p>Bring over information from a resume, review what was extracted, then choose what goes into your draft.</p>
+                <div className="career-path"><div><b>Extract</b><span>PDF, DOCX, TXT or pasted text</span></div><div><b>Review</b><span>Check fields and resolve conflicts</span></div><div><b>Build</b><span>Use the information you confirmed</span></div></div>
+                <div className="career-actions"><button type="button" className="career-secondary" onClick={onImport}>Import a resume</button></div>
             </section>
         </div>
-        {hasDraft && <section className="career-panel career-resume-strip"><div><h3>Continue your saved draft</h3><p>Pick up where you left off.</p></div><button type="button" className="career-primary" onClick={onEdit}>Continue editing</button></section>}
     </>;
 }

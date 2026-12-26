@@ -22,6 +22,9 @@ class PlanSeeder extends Seeder
             foreach ($prices as $months => $amountMinor) {
                 $plan->prices()->firstOrCreate(['months' => $months, 'version' => 1], ['amount_minor' => $amountMinor, 'currency' => 'BDT', 'active' => true]);
             }
+            if ($plan->wasRecentlyCreated && \Illuminate\Support\Facades\Schema::hasTable('plan_catalog_revisions')) {
+                \App\Domain\Billing\Actions\PlanCatalogPublication::initializeBuiltin($plan);
+            }
         }
     }
 }

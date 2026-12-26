@@ -4,7 +4,7 @@ export type ReaderBlock =
     | { type: 'list'; items: string[]; ordered?: boolean; sourceIds?: string[] }
     | { type: 'callout'; title?: string; text: string; sourceIds?: string[] }
     | { type: 'stats'; items: [string, string][]; caption?: string; sourceIds?: string[] }
-    | { type: 'chart'; title: string; items: [string, number][]; chartType?: 'bar' | 'line' | 'table'; unit?: string; note?: string; caption?: string; sourceIds?: string[] }
+    | { type: 'chart'; title: string; items: [string, number][]; chartType?: 'bar' | 'line' | 'pie' | 'table'; unit?: string; note?: string; caption?: string; sourceIds?: string[] }
     | { type: 'table'; title?: string; headers: string[]; rows: string[][]; caption?: string; sourceIds?: string[] }
     | { type: 'quote'; text: string; attribution?: string; sourceIds?: string[] }
     | { type: 'image'; photo?: string; alt?: string; caption?: string; sourceIds?: string[] }

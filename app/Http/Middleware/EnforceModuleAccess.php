@@ -33,8 +33,8 @@ final class EnforceModuleAccess
         }
         if ($user->onboarding_step < 3 && in_array($feature, ['profile', 'account'], true)) return $next($request);
         $published = app(ModuleAccess::class)->published();
-        if ($published === null && ! in_array($feature, ['exam_workspace', 'exam_sample', 'interview', 'activity', 'insights'], true)) return $next($request);
         $plan = app(CurrentMemberPlan::class)->code($user);
+        if ($published === null && is_int(ModuleAccess::column($plan)) && ! in_array($feature, ['exam_workspace', 'exam_sample', 'interview', 'activity', 'insights'], true)) return $next($request);
         $allowed = match ($feature) {
             'exam_workspace' => $request->routeIs('exams.scrum.index') ? MemberFeatureAccess::allowsExamWorkspace($plan) : MemberFeatureAccess::allowsExamSimulator($plan),
             'exam_sample' => MemberFeatureAccess::allowsExamSample($plan),

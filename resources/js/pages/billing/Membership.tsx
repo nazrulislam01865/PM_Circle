@@ -7,8 +7,8 @@ import type { Plan } from '@/components/billing/PlanCard';
 import { MemberDashboardLayout } from '@/layouts/pm/MemberDashboardLayout';
 import type { DashboardShellData } from '@/types/dashboard';
 
-export default function Membership({ plans, currentPlan, currentPlanName, temporaryAccessEnabled, content }: {
-    plans: Plan[];
+export default function Membership({ plans, previewPlans = [], checkoutConfigured = false, currentPlan, currentPlanName, temporaryAccessEnabled, content }: {
+    plans: Plan[]; previewPlans?: Pick<Plan,'name'|'code'|'benefits'>[]; checkoutConfigured?: boolean;
     content?: PricingContent;
     currentPlan: PricingPlanCode;
     currentPlanName: string;
@@ -41,24 +41,24 @@ export default function Membership({ plans, currentPlan, currentPlanName, tempor
         <div className="pm-membership-comparison">
             <Link href={applicationUrl("/membership?view=usage")} className="pm-account-back">← Plan &amp; usage</Link>
             <PricingComparisonContent
-                plans={plans} content={content} memberView
+                plans={plans} previewPlans={previewPlans} content={content} memberView
                 error={error}
                 billingFineprint={temporaryAccessEnabled
                     ? 'Demo access only. Selected durations determine access validity. Switching plans does not collect payment or schedule renewals.'
-                    : 'AI limits are illustrative. Paid billing and renewals require an enabled checkout integration.'}
+                    : 'Your current services and actual remaining allowances are shown on Plan & usage.'}
                 notice={<div className="pm-membership-notice">
                     <p className="pm-membership-current"><Crown size={17} aria-hidden="true"/>Current membership: <strong>{currentPlanName}</strong></p>
                     <p className="pm-membership-access"><ShieldCheck size={17} aria-hidden="true"/>{temporaryAccessEnabled
                         ? 'Demo plan switching is enabled. Choose a plan and available duration to update your access; no payment or paid subscription is created.'
-                        : 'Demo plan switching is disabled. Paid checkout is not yet available; your current membership remains unchanged.'}</p>
+                        : checkoutConfigured ? 'Select a term to review a renewal or plan change. Existing prepaid access is kept; nothing is charged automatically.' : 'Paid checkout is unavailable. Your current membership remains unchanged.'}</p>
                 </div>}
-                renderAction={(code, months) => <><button
+                renderAction={(code, months) => <>{temporaryAccessEnabled && ['free','plus','pro'].includes(code) && <button
                     type="button"
                     className={`pm-button ${code === 'plus' ? '' : 'pm-button-outline'} pm-button-sm`}
                     disabled={processing !== null || code === currentPlan || !temporaryAccessEnabled || (code !== 'free' && !months)}
                     onClick={() => activate(code, months)}
                     title={!temporaryAccessEnabled && code !== currentPlan ? 'Demo plan switching is disabled' : undefined}
-                >{code === currentPlan ? 'Current plan' : processing === code ? 'Applying…' : `Switch to ${plans.find(plan=>plan.code===code)?.name ?? code}`}</button>{code !== 'free' && months && <Link className="pm-button pm-button-outline pm-button-sm" href={applicationUrl('/membership?view=checkout&plan='+code+'&months='+months)}>Review checkout</Link>}</>}
+                >{code === currentPlan ? 'Current plan' : processing === code ? 'Applying…' : `Switch to ${plans.find(plan=>plan.code===code)?.name ?? code}`}</button>}{!temporaryAccessEnabled && code === 'free' && (currentPlan === 'free' ? <span>Current plan</span> : <Link className="pm-button pm-button-outline pm-button-sm" href={applicationUrl('/membership?view=usage#membership-actions')}>Return to Free</Link>)}{code !== 'free' && months && <Link className="pm-button pm-button-outline pm-button-sm" href={applicationUrl('/membership?view=checkout&plan='+code+'&months='+months)}>{checkoutConfigured ? (code === currentPlan ? 'Review renewal' : currentPlan==='free' ? 'Review upgrade' : 'Review plan change') : 'Review checkout'}</Link>}</>}
             />
         </div>
     </MemberDashboardLayout>;

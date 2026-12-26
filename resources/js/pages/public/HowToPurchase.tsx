@@ -33,7 +33,7 @@ function GuideAction({ href, children, outline = false, arrow = true }: { href: 
     // Public destinations use the project's existing Inertia navigation.
     const className = `pm-guide-button${outline ? ' is-outline' : ''}`;
     const content = <>{children}{arrow && <ArrowUpRight aria-hidden="true"/>}</>;
-    return href === '/pricing' || href === '/contact'
+    return href === '/pricing' || href === '/help-center'
         ? <Link className={className} href={applicationUrl(href)}>{content}</Link>
         : <a className={className} href={applicationUrl(href)}>{content}</a>;
 }
@@ -55,7 +55,7 @@ export default function HowToPurchase({ content }: { content: PurchaseContent })
     const refillHref = user?.is_admin ? '/pricing'
         : isMember && memberShell?.plan === 'free' ? '/membership?view=plans'
         : '/exams/pmp?tab=ai';
-    const supportHref = isMember ? '/help-center/contact' : '/contact?view=support';
+    const supportHref = isMember ? '/help-center/contact' : '/help-center';
     const isMembership = guide === 'membership';
 
     function selectGuide(next: Guide) {

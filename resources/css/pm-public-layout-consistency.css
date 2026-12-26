@@ -1,7 +1,16 @@
-/* All guest-accessible pages use the shared 90% reference public rail.
-   This selector intentionally outranks the legacy .pm-app:not(.pm-auth-shell)
-   .pm-container rule (including its mobile override), which otherwise makes
-   old content pages wider than the homepage header and approved footer. */
+/* The public homepage's measured content rail is the design reference. Set it
+   on each guest shell so all existing pm-v2 wrappers inherit the same rule,
+   without widening signed-in, admin or form-specific surfaces. */
+.pm-app.pm-page-shell.pm-guest-public-shell,
+.pm-page-shell.pm-growth-public-frame {
+    --pm-public-home-gutter: 36px;
+    --pm-public-home-rail: min(var(--pmw-content-max, 1280px), calc(100% - 2 * var(--pm-public-home-gutter)));
+    --pm-v2-container-width: var(--pm-public-home-rail);
+}
+@media (max-width: 580px) {
+    .pm-app.pm-page-shell.pm-guest-public-shell,
+    .pm-page-shell.pm-growth-public-frame { --pm-public-home-gutter: 16px; }
+}
 .pm-app.pm-page-shell.pm-guest-public-shell > .pm-v2-header .pm-v2-header-inner,
 .pm-app.pm-page-shell.pm-guest-public-shell > .pm-v2-site-footer .pm-v2-container,
 .pm-app.pm-page-shell.pm-guest-public-shell > main .pm-container {
@@ -10,17 +19,31 @@
     margin-inline: auto;
 }
 
-/* Growth public routes retain their page composition on the Home rail. */
-.pm-growth-public-frame .growth-ui > main:is(.wrap.gc-page, .wrap:has(> .growth-news), .gc-community) {
-    width: min(var(--pmw-content-max), calc(100% - 72px));
+/* Apply the rail once at the guest page boundary, instead of centring a
+   max-width box and then applying a second gutter inside it. Auth and member
+   workspaces keep their own form and reader widths. */
+.pm-growth-public-frame > .growth-ui > main:is(.wrap:not(.growth-auth), .reader.gc-reader, .reader.growth-news, .reader.pm-launch, .gc-community) {
+    width: var(--pm-public-home-rail);
     max-width: none;
     margin-inline: auto;
     padding-inline: 0;
 }
-@media (max-width: 580px) {
-    .pm-growth-public-frame .growth-ui > main:is(.wrap.gc-page, .wrap:has(> .growth-news), .gc-community) {
-        width: calc(100% - 32px);
-    }
+/* The member stylesheet restores .wrap.section padding with !important.
+   Guest page boundaries already provide this gutter; do not double it. */
+.pm-growth-public-frame > .growth-ui > main.wrap.section:not(.growth-auth) {
+    padding-inline: 0 !important;
+}
+.pm-growth-public-frame > .growth-ui > main.pm-launch-policy-surface .pm-launch-policy,
+.pm-growth-public-frame > .growth-ui > main.pm-launch-policy-surface > .intro > p,
+.pm-app.pm-page-shell.pm-guest-public-shell > main .pm-public-page-banner > .pm-v2-container > p {
+    max-width: none;
+}
+.pm-app.pm-page-shell.pm-guest-public-shell > main :is(.pm-insight-reader-detail, .pm-public-trends-wrap, .pm-public-resume-wrap),
+.pm-app.pm-page-shell.pm-guest-public-shell .pm-public-home-rail,
+.pm-growth-public-frame .pm-public-home-rail {
+    width: var(--pm-public-home-rail);
+    max-width: none;
+    margin-inline: auto;
 }
 
 /* Course details share the approved catalog canvas while retaining the public rail. */
@@ -76,13 +99,15 @@
     padding-inline: calc((100% - var(--pm-v2-container-width)) / 2);
 }
 
-/* The public Courses index uses the same heading rhythm and rail as News & Insights.
-   Only the catalogue includes a direct results grid; guided and member views are separate. */
-.pm-guest-public-shell > main > .pm-course-reference > .co.wrap:has(> .co-catalog) {
-    width: min(var(--pmw-content-max), calc(100% - 72px));
+/* Public course catalogue and detail shells share the homepage edges; only
+   the catalogue changes heading rhythm. Member lesson workspaces are separate. */
+.pm-guest-public-shell > main > .pm-course-reference > .co.wrap {
+    width: var(--pm-public-home-rail);
     max-width: none;
     margin-inline: auto;
     padding-inline: 0;
+}
+.pm-guest-public-shell > main > .pm-course-reference > .co.wrap:has(> .co-catalog) {
     padding-block-start: 0;
 }
 
@@ -101,12 +126,6 @@
     font-weight: var(--pmw-weight-normal);
     line-height: 1.6;
     margin-block-start: .5625rem;
-}
-
-@media (max-width: 580px) {
-    .pm-guest-public-shell > main > .pm-course-reference > .co.wrap:has(> .co-catalog) {
-        width: calc(100% - 2 * var(--pmw-space-4));
-    }
 }
 
 /* Shorten the public AI hero's upper whitespace, not its campaign typography. */

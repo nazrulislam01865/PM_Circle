@@ -92,7 +92,7 @@ export function HomeHeader({ eventsVisible = true, brandOnly = false, homepageCh
     const publicPath = canonicalPath(pathname);
     const onHomepage = publicPath === '/';
     const branding = useSiteBranding();
-    const supportView = publicPath === '/contact' && /[?&]view=support(?:[&#]|$)/.test(page.url);
+    const supportView = publicPath === '/help-center';
     const pageUsesPrototypeWordmark = !brandOnly && !auth?.user && !branding.custom_logo && branding.name === 'PMwaypoint'
         && (supportView || ['/terms', '/privacy', '/refund-policy', '/how-to-purchase', '/ai-resume-assistant'].includes(publicPath));
     const growth = !brandOnly && (homepageChrome || primary.some(item => item.href === canonicalPath(pathname)));

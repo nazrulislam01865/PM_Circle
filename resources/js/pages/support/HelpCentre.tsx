@@ -34,7 +34,7 @@ export default function HelpCentre({ publicView = false, copy, guideCopy }: { gu
         <Head title={article?.title ?? copy.helpCentre.title}/>
         <div className="intro"><h1 ref={heading} tabIndex={-1}>{article?.title ?? copy.helpCentre.title}</h1><p>{article ? topic?.name : copy.helpCentre.description}</p></div>
         {article && topic ? <div className="stack">
-            <div><Link className="btn outline" href={helpPath} preserveState><ArrowLeft className="ico" /> {copy.guideReader.backLabel}</Link></div>
+            <div><Link className="btn outline" href={publicView ? helpPath+'?view=guides' : helpPath} preserveState><ArrowLeft className="ico" /> {copy.guideReader.backLabel}</Link></div>
             <article className="card stack"><h2>{copy.guideReader.quickAnswer}</h2><p>{article.quickAnswer}</p><h2>{copy.guideReader.steps}</h2><ol className="growth-list">{article.steps.map((step, i) => <li key={i}>{step}</li>)}</ol></article>
             {topic.articles.length > 1 && <section className="card stack"><h3>{copy.guideReader.related}</h3>{topic.articles.filter(a => a.id !== article.id).map(a => <Link key={a.id} className="btn outline" href={guideHref(topic.id, a.id)} preserveState>{a.title}</Link>)}</section>}
         </div> : <>
@@ -46,7 +46,7 @@ export default function HelpCentre({ publicView = false, copy, guideCopy }: { gu
         </>}
         <section className="card growth-help-contact stack">
             <h3>{copy.helpContact.title}</h3>
-            {publicView ? <><p>{copy.helpContact.description}</p><div className="row"><Link className="btn" href={applicationUrl('/contact?view=support')}>{copy.helpContact.supportLabel}</Link><Link className="btn outline" href={applicationUrl('/login')}>{copy.helpContact.signInLabel}</Link></div></> :
+            {publicView ? <><p>{copy.helpContact.description}</p><div className="row"><Link className="btn" href={applicationUrl('/help-center')}>{copy.helpContact.supportLabel}</Link><Link className="btn outline" href={applicationUrl('/login')}>{copy.helpContact.signInLabel}</Link></div></> :
                 <form className="stack" onSubmit={event => { event.preventDefault(); if (!form.processing) form.post(applicationUrl('/help-center/requests')); }}>
                     <label htmlFor="growth-help-message">{copy.helpContact.messageLabel}</label>
                     <textarea id="growth-help-message" rows={4} placeholder={copy.helpContact.messagePlaceholder} maxLength={5000} required value={form.data.details} onChange={event => form.setData('details', event.target.value)} aria-invalid={!!form.errors.details} />

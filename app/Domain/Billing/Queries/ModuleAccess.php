@@ -38,12 +38,45 @@ final class ModuleAccess
         return $this->snapshot;
     }
 
+    /** Legacy snapshots use positions 0/1/2. Custom columns use their immutable code, never their display order. */
+    public const LEGACY_CODES = MembershipCatalog::BUILT_INS;
+
+    public static function column(string $code): int|string
+    {
+        $index = array_search($code, self::LEGACY_CODES, true);
+        return $index === false ? $code : $index;
+    }
+
+    public static function editorCodes(): array
+    {
+        return app(MembershipCatalog::class)->policyCodes();
+    }
+
+    public static function unsetValue(string $kind): mixed
+    {
+        return match ($kind) { 'options' => [], 'number' => 0, default => false };
+    }
+
+    /** Supply a complete ordered view; absent custom permissions are always denied. */
+    public static function ordered(array $matrix, array $codes): array
+    {
+        $matrix = ModuleAccessHistory::withReleaseDefaults($matrix);
+        $ordered = [];
+        foreach (self::definitions() as $feature) {
+            $key = $feature['key'];
+            $ordered[$key] = array_map(fn ($code) => $matrix[$key][self::column($code)] ?? self::unsetValue($feature['kind']), $codes);
+        }
+        return $ordered;
+    }
+
     public static function value(string $plan, string $feature, mixed $legacy): mixed
     {
-        $index = array_search($plan, ['free', 'plus', 'pro'], true);
-        if ($index === false || ! array_key_exists($feature, self::baseline())) return is_array($legacy) ? [] : (is_int($legacy) ? 0 : false);
+        $denied = is_array($legacy) ? [] : (is_int($legacy) ? 0 : false);
+        $column = self::column($plan);
+        if (! array_key_exists($feature, self::baseline())) return $denied;
         $published = app(self::class)->published();
-        return $published === null ? $legacy : ($published[$feature][$index] ?? (is_array($legacy) ? [] : (is_int($legacy) ? 0 : false)));
+        if (is_string($column) && (! isset($published[$feature][$column]) || ! app(MembershipCatalog::class)->recognizes($plan))) return $denied;
+        return $published === null && is_int($column) ? $legacy : ($published[$feature][$column] ?? $denied);
     }
 
     public static function enabled(string $plan, string $feature, bool $legacy = true): bool
@@ -67,7 +100,7 @@ final class ModuleAccess
         if (\App\Domain\Billing\Policies\FreeRelease::active()) return false;
         // Before the first publication, use the approved refill matrix, not the old paid-only rule.
         $defaults = self::baseline()['refill'];
-        $index = array_search($plan['code'], ['free', 'plus', 'pro'], true);
+        $index = array_search($plan['code'], self::LEGACY_CODES, true);
         return self::enabled($plan['code'], 'refill', $index !== false && ($defaults[$index] ?? false) === true);
     }
 }

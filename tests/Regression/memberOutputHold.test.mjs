@@ -5,7 +5,13 @@ import { DatabaseSync } from 'node:sqlite';
 
 const read = file => readFileSync(new URL('../../'+file, import.meta.url), 'utf8');
 test('period bucket charges settled measured output, and outstanding multi-stage holds, isolating member and window',()=>{
-    const sql=[...read('app/Domain/AI/Services/AiMemberPeriodLimits.php').matchAll(/selectRaw\("([^"]+)"\)/g)].map(m=>m[1]).join(', ');
+    // Admission and the grouped member dashboard now share a single SQL aggregate.
+    const service=read('app/Domain/AI/Services/AiMemberPeriodLimits.php');
+    const sql=service.match(/private const COUNTS = "([^"]+)";/)?.[1];
+    assert.ok(sql,'Both quota admission and usage summary must retain the shared aggregate.');
+    assert.match(service,/selectRaw\(self::COUNTS\)/);
+    assert.match(service,/selectRaw\(\$legacyCourse\.' AS legacy_course, '\.self::COUNTS\)/);
+
     const db=new DatabaseSync(':memory:');
     try {
         db.exec('CREATE TABLE ai_requests(user_id INTEGER,created_at TEXT,status TEXT,feature_code TEXT,output_tokens INTEGER,max_output_tokens INTEGER,member_period_output_hold INTEGER)');

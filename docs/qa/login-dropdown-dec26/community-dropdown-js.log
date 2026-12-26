@@ -1,0 +1,13 @@
+✔ post, newsroom and challenge use the same section and row instead of local card copies (1.816179ms)
+✔ real shared section renders optional controls, labeled count and composer, without hiding zero (13.688507ms)
+✔ each adapter keeps its actual domain actions, limits and privacy state (0.846965ms)
+✔ default guest photo and search labels stay unchanged; uploaded hero and edited chrome render without replacing related content (26.715582ms)
+✔ reader chrome and guidelines use admin copy but omit the anonymous author panel (4.163692ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2468.789337

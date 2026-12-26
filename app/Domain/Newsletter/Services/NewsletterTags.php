@@ -28,7 +28,7 @@ final class NewsletterTags
                 continue;
             }
             $tag = trim(preg_replace('/\s+/u', ' ', preg_replace('/[#<>"`|\[\]{}]+/u', '', strip_tags($tag)) ?? '') ?? '');
-            if ($tag === '' || mb_strlen($tag) > self::LENGTH) {
+            if ($tag === '' || mb_strtolower($tag) === 'evergreen' || mb_strlen($tag) > self::LENGTH) {
                 continue;
             }
             $kept[mb_strtolower($tag)] ??= $tag;

@@ -1,0 +1,19 @@
+200 /home
+200 /home/login
+200 /home/register
+200 /home/help-center
+200 /home/newsroom
+200 /home/newsroom/qa-newsroom
+200 /home/insights
+200 /home/insights/qa-insight
+200 /home/community
+200 /home/pricing
+200 /home/pricing?view=compare
+302 guest admin route (redirect)
+200 build/assets/app-BZnIoj33.js
+200 build/assets/app-B5R1Heom.css
+200 build/assets/AiUsageManagement-C5vaQWhc.js
+  2026_12_26_210000_create_verified_guest_support_messages_table ..... [1] Ran  
+  2026_12_27_010000_add_plan_catalog_lifecycle ....................... [2] Ran  
+  2026_12_27_010010_generalize_dated_membership_grants ............... [2] Ran  
+

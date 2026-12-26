@@ -65,7 +65,10 @@ final class MemberFeatureAccess
 
     public static function allowsAi(string $plan, string $feature, string $configuredMinimum): bool
     {
-        if (! isset(AiFeatureCatalog::FEATURES[$feature]) || \App\Domain\Billing\Policies\FreeRelease::deniesAi($plan, $feature)) return false;
+        if (! isset(AiFeatureCatalog::FEATURES[$feature]) || AiFeatureCatalog::FEATURES[$feature]['min_plan'] === 'staff'
+            || $configuredMinimum === 'staff' || ! app(MembershipCatalog::class)->recognizes($configuredMinimum)
+            || (is_string(ModuleAccess::column($configuredMinimum)) && $plan !== $configuredMinimum)
+            || \App\Domain\Billing\Policies\FreeRelease::deniesAi($plan, $feature)) return false;
         // The published matrix owns commercial access for explicitly mapped operations.
         // Unmapped operations retain their existing minimum-plan rules until an approved
         // criterion exists; do not infer new permissions from broad module visibility.
@@ -74,14 +77,28 @@ final class MemberFeatureAccess
         return match ($feature) {
             'pmp_explain', 'pmp_followup' => ModuleAccess::enabled($plan, 'exam_browse') && ModuleAccess::enabled($plan,'exam_review') && ModuleAccess::enabled($plan,'exam_ai', $legacy) && self::allowsExamSimulator($plan),
             AiFeatureCatalog::LESSON_ASSISTANT => ModuleAccess::enabled($plan,'lesson_ai', $legacy),
-            AiFeatureCatalog::STARTING_POINT => ModuleAccess::enabled($plan,'course_browse') && ($legacy || ($plan === 'free'
-                && ModuleAccess::enabled($plan, 'release_course_starting_point', false))),
+            AiFeatureCatalog::STARTING_POINT => ModuleAccess::enabled($plan, 'course_browse') && (($plan === 'free' && ModuleAccess::enabled($plan, 'release_course_starting_point', false))
+                || self::explicitAi($plan, 'course_starting_ai', $legacy)),
+            'ask_ai' => self::explicitAi($plan, 'general_ask_ai', $legacy),
             'interview_answer_review' => ModuleAccess::enabled($plan,'interview_feedback', $legacy) && self::interviewCounts($plan) !== [],
             'resume_analyze' => self::resumeAi($plan,true),
             'resume_rewrite' => self::resumeAi($plan),
             'daily_challenge_review' => ModuleAccess::enabled($plan,'daily', $legacy) && ModuleAccess::enabled($plan,'daily_history', $legacy),
+            // Legacy paid scenario reviews must respect the published scenario
+            // library entitlement and its shared discussion page gate as well.
+            'scenario_review', 'scenario_comment_review' => self::explicitAi($plan, 'scenario_ai', $legacy) && ModuleAccess::enabled($plan, 'daily')
+                && ModuleAccess::option($plan, 'scenario', 1),
             default => $legacy,
         };
+    }
+
+    /** Historic builtin minimums remain ceilings on previously unmapped operations. A custom
+     * plan has no implicit rank and needs its own published grant, never an inherited tier. */
+    private static function explicitAi(string $plan, string $key, bool $legacy): bool
+    {
+        $matrix = app(ModuleAccess::class)->published() ?? [];
+        if (is_int(ModuleAccess::column($plan))) return $legacy && ($matrix[$key][ModuleAccess::column($plan)] ?? true);
+        return ModuleAccess::enabled($plan, $key, false);
     }
 
     public function forPlan(string $plan): array

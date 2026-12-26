@@ -138,6 +138,31 @@ final class ScenarioDiscussionReplyTest extends TestCase
         $this->assertNull($reply->ai_score);
         Queue::assertPushed(QueueDailyChallengeReview::class, 1);
 
+        // Follow-ups persist on the same challenge without assessment, even at the full Unicode limit.
+        $long = str_repeat('🙂', 10000);
+        $this->post($url, ['body' => $long, 'visibility' => 'anonymous'])->assertSessionHasNoErrors()->assertRedirect();
+        $later = $scenario->responses()->where('visibility', 'anonymous')->sole();
+        $this->assertSame($long, $later->body);
+        $this->assertNull($later->ai_review_status);
+        $this->assertNull($later->ai_score);
+        $this->postJson($url, ['body' => $long.'a', 'visibility' => 'public'])->assertUnprocessable()->assertJsonValidationErrors('body');
+        Queue::assertPushed(QueueDailyChallengeReview::class, 1);
+        $this->assertFalse(\App\Models\ScenarioResponse::hasPriorAnswer($scenario->id, $author->id, $answer->id));
+        $this->assertTrue(\App\Models\ScenarioResponse::hasPriorAnswer($scenario->id, $author->id, $later->id));
+        foreach (['daily_challenge_review', 'scenario_review', 'scenario_comment_review'] as $feature) {
+            try {
+                app(\App\Domain\AI\Services\AiSubjectContext::class)->resolve($author, $feature, ['response_id' => $later->id]);
+                $this->fail('A follow-up must not be directly eligible for AI review.');
+            } catch (\App\Domain\AI\Support\AiFailure $failure) {
+                $this->assertSame('SUBJECT_NOT_ACCESSIBLE', $failure->safeCode);
+            }
+        }
+        $answer->delete();
+        $later->delete();
+        $this->post($url, ['body' => 'Another comment after prior answers were removed.', 'visibility' => 'public'])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        Queue::assertPushed(QueueDailyChallengeReview::class, 1);
+
         DB::table('daily_challenge_settings')->where('id', 1)->update(['auto_review' => false]);
         $member = $this->member();
         $this->actingAs($member)->post($url, ['body' => 'My assessment is independent of whether AI is available.', 'visibility' => 'private'])

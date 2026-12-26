@@ -9,8 +9,12 @@ test('Free-release ceilings precede module controls, which precede individual pa
     assert.ok(active.includes('FreeRelease::visibilityRules($plan)'), 'Free-launch ceiling is present');
     assert.ok(active.includes('ModuleControl::rules()'), 'admin module policy is retained');
     assert.ok(active.includes("self::disabled(self::load()['settings'])"), 'admin page policy is retained');
-    assert.ok(active.indexOf('FreeRelease::visibilityRules($plan)') < active.indexOf('ModuleControl::rules()'), 'release ceiling first');
-    assert.ok(active.indexOf('ModuleControl::rules()') < active.indexOf('self::disabled('), 'module policy before per-page policy');
+    // The public-profile share check resolves the recipient's module audience
+    // separately, but the returned rule array must retain precedence.
+    assert.match(active, /\$modules = \$publicVisitor \? ModuleControl::disabled\(ModuleControl::settings\(\), ModuleControl::PUBLIC\) : ModuleControl::rules\(\)/);
+    const orderedRules = active.slice(active.indexOf('return ['));
+    assert.ok(orderedRules.indexOf('FreeRelease::visibilityRules($plan)') < orderedRules.indexOf('...$modules'), 'release ceiling first');
+    assert.ok(orderedRules.indexOf('...$modules') < orderedRules.indexOf('self::disabled('), 'module policy before per-page policy');
     // One query and one cache entry serve both settings, which keeps the homepage query budget.
     assert.match(service, /whereIn\('key', \[self::KEY, ModuleControl::KEY\]\)/);
     assert.match(read('app/Http/Controllers/Admin/ModuleControlController.php'), /PageVisibility::clearCache\(\)/);

@@ -20,6 +20,6 @@
     font-weight: var(--pmw-weight-bold);
 }
 .pm-launch-policy-surface nav.pm-policy-navigation a:focus-visible {
-    outline: var(--pmw-policy-focus-width) solid var(--pmw-accent);
+    outline: var(--pmw-policy-focus-width) solid var(--pmw-focus);
     outline-offset: var(--pmw-policy-focus-offset);
 }

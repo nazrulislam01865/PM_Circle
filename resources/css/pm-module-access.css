@@ -75,3 +75,8 @@
     .pm-module-footer .pm-module-actions { width: 100%; }
     .pm-module-footer .pm-admin-button { flex: 1 1 auto; white-space: normal; }
 }
+
+/* Additional catalog plans scroll inside the grid, not the page; phone cards keep their stacked layout. */
+@media (min-width: 769px) {
+    .pm-module-table[data-many-plans] { min-width: var(--matrix-min-width); }
+}

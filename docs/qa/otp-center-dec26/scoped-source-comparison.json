@@ -1,0 +1,25 @@
+{
+  "baseline_sha256": "9f3c4d59ceceed0df0ce45fb0b3db0fbb4179f471682575b81b00a929d14decc",
+  "changed_non_generated": [
+    "resources/css/pm-design-tokens.css",
+    "resources/css/pm-frontend-brand.css",
+    "resources/css/pm-growth-policy-nav.css",
+    "resources/css/pm-growth-prototype.css",
+    "resources/css/pm-prototype-guest-menu.css",
+    "resources/css/pm-signup.css",
+    "resources/css/pmw.css",
+    "resources/views/launch/index.blade.php",
+    "tests/Regression/aiCourseAdminDesign.test.mjs",
+    "tests/Regression/publicAuthReferenceRail.test.mjs"
+  ],
+  "missing_non_generated": [],
+  "additional_non_generated": [
+    "docs/qa/otp-center-dec26/authentication-php.md",
+    "docs/qa/otp-center-dec26/focus-theme.json",
+    "docs/qa/otp-center-dec26/full-js-regression-comparison.json",
+    "docs/qa/otp-center-dec26/login-auth-phpunit.json",
+    "docs/qa/otp-center-dec26/login-static-regression.log",
+    "docs/qa/otp-center-dec26/scoped-source-comparison.json",
+    "tests/Regression/centralFocusTheme.test.mjs"
+  ]
+}

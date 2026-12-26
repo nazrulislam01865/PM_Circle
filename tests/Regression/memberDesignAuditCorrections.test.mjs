@@ -48,7 +48,7 @@ test('security and the two-factor modal retain shared semantic validation by def
 });
 
 test('membership import dialog always uses approved roles, even without stored content', () => {
-    assert.match(page('billing/Membership'), /plans=\{plans\} content=\{content\} memberView/);
+    assert.match(page('billing/Membership'), /plans=\{plans\}\s+(?:previewPlans=\{previewPlans\}\s+)?content=\{content\} memberView/);
     const source = component('billing/PricingComparisonContent');
     assert.match(source, /content \|\| memberView \? 'pm-public-compare-dialog'/);
     assert.match(source, /content \|\| memberView \? 'pm-compare-dialog-body'/);

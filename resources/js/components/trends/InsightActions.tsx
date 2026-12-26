@@ -1,3 +1,4 @@
+import { readerTopic } from '@/lib/public-editorial-label';
 import { applicationUrl } from '@/lib/application-url';
 import { Link, usePage } from '@inertiajs/react';
 import { Clock3, MessageCircle, Printer, Share2 } from 'lucide-react';
@@ -22,7 +23,9 @@ export async function insightRequest<T>(path: string, method = 'GET', body?: obj
     return response.json() as Promise<T>;
 }
 export function InsightBadge({label='AI Generated'}: {label?:string}) { return <AiBadge label={label} variant="editorial"/>; }
-export function InsightLabels({article}: {article:TrendArticle}) { return <div className="pm-insight-labels"><span className="pm-insight-category">{article.articleCategoryLabel || article.category}</span>{article.classification === 'AI Analysis' && <InsightBadge/>}{article.sample && <span>Sample report</span>}</div>; }
+export function InsightLabels({article}: {article:TrendArticle; publicDetails?:boolean}) {
+    const label = readerTopic(article.category, article.tags) ?? readerTopic(article.articleCategoryLabel);
+    return <div className="pm-insight-labels">{label && <span className="pm-insight-category">{label}</span>}{article.classification === 'AI Analysis' && <InsightBadge/>}{article.sample && <span>Sample report</span>}</div>; }
 export function InsightSources({article}: {article:TrendArticle}) { const titles = [...new Set(article.sources?.map(s=>{try{return new URL(s.url).hostname.replace(/^www\./,'') || s.title;}catch{return s.title;}}) ?? [])]; return <>{titles.length ? titles.join(', ') : 'Not specified'}</>; }
 export function formatLocalDate(iso: string, withTime = false): string {
     try {

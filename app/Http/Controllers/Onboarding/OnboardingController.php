@@ -17,7 +17,6 @@ use App\Http\Requests\Onboarding\SaveProfileRequest;
 use App\Models\Plan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -136,7 +135,7 @@ class OnboardingController extends Controller
 
         return Inertia::render('auth/RegisterStep3', [
             'plans' => $this->catalog(signup: true),
-            'previewPlans' => $this->previewCatalog(),
+            'previewPlans' => $this->previewCatalog(signup: true),
             'temporaryAccessEnabled' => SetTemporaryMembership::enabled(),
             'mobileRequired' => ! empty($request->user()->account_preferences['signup_mobile_verified_at']),
         ]);
@@ -146,7 +145,7 @@ class OnboardingController extends Controller
     {
         if ($request->user()->onboarding_step >= 3) return to_route('dashboard');
         $data = $request->validate([
-            'plan' => ['required', Rule::in(['free', 'plus', 'pro'])],
+            'plan' => ['required', 'string', 'max:64'],
             'months' => ['required', 'integer', 'min:1', 'max:60'],
         ]);
         if ($data['plan'] !== 'free' && ! SetTemporaryMembership::enabled()) {
@@ -164,38 +163,48 @@ class OnboardingController extends Controller
         $plan = $request->session()->get('signup_completed_plan');
         if (! $plan || $request->user()->onboarding_step < 3) return to_route('dashboard');
         return Inertia::render('auth/RegisterStepComplete', [
-            'name' => $request->user()->name, 'plan' => ucfirst(app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($request->user())),
+            'name' => $request->user()->name, 'plan' => Plan::query()->where('code', app(\App\Domain\Billing\Queries\CurrentMemberPlan::class)->code($request->user()))->value('name') ?? 'Free',
             'emailVerified' => $request->user()->email_verified_at !== null,
             'mobileVerified' => ! empty($request->user()->account_preferences['signup_mobile_verified_at']),
         ]);
     }
 
     /** Display-only published tiers; never carry prices or signup authorization. */
-    public function previewCatalog(): array
+    public function previewCatalog(bool $signup = false): array
     {
-        if (! \App\Domain\Billing\Policies\FreeRelease::active()) return [];
+        $freeRelease = \App\Domain\Billing\Policies\FreeRelease::active();
+        if (! $freeRelease && ! $signup) return [];
 
-        return Plan::query()->where('active', true)->where('signup_visible', true)
-            ->whereIn('code', ['plus', 'pro'])->orderBy('code')
+        return $this->publishedPlans()->where('signup_visible', true)
+            ->where('code', '!=', 'free')
+            ->when(! $freeRelease && SetTemporaryMembership::enabled(), fn ($q) => $q->whereNotIn('code', \App\Domain\Billing\Queries\MembershipCatalog::BUILT_INS))
+            ->orderBy('id')
             ->get(['code', 'name', 'benefits'])->map(fn (Plan $plan) => [
                 'code' => $plan->code, 'name' => $plan->name, 'benefits' => $plan->benefits ?? [],
             ])->all();
     }
 
+    private function publishedPlans(): \Illuminate\Database\Eloquent\Builder
+    {
+        $plans = Plan::query();
+        \App\Domain\Billing\Queries\MembershipCatalog::published($plans->getQuery(), 'plans');
+        return $plans->where('active', true);
+    }
+
     /** @return array<int, array<string, mixed>> */
     public function catalog(bool $signup = false): array
     {
-        return Plan::query()->where('active', true)
-            ->whereIn('code', \App\Domain\Billing\Policies\FreeRelease::active() ? ['free'] : ['free', 'plus', 'pro'])
-            ->when($signup, fn ($query) => $query->where('signup_visible', true))
+        return $this->publishedPlans()
+            ->when(\App\Domain\Billing\Policies\FreeRelease::active(), fn ($query) => $query->where('code', 'free'))
+            ->when($signup, fn ($query) => $query->where('signup_visible', true)->whereIn('code', \App\Domain\Billing\Queries\MembershipCatalog::BUILT_INS))
             ->when($signup && ! SetTemporaryMembership::enabled(), fn ($query) => $query->where('code', 'free'))
-            ->orderByRaw("CASE code WHEN 'free' THEN 0 WHEN 'plus' THEN 1 WHEN 'pro' THEN 2 ELSE 3 END")
+            ->orderByRaw("CASE code WHEN 'free' THEN 0 WHEN 'plus' THEN 1 WHEN 'pro' THEN 2 ELSE 3 END")->orderBy('id')
             ->with(['prices' => fn ($query) => $query->latestVersion()->where('active', true)->orderBy('months')])
             ->get()->map(fn (Plan $plan) => [
                 'code' => $plan->code, 'name' => $plan->name, 'benefits' => $plan->benefits ?? [],
                 ...($signup ? ['signup_badge' => $plan->signup_badge] : []),
-                'prices' => $plan->prices->unique('months')->values()->map(fn ($price) => [
-                    'months' => $price->months, 'amount_minor' => $price->amount_minor, 'currency' => $price->currency,
+                'prices' => $plan->prices->filter(fn ($price) => $plan->code === 'free' || $price->amount_minor > 0)->unique('months')->values()->map(fn ($price) => [
+                    'id' => $price->id, 'months' => $price->months, 'amount_minor' => $price->amount_minor, 'currency' => $price->currency,
                 ])->all(),
             ])->all();
     }

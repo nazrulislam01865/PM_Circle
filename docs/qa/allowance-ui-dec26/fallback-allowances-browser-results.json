@@ -1,0 +1,103 @@
+{
+  "manifestSha256": "482d7d3e8e78686f25d33902e7bc2ce18db3754e8719db9f06cd333dd0701f9a",
+  "checks": [
+    {
+      "name": "primary module choices, menu in viewport 1440",
+      "pass": true,
+      "detail": [
+        "All AI features combined",
+        "Daily Challenge Answer Review",
+        "Course",
+        "Exam Simulator",
+        "Resume Builder",
+        "Interview Preparation",
+        "Ask AI"
+      ]
+    },
+    {
+      "name": "saved exact policy reachable 1440",
+      "pass": true,
+      "detail": true
+    },
+    {
+      "name": "advanced operation editor separate and includes legacy 1440",
+      "pass": true,
+      "detail": [
+        "Standard scenario reviews (legacy combined)",
+        "PMP question explanations",
+        "PMP follow-up tutoring",
+        "Scenario review (legacy)",
+        "Scenario comment review (legacy)",
+        "Find Your Starting Point",
+        "Course AI Assistant",
+        "Résumé analysis",
+        "Résumé writing suggestions",
+        "Résumé extraction"
+      ]
+    },
+    {
+      "name": "module settings persisted without altering existing exact rule",
+      "pass": true,
+      "detail": true
+    },
+    {
+      "name": "personal All/New directory and existing exact rule 1440",
+      "pass": true,
+      "detail": true
+    },
+    {
+      "name": "personal module persisted without altering personal exact rule",
+      "pass": true,
+      "detail": true
+    },
+    {
+      "name": "no page errors 1440",
+      "pass": true,
+      "detail": true
+    },
+    {
+      "name": "primary module choices, menu in viewport 390",
+      "pass": true,
+      "detail": [
+        "All AI features combined",
+        "Daily Challenge Answer Review",
+        "Course",
+        "Exam Simulator",
+        "Resume Builder",
+        "Interview Preparation",
+        "Ask AI"
+      ]
+    },
+    {
+      "name": "saved exact policy reachable 390",
+      "pass": true,
+      "detail": true
+    },
+    {
+      "name": "advanced operation editor separate and includes legacy 390",
+      "pass": true,
+      "detail": [
+        "Standard scenario reviews (legacy combined)",
+        "PMP question explanations",
+        "PMP follow-up tutoring",
+        "Scenario review (legacy)",
+        "Scenario comment review (legacy)",
+        "Find Your Starting Point",
+        "Course AI Assistant",
+        "Résumé analysis",
+        "Résumé writing suggestions",
+        "Résumé extraction"
+      ]
+    },
+    {
+      "name": "personal All/New directory and existing exact rule 390",
+      "pass": true,
+      "detail": true
+    },
+    {
+      "name": "no page errors 390",
+      "pass": true,
+      "detail": true
+    }
+  ]
+}

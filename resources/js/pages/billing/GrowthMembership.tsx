@@ -1,9 +1,10 @@
+import { comparisonValue } from '@/components/billing/PlanComparison';
 import { applicationUrl } from '@/lib/application-url';
 import defaultCopy from '@/data/growth-membership-public.json';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { AppLink, billingPath, catalogMoney, LaunchCard, LaunchPage, plansPath } from '@/components/billing/LaunchPanels';
 import type { Plan } from '@/components/billing/PlanCard';
-import type { PricingContent, PricingPlanCode } from '@/components/billing/PricingComparisonContent';
+import type { PricingContent } from '@/components/billing/PricingComparisonContent';
 
 type PlanIconField = 'freeIcon' | 'plusIcon' | 'proIcon';
 type GrowthPlanCopy = Omit<typeof defaultCopy, 'growth-tiers'> & {
@@ -11,9 +12,7 @@ type GrowthPlanCopy = Omit<typeof defaultCopy, 'growth-tiers'> & {
 };
 
 const groups = ['community', 'learning', 'exams', 'career', 'ai-support'] as const;
-function knownPlan(plan: Plan): plan is Plan & { code: PricingPlanCode } {
-    return ['free', 'plus', 'pro'].includes(plan.code);
-}
+
 export default function GrowthMembership({ plans, content, currentPlanCode, guest = false }: {
     plans: Plan[];
     content: PricingContent & Partial<GrowthPlanCopy>;
@@ -21,7 +20,7 @@ export default function GrowthMembership({ plans, content, currentPlanCode, gues
     guest?: boolean;
 }) {
     const { available } = usePageVisibility();
-    const tiers = plans.filter(knownPlan);
+    const tiers = plans;
     const banner = content['growth-banner'] ?? defaultCopy['growth-banner'];
     const tierCopy = content['growth-tiers'] ?? defaultCopy['growth-tiers'];
     const comparison = content['growth-comparison'] ?? defaultCopy['growth-comparison'];
@@ -58,7 +57,7 @@ export default function GrowthMembership({ plans, content, currentPlanCode, gues
                     {groups.map(key => content[key]).filter(group => group.enabled && group.rows.length > 0).map((group, index) => <tbody key={index}>
                         <tr><th scope="rowgroup" colSpan={tiers.length + 1}>{group.title}</th></tr>
                         {group.rows.map((row, i) => <tr key={i}><th scope="row">{row.label}</th>
-                            {tiers.map(plan => <td key={plan.code}>{row[plan.code]}</td>)}</tr>)}
+                            {tiers.map(plan => <td key={plan.code}>{comparisonValue(row, plan.code)}</td>)}</tr>)}
                     </tbody>)}
                     <tfoot><tr><th scope="row">{comparison.catalogPriceLabel}</th>{tiers.map(plan => <td key={plan.code}>
                         {plan.code === 'free' ? 'Free' : plan.prices.length ? plan.prices.map(price => <span className="pm-launch-price" key={price.months}>{catalogMoney(price.amount_minor, price.currency)} / {price.months} {price.months === 1 ? 'month' : 'months'}</span>) : comparison.unavailableLabel}
@@ -75,7 +74,7 @@ export default function GrowthMembership({ plans, content, currentPlanCode, gues
             </>}
             {available('/how-to-purchase') && <AppLink href="/how-to-purchase">{links.paymentLabel}</AppLink>}
             {available('/refund-policy') && <AppLink href="/refund-policy">{links.refundLabel}</AppLink>}
-            {available('/help-center') && <AppLink href={guest ? '/contact?view=support' : '/help-center/contact'}>{links.helpLabel}</AppLink>}
+            {available('/help-center') && <AppLink href={guest ? '/help-center' : '/help-center/contact'}>{links.helpLabel}</AppLink>}
         </nav>
     </LaunchPage>;
 }

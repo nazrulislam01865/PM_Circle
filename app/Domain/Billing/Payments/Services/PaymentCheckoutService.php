@@ -4,6 +4,7 @@ namespace App\Domain\Billing\Payments\Services;
 
 use App\Domain\Billing\Payments\PaymentFailure;
 use App\Domain\Billing\Queries\CurrentMemberPlan;
+use App\Domain\Billing\Queries\MembershipCatalog;
 use App\Models\User;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -52,15 +53,18 @@ final class PaymentCheckoutService
                 return [$previous, false];
             }
             if ($type === 'membership') {
-                $product = \App\Domain\Billing\Queries\MembershipCatalog::latestVersions(DB::table('plan_prices as pp'), 'pp')->join('plans as p', 'pp.plan_id', '=', 'p.id')
+                $prices = MembershipCatalog::latestVersions(DB::table('plan_prices as pp'), 'pp')
+                    ->join('plans as p', 'pp.plan_id', '=', 'p.id');
+                $product = MembershipCatalog::published($prices, 'p')
                     ->where('pp.id', $productId)->where('pp.active', true)->where('p.active', true)
-                    ->whereIn('p.code', ['plus', 'pro'])
-                    ->first(['pp.id', 'pp.months', 'pp.amount_minor', 'pp.currency', 'pp.version', 'p.code']);
+                    ->where('p.code', '<>', 'free')
+                    ->first(['pp.id', 'pp.months', 'pp.amount_minor', 'pp.currency', 'pp.version', 'pp.plan_id', 'p.code', 'p.catalog_revision']);
                 if (! $product || $product->months < 1 || $product->months > 60) {
                     throw new PaymentFailure('PLAN_PRICE_UNAVAILABLE', 404);
                 }
                 $snapshot = ['plan_code' => $product->code, 'months' => (int) $product->months,
-                    'price_version' => (int) $product->version];
+                    'plan_id' => (int) $product->plan_id, 'price_version' => (int) $product->version,
+                    'catalog_revision' => (int) $product->catalog_revision, 'timing' => 'after_current_term'];
             } else {
                 $product = DB::table('ai_credit_packages')->where('id', $productId)
                     ->where('active', true)->lockForUpdate()->first();

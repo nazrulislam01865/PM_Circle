@@ -41,7 +41,7 @@ function Advertisements({ advertisements, heading }: { advertisements: EventAdve
 
 function HostPromotion({ content }: { content: EventPageContent }) {
     return content.host_visible ? <aside className="pm-event-host-promo"><div><strong>{content.host_title}</strong>
-        <p>{content.host_description}</p></div><EventAction href="/contact" outline>{content.host_action}</EventAction></aside> : null;
+        <p>{content.host_description}</p></div><EventAction href="/help-center" outline>{content.host_action}</EventAction></aside> : null;
 }
 type Filters = { search: string; format: string; sort: string };
 export default function CommunityEvents({ events, filters, content }: { events: EventPage<EventPreview>; filters: Filters; content: EventPageContent }) {

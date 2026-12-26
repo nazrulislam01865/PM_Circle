@@ -1,0 +1,18 @@
+{
+  "baseline": {
+    "tests": 1546,
+    "pass": 1111,
+    "fail": 435,
+    "skipped": 0
+  },
+  "candidate": {
+    "tests": 1551,
+    "pass": 1117,
+    "fail": 434,
+    "skipped": 0
+  },
+  "new_failures": [],
+  "resolved": [
+    "search and topic filters are server-backed and use bounded pages and shared dropdown"
+  ]
+}

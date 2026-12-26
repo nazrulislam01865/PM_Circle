@@ -94,3 +94,36 @@
 .pm-char-count { display: block; text-align: right; font-size: .75rem; opacity: .75; }
 .pm-char-count.is-full { color: var(--gx-text-b4233a, #b4233a); opacity: 1; font-weight: 600; }
 .pm-image-missing { display: grid; place-items: center; min-height: 8rem; padding: 1rem; border: 1px dashed var(--gx-line-ddd9e8, #ddd9e8); border-radius: .75rem; font-size: .875rem; opacity: .75; text-align: center; }
+
+/* Use the shared support-form selector for community filters and post dialogs.
+   Flex items may wrap instead of forcing a wider page on narrow devices. */
+.growth-ui .gc-community .filters > .pm-dropdown-trigger {
+    min-width: min(8.5rem, 100%);
+    flex: 1 1 8.5rem;
+}
+.growth-ui .gc-detail #post-comments .pm-dropdown-trigger {
+    width: 10rem;
+    max-width: 100%;
+}
+.growth-ui.gc-dialog .grid > * { min-width: 0; }
+
+/* The Growth layout resets every button's border and background. Restore the
+   shared dropdown tokens rather than exposing these filters as bare text. */
+.growth-ui :is(.gc-community, .gc-detail) .pm-dropdown-trigger,
+.growth-ui.gc-dialog .pm-dropdown-trigger {
+    border: 1px solid var(--control-border);
+    background: var(--surface);
+}
+.growth-ui :is(.gc-community, .gc-detail) .pm-dropdown-trigger:is(:hover, [data-state="open"]):not(:disabled),
+.growth-ui.gc-dialog .pm-dropdown-trigger:is(:hover, [data-state="open"]):not(:disabled) {
+    border-color: var(--blue);
+}
+.growth-ui :is(.gc-community, .gc-detail) .pm-dropdown-trigger:disabled,
+.growth-ui.gc-dialog .pm-dropdown-trigger:disabled {
+    background: var(--track);
+}
+.growth-ui :is(.gc-community, .gc-detail) .pm-dropdown-trigger:focus-visible,
+.growth-ui.gc-dialog .pm-dropdown-trigger:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+}

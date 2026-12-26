@@ -36,9 +36,9 @@ final class GrowthChallengePrivacyTest extends TestCase
         $this->actingAs($other)->get($path)->assertInertia(fn (Assert $p) => $p->where('draft', null));
         $this->actingAs($owner)->post("/scenarios/{$s->id}/responses", ['body' => 'My final private reasoning', 'visibility' => 'private'])->assertRedirect();
         $this->assertDatabaseCount('scenario_response_drafts', 0);
-        $this->postJson("/scenarios/{$s->id}/responses", ['body' => 'Second attempt', 'visibility' => 'public'])->assertUnprocessable()->assertJsonValidationErrors('body');
-        $this->assertDatabaseCount('scenario_responses', 1);
-        $this->get($path)->assertInertia(fn (Assert $p) => $p->where('ownAnswer.body', 'My final private reasoning')->where('ownAnswer.visibility', 'private')->where('draft', null));
+        $this->postJson("/scenarios/{$s->id}/responses", ['body' => 'A later private observation', 'visibility' => 'private'])->assertRedirect();
+        $this->assertDatabaseCount('scenario_responses', 2);
+        $this->get($path)->assertInertia(fn (Assert $p) => $p->where('ownAnswer.body', 'My final private reasoning')->where('ownAnswer.visibility', 'private')->where('draft', null)->where('responses.data.0.body', 'A later private observation'));
         $this->putJson("/scenarios/{$s->id}/response-draft", ['body' => 'Stale request', 'visibility' => 'public'])->assertConflict();
         $this->actingAs($other)->get($path)->assertInertia(fn (Assert $p) => $p->where('ownAnswer', null)->where('responses.total', 0));
         $this->get('/daily-challenge')->assertInertia(fn (Assert $p) => $p->where('scenarios.data.0.responses_count', 0)->where('progress.completed', 0));

@@ -40,6 +40,13 @@ final class InterviewAdminCatalogTest extends TestCase
         ], $changes);
     }
 
+    private function startPractice(User $user, array $changes = []): void
+    {
+        $payload = $this->startPayload($changes + ['jd' => 'Coordinate project delivery and resolve risks.']);
+        $draft = $this->actingAs($user)->postJson('/interview-preparation/preview', $payload)->assertOk()->json('draft');
+        $this->post('/interview-preparation/start', $payload + ['draft' => $draft])->assertSessionHasNoErrors()->assertRedirect();
+    }
+
     public function test_existing_questions_and_member_options_are_migrated_into_editable_catalog(): void
     {
         $this->assertSame(40, DB::table('interview_questions')->count());
@@ -66,7 +73,7 @@ final class InterviewAdminCatalogTest extends TestCase
     public function test_admin_can_add_choices_sets_and_questions_without_overwriting_existing_sessions(): void
     {
         $member = $this->member();
-        $this->actingAs($member)->post('/interview-preparation/start', $this->startPayload())->assertRedirect();
+        $this->startPractice($member);
         $session = DB::table('interview_sessions')->where('user_id', $member->id)->first();
         $original = $session->questions;
         $this->assertNotNull($session);
@@ -89,9 +96,7 @@ final class InterviewAdminCatalogTest extends TestCase
                 'is_active' => true, 'sort_order' => $number,
             ])->assertRedirect();
         }
-        $this->actingAs($member)->post('/interview-preparation/start', $this->startPayload([
-            'industry' => 'energy', 'types' => ['Technical'], 'question_set' => $setId,
-        ]))->assertRedirect();
+        $this->startPractice($member, ['industry' => 'energy', 'types' => ['Technical'], 'question_set' => $setId]);
         $fresh = DB::table('interview_sessions')->where('user_id', $member->id)->orderByDesc('id')->first();
         $this->assertNotEquals($session->id, $fresh->id);
         $questions = json_decode($fresh->questions, true, 512, JSON_THROW_ON_ERROR);
@@ -115,7 +120,7 @@ final class InterviewAdminCatalogTest extends TestCase
     public function test_timing_changes_only_apply_to_new_sessions_and_admin_cannot_disable_last_option(): void
     {
         $member = $this->member();
-        $this->actingAs($member)->post('/interview-preparation/start', $this->startPayload())->assertRedirect();
+        $this->startPractice($member);
         $sessionId = DB::table('interview_sessions')->where('user_id', $member->id)->value('id');
         $this->assertDatabaseHas('interview_sessions', ['id' => $sessionId, 'minutes_per_question' => 2]);
 
@@ -126,7 +131,7 @@ final class InterviewAdminCatalogTest extends TestCase
         ])->assertRedirect();
         $this->assertDatabaseHas('master_data_options', ['id' => $option->id, 'label' => 'Keyboard answer', 'is_active' => false]);
 
-        $this->actingAs($member)->post('/interview-preparation/start', $this->startPayload(['mode' => 'both']))->assertRedirect();
+        $this->startPractice($member, ['mode' => 'both']);
         $this->assertSame(2, (int) DB::table('interview_sessions')->where('id', $sessionId)->value('minutes_per_question'));
         $this->assertSame(3, (int) DB::table('interview_sessions')->where('user_id', $member->id)->orderByDesc('id')->value('minutes_per_question'));
     }
@@ -192,7 +197,7 @@ final class InterviewAdminCatalogTest extends TestCase
     public function test_delete_actions_protect_references_and_preserve_session_snapshots(): void
     {
         $member = $this->member();
-        $this->actingAs($member)->post('/interview-preparation/start', $this->startPayload())->assertRedirect();
+        $this->startPractice($member);
         $session = DB::table('interview_sessions')->where('user_id', $member->id)->first();
         $this->actingAs($this->admin());
         $setId = (int) DB::table('interview_question_sets')->where('title', 'Core PM interview questions')->value('id');

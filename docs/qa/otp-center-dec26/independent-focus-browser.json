@@ -1,0 +1,814 @@
+{
+  "checks": [
+    {
+      "name": "light login email",
+      "pass": true,
+      "tag": "INPUT",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        85,
+        53,
+        212,
+        255
+      ],
+      "outlineCss": "rgb(85, 53, 212)",
+      "width": 3,
+      "style": "solid",
+      "offset": 3,
+      "border": [
+        130,
+        121,
+        144,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "brand": "growth",
+      "theme": "light",
+      "contrast": 7.38
+    },
+    {
+      "name": "light login password",
+      "pass": true,
+      "tag": "INPUT",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        85,
+        53,
+        212,
+        255
+      ],
+      "outlineCss": "rgb(85, 53, 212)",
+      "width": 3,
+      "style": "solid",
+      "offset": 3,
+      "border": [
+        130,
+        121,
+        144,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "brand": "growth",
+      "theme": "light",
+      "contrast": 7.38
+    },
+    {
+      "name": "light login OTP option",
+      "pass": true,
+      "tag": "BUTTON",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        85,
+        53,
+        212,
+        255
+      ],
+      "outlineCss": "rgb(85, 53, 212)",
+      "width": 3,
+      "style": "solid",
+      "offset": 2,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shadow": "none",
+      "parentBg": [
+        248,
+        247,
+        252,
+        255
+      ],
+      "brand": "growth",
+      "theme": "light",
+      "contrast": 6.92
+    },
+    {
+      "name": "light OTP mode email",
+      "pass": true,
+      "tag": "INPUT",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        85,
+        53,
+        212,
+        255
+      ],
+      "outlineCss": "rgb(85, 53, 212)",
+      "width": 3,
+      "style": "solid",
+      "offset": 3,
+      "border": [
+        130,
+        121,
+        144,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "brand": "growth",
+      "theme": "light",
+      "contrast": 7.38
+    },
+    {
+      "name": "light registration email",
+      "pass": true,
+      "tag": "INPUT",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        85,
+        53,
+        212,
+        255
+      ],
+      "outlineCss": "rgb(85, 53, 212)",
+      "width": 3,
+      "style": "solid",
+      "offset": 3,
+      "border": [
+        130,
+        121,
+        144,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "brand": "growth",
+      "theme": "light",
+      "contrast": 7.38
+    },
+    {
+      "name": "light guest mobile More",
+      "pass": true,
+      "tag": "BUTTON",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        85,
+        53,
+        212,
+        255
+      ],
+      "outlineCss": "rgb(85, 53, 212)",
+      "width": 3,
+      "style": "solid",
+      "offset": 2,
+      "border": [
+        113,
+        109,
+        128,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "brand": "growth",
+      "theme": "light",
+      "contrast": 7.38
+    },
+    {
+      "name": "light guest dialog close",
+      "pass": true,
+      "tag": "BUTTON",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        85,
+        53,
+        212,
+        255
+      ],
+      "outlineCss": "rgb(85, 53, 212)",
+      "width": 3,
+      "style": "solid",
+      "offset": 2,
+      "border": [
+        113,
+        109,
+        128,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "brand": "growth",
+      "theme": "light",
+      "contrast": 7.38
+    },
+    {
+      "name": "light guest dialog first category",
+      "pass": true,
+      "tag": "A",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        85,
+        53,
+        212,
+        255
+      ],
+      "outlineCss": "rgb(85, 53, 212)",
+      "width": 3,
+      "style": "solid",
+      "offset": 2,
+      "border": [
+        234,
+        231,
+        241,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "brand": "growth",
+      "theme": "light",
+      "contrast": 7.38
+    },
+    {
+      "name": "light policy navigation",
+      "pass": true,
+      "tag": "A",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        85,
+        53,
+        212,
+        255
+      ],
+      "outlineCss": "rgb(85, 53, 212)",
+      "width": 3,
+      "style": "solid",
+      "offset": 2,
+      "border": [
+        234,
+        231,
+        241,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "brand": "growth",
+      "theme": "light",
+      "contrast": 7.38
+    },
+    {
+      "name": "light inherited account violet field",
+      "pass": true,
+      "tag": "INPUT",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        33,
+        29,
+        53,
+        255
+      ],
+      "outlineCss": "rgb(33, 29, 53)",
+      "width": 3,
+      "style": "none",
+      "offset": 2,
+      "border": [
+        85,
+        53,
+        212,
+        255
+      ],
+      "shadow": "color(srgb 0.333333 0.207843 0.831373 / 0.22) 0px 0px 0px 4px",
+      "parentBg": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "brand": "growth",
+      "theme": "light",
+      "inheritedStyle": true,
+      "borderContrast": 7.38
+    },
+    {
+      "name": "light community dropdown",
+      "pass": true,
+      "tag": "BUTTON",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        85,
+        53,
+        212,
+        255
+      ],
+      "outlineCss": "rgb(85, 53, 212)",
+      "width": 3,
+      "style": "solid",
+      "offset": 3,
+      "border": [
+        130,
+        121,
+        144,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "brand": "growth",
+      "theme": "light",
+      "contrast": 7.38
+    },
+    {
+      "name": "light Course AI title",
+      "pass": true,
+      "tag": "INPUT",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        85,
+        53,
+        212,
+        255
+      ],
+      "outlineCss": "rgb(85, 53, 212)",
+      "width": 3,
+      "style": "solid",
+      "offset": 2,
+      "border": [
+        221,
+        217,
+        232,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "brand": null,
+      "theme": "light",
+      "contrast": 7.38
+    },
+    {
+      "name": "light positive tag preserved",
+      "pass": true,
+      "foreground": "rgb(17, 103, 89)",
+      "background": "rgb(216, 248, 239)"
+    },
+    {
+      "name": "dark login email",
+      "pass": true,
+      "tag": "INPUT",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        196,
+        184,
+        255,
+        255
+      ],
+      "outlineCss": "rgb(196, 184, 255)",
+      "width": 3,
+      "style": "solid",
+      "offset": 3,
+      "border": [
+        149,
+        138,
+        169,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        35,
+        32,
+        49,
+        255
+      ],
+      "brand": "growth",
+      "theme": "dark",
+      "contrast": 8.81
+    },
+    {
+      "name": "dark login password",
+      "pass": true,
+      "tag": "INPUT",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        196,
+        184,
+        255,
+        255
+      ],
+      "outlineCss": "rgb(196, 184, 255)",
+      "width": 3,
+      "style": "solid",
+      "offset": 3,
+      "border": [
+        149,
+        138,
+        169,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        35,
+        32,
+        49,
+        255
+      ],
+      "brand": "growth",
+      "theme": "dark",
+      "contrast": 8.81
+    },
+    {
+      "name": "dark login OTP option",
+      "pass": true,
+      "tag": "BUTTON",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        196,
+        184,
+        255,
+        255
+      ],
+      "outlineCss": "rgb(196, 184, 255)",
+      "width": 3,
+      "style": "solid",
+      "offset": 2,
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "shadow": "none",
+      "parentBg": [
+        25,
+        22,
+        36,
+        255
+      ],
+      "brand": "growth",
+      "theme": "dark",
+      "contrast": 9.86
+    },
+    {
+      "name": "dark OTP mode email",
+      "pass": true,
+      "tag": "INPUT",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        196,
+        184,
+        255,
+        255
+      ],
+      "outlineCss": "rgb(196, 184, 255)",
+      "width": 3,
+      "style": "solid",
+      "offset": 3,
+      "border": [
+        149,
+        138,
+        169,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        35,
+        32,
+        49,
+        255
+      ],
+      "brand": "growth",
+      "theme": "dark",
+      "contrast": 8.81
+    },
+    {
+      "name": "dark registration email",
+      "pass": true,
+      "tag": "INPUT",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        196,
+        184,
+        255,
+        255
+      ],
+      "outlineCss": "rgb(196, 184, 255)",
+      "width": 3,
+      "style": "solid",
+      "offset": 3,
+      "border": [
+        149,
+        138,
+        169,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        35,
+        32,
+        49,
+        255
+      ],
+      "brand": "growth",
+      "theme": "dark",
+      "contrast": 8.81
+    },
+    {
+      "name": "dark guest mobile More",
+      "pass": true,
+      "tag": "BUTTON",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        196,
+        184,
+        255,
+        255
+      ],
+      "outlineCss": "rgb(196, 184, 255)",
+      "width": 3,
+      "style": "solid",
+      "offset": 2,
+      "border": [
+        190,
+        184,
+        205,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        35,
+        32,
+        49,
+        255
+      ],
+      "brand": "growth",
+      "theme": "dark",
+      "contrast": 8.81
+    },
+    {
+      "name": "dark guest dialog close",
+      "pass": true,
+      "tag": "BUTTON",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        196,
+        184,
+        255,
+        255
+      ],
+      "outlineCss": "rgb(196, 184, 255)",
+      "width": 3,
+      "style": "solid",
+      "offset": 2,
+      "border": [
+        190,
+        184,
+        205,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        35,
+        32,
+        49,
+        255
+      ],
+      "brand": "growth",
+      "theme": "dark",
+      "contrast": 8.81
+    },
+    {
+      "name": "dark guest dialog first category",
+      "pass": true,
+      "tag": "A",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        196,
+        184,
+        255,
+        255
+      ],
+      "outlineCss": "rgb(196, 184, 255)",
+      "width": 3,
+      "style": "solid",
+      "offset": 2,
+      "border": [
+        58,
+        51,
+        73,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        35,
+        32,
+        49,
+        255
+      ],
+      "brand": "growth",
+      "theme": "dark",
+      "contrast": 8.81
+    },
+    {
+      "name": "dark policy navigation",
+      "pass": true,
+      "tag": "A",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        196,
+        184,
+        255,
+        255
+      ],
+      "outlineCss": "rgb(196, 184, 255)",
+      "width": 3,
+      "style": "solid",
+      "offset": 2,
+      "border": [
+        67,
+        58,
+        83,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        35,
+        32,
+        49,
+        255
+      ],
+      "brand": "growth",
+      "theme": "dark",
+      "contrast": 8.81
+    },
+    {
+      "name": "dark inherited account violet field",
+      "pass": true,
+      "tag": "INPUT",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        246,
+        243,
+        255,
+        255
+      ],
+      "outlineCss": "rgb(246, 243, 255)",
+      "width": 3,
+      "style": "none",
+      "offset": 2,
+      "border": [
+        196,
+        184,
+        255,
+        255
+      ],
+      "shadow": "color(srgb 0.768627 0.721569 1 / 0.22) 0px 0px 0px 4px",
+      "parentBg": [
+        35,
+        32,
+        49,
+        255
+      ],
+      "brand": "growth",
+      "theme": "dark",
+      "inheritedStyle": true,
+      "borderContrast": 8.81
+    },
+    {
+      "name": "dark community dropdown",
+      "pass": true,
+      "tag": "BUTTON",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        196,
+        184,
+        255,
+        255
+      ],
+      "outlineCss": "rgb(196, 184, 255)",
+      "width": 3,
+      "style": "solid",
+      "offset": 3,
+      "border": [
+        149,
+        138,
+        169,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        25,
+        22,
+        36,
+        255
+      ],
+      "brand": "growth",
+      "theme": "dark",
+      "contrast": 9.86
+    },
+    {
+      "name": "dark Course AI title",
+      "pass": true,
+      "tag": "INPUT",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        85,
+        53,
+        212,
+        255
+      ],
+      "outlineCss": "rgb(85, 53, 212)",
+      "width": 3,
+      "style": "solid",
+      "offset": 2,
+      "border": [
+        221,
+        217,
+        232,
+        255
+      ],
+      "shadow": "none",
+      "parentBg": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "brand": null,
+      "theme": "dark",
+      "contrast": 7.38
+    },
+    {
+      "name": "dark positive tag preserved",
+      "pass": true,
+      "foreground": "rgb(17, 103, 89)",
+      "background": "rgb(216, 248, 239)"
+    }
+  ],
+  "pageErrors": [],
+  "buildManifestSha256": "4a05d9ba3d132d565cab0bba025a0d7de14e42a5467e1abeffab25e8b5f82085",
+  "checksPassed": 26,
+  "checksTotal": 26
+}

@@ -1,10 +1,11 @@
+import { ConfirmPurchase, type ChangeSummary } from '@/components/billing/MemberPlanActions';
 import { useState } from 'react';
 import type { Plan } from '@/components/billing/PlanCard';
 import { AppLink, LaunchCard, LaunchPage, billingPath, catalogMoney as money, plansPath } from '@/components/billing/LaunchPanels';
 
 type Order = {uuid:string; product_type:string; amount_minor:number; currency:string; status:string; created_at:string};
 type Props =
-    | {view:'checkout';selectedPlan:Plan|null;selectedMonths:number;checkoutConfigured:boolean;guest?:boolean}
+    | {view:'checkout';selectedPlan:Plan|null;selectedMonths:number;checkoutConfigured:boolean;guest?:boolean;planChanges?:ChangeSummary|null}
     | {view:'checkout-result';order:Order|null}
     | {view:'billing';currentPlan:{name:string;source:string;ends_at:string|null;status:string};orders:Order[];page:number;hasMore:boolean};
 
@@ -25,19 +26,21 @@ const orderState=(key:string)=>Object.prototype.hasOwnProperty.call(labels,key)?
 const date=(s:string)=>{const iso=s.replace(' ','T').replace(/([+-]\d{2})$/,'$1:00');const d=new Date(/Z$|[+-]\d{2}:?\d{2}$/.test(iso)?iso:iso+'Z');return Number.isFinite(d.valueOf())?new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeZone:'Asia/Dhaka'}).format(d):s;};
 const product=(type:string)=>type==='membership'?'Membership':type==='ai_credit'?'AI credits':'Payment order';
 const resultHref=(uuid:string)=>'/membership?view=checkout-result&order='+encodeURIComponent(uuid);
-function Review({selectedPlan:plan,selectedMonths,checkoutConfigured,guest=false}:Extract<Props,{view:'checkout'}>){
+function Review({selectedPlan:plan,selectedMonths,checkoutConfigured,guest=false,planChanges}:Extract<Props,{view:'checkout'}>){
     const [chosen,setChosen]=useState(selectedMonths);
     const term=plan?.prices.find(p=>p.months===chosen)??plan?.prices[0];
     const compare=guest?'/pricing':'/membership';
     if(!plan||!term)return <LaunchPage title="No checkout found" subtitle="That membership option is not available in the current catalog."><AppLink href={compare} variant="btn">Compare plans</AppLink></LaunchPage>;
-    return <LaunchPage back={<AppLink href={compare}>Back to plan comparison</AppLink>} title={plan.name+' checkout preview'} subtitle="See the steps before payment. No payment details are requested.">
-        <p className="notice pm-launch-notice">Review only. No payment details are requested and no order is created on this page.</p>
+    const payable = !guest && checkoutConfigured && !!term.id && term.amount_minor > 0;
+    return <LaunchPage back={<AppLink href={compare}>Back to plan comparison</AppLink>} title={plan.name+(payable?' · Review plan change':' checkout preview')} subtitle="See the steps before payment. No payment details are requested.">
+        <p className="notice pm-launch-notice">{payable?'Review your selection before starting checkout. Your access changes only after verified payment.':'Review only. No payment details are requested and no order is created on this page.'}</p>
         <div className="pm-launch-columns"><LaunchCard title="Review your selection">
-            <dl className="pm-launch-summary"><div><dt>Plan</dt><dd>{plan.name}</dd></div><div><dt>Catalog price</dt><dd>{money(term.amount_minor,term.currency)}</dd></div><div><dt>Amount charged now</dt><dd>None</dd></div><div><dt>Term</dt><dd>{term.months} {term.months===1?'month':'months'}</dd></div><div><dt>Renewal</dt><dd>No subscription starts here</dd></div></dl>
+            <dl className="pm-launch-summary"><div><dt>Plan</dt><dd>{plan.name}</dd></div><div><dt>Catalog price</dt><dd>{money(term.amount_minor,term.currency)}</dd></div><div><dt>Amount charged now</dt><dd>None</dd></div><div><dt>Term</dt><dd>{term.months} {term.months===1?'month':'months'}</dd></div><div><dt>Renewal</dt><dd>No automatic renewal</dd></div>{payable&&<div><dt>Expected start</dt><dd>{planChanges?.scheduled_start ? date(planChanges.scheduled_start)+' (after existing access)' : 'After verified payment'}</dd></div>}</dl>
         </LaunchCard><LaunchCard title="Payment and access">
-            <p>{checkoutConfigured?'This page reviews the plan only. Check your billing history for existing orders.':'Paid checkout is not configured. Reviewing a plan does not change your access.'}</p>
+            <p>{payable?'This is a prepaid term. A renewal or change starts after existing prepaid access; no days are forfeited or prorated.':guest?'Sign in to review your own membership options. No order is created here.':'Paid checkout is not configured. Reviewing a plan does not change your access.'}</p>
             {plan.prices.length>1&&<label className="pm-launch-field" htmlFor="pm-launch-term">Compare a different term<select id="pm-launch-term" value={term.months} onChange={e=>setChosen(Number(e.target.value))}>{plan.prices.map(p=><option key={p.months} value={p.months}>{p.months} {p.months===1?'month':'months'}</option>)}</select></label>}
-            <div className="pm-launch-actions"><AppLink href={guest?'/login':billingPath} variant="btn outline">{guest?'Sign in to view billing':'View billing'}</AppLink><AppLink href={guest?'/contact?view=support':'/help-center/contact'}>Contact support</AppLink></div>
+            {payable&&<ConfirmPurchase key={term.id} price={term}/>}
+            <div className="pm-launch-actions"><AppLink href={guest?'/login':billingPath} variant="btn outline">{guest?'Sign in to view billing':'View billing'}</AppLink><AppLink href={guest?'/help-center':'/help-center/contact'}>Contact support</AppLink></div>
             <p className="small"><AppLink href="/terms">Terms</AppLink> · <AppLink href="/refund-policy">Refunds &amp; cancellations</AppLink> · <AppLink href="/privacy">Privacy</AppLink></p>
         </LaunchCard></div>
     </LaunchPage>;

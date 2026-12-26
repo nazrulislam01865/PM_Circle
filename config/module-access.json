@@ -719,5 +719,50 @@
       false,
       false
     ]
+  },
+  {
+    "group": "AI tokens & support",
+    "name": "General Ask AI",
+    "detail": "Allow general member AI questions, separate from course and exam tutoring.",
+    "key": "general_ask_ai",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "AI tokens & support",
+    "name": "Scenario AI review",
+    "detail": "Allow member AI reviews in scenarios that the plan can already access.",
+    "key": "scenario_ai",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      false,
+      true,
+      true
+    ]
+  },
+  {
+    "group": "AI tokens & support",
+    "name": "AI course recommendations",
+    "detail": "Allow the course starting-point recommendation for members who can browse courses.",
+    "key": "course_starting_ai",
+    "kind": "boolean",
+    "options": [
+      "Included"
+    ],
+    "defaults": [
+      false,
+      true,
+      true
+    ]
   }
 ]

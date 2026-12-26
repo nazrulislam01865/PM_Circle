@@ -29,6 +29,7 @@ const errorMessages: Record<string, string> = {
     AI_CREDIT_RATE_NOT_CONFIGURED: 'The AI tutor credit charge is not configured. Please contact an administrator.',
     INSUFFICIENT_CREDITS: 'You do not have enough AI credits for this message.',
     AI_CONCURRENT_LIMIT: 'Another AI request is pending. Wait for it to finish or check its status.',
+    MEMBER_PERIOD_LIMIT_REACHED: 'Your AI response or output-token allowance for this period has been reached. No new credits were charged.',
     CHAT_LIMIT_REACHED: 'You have reached your AI chat limit. Check the reset time below.',
     CONVERSATION_LIMIT_REACHED: 'The AI reply limit for this question has been reached.',
     FIRST_EXPLANATION_REQUIRED: 'An initial explanation is required before follow-up messages.',

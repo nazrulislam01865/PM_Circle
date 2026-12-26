@@ -1,3 +1,4 @@
+import { readerTopic, publicEditorialLabel } from '@/lib/public-editorial-label';
 import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { ArrowRight, CalendarDays, Clock3, ExternalLink, Sparkles } from 'lucide-react';
@@ -16,10 +17,11 @@ export function TrendCoverImage({source, className='', eager=false, alt='', omit
 }
 
 export function TrendBadges({ article, articlePage = false }: { article: TrendArticle; articlePage?: boolean }) {
+    const topic = readerTopic(article.category, article.tags) ?? readerTopic(article.articleCategoryLabel);
+    const classification = publicEditorialLabel(article.classification);
     return <div className="pm-trend-badges">
-        {articlePage ? <><span className="pm-trend-badge is-blue">{article.articleCategoryLabel ?? article.category}</span><span className="pm-trend-badge is-purple">AI Insight</span></>
-            : <><span className={`pm-trend-badge ${article.classification === 'AI Analysis' ? 'is-purple' : 'is-muted'}`}>{article.classification}</span>
-                <span className="pm-trend-badge is-blue">{article.category}</span></>}
+        {topic && <span className="pm-trend-badge is-blue">{topic}</span>}
+        {classification && <span className={`pm-trend-badge ${article.classification === 'AI Analysis' ? 'is-purple' : 'is-muted'}`}>{articlePage && article.classification === 'AI Analysis' ? 'AI Insight' : classification}</span>}
     </div>;
 }
 

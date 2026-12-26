@@ -82,7 +82,7 @@ final class SiteFooterManagementTest extends TestCase
         $this->assertSame($content['hero'], $saved['hero']);
         $this->assertSame($footer['bottom_links'], $saved['footer_v2']['bottom_links']);
         $this->assertSame($footer['member_links'], $saved['footer_v2']['member_links']);
-        $this->assertContains('/contact', array_column($saved['footer_v2']['columns'][0]['links'], 'href'));
+        $this->assertContains('/help-center', array_column($saved['footer_v2']['columns'][0]['links'], 'href'));
         $this->assertContains('/ai-resume-assistant', array_column(PmpPublicContent::load()['footer']['columns'][1]['links'], 'href'));
         $this->assertNotContains('/members', array_column($saved['footer_v2']['columns'][2]['links'], 'href'));
         $this->assertSame($revision + 1, $this->version());

@@ -33,6 +33,8 @@ final class PublicPageController extends Controller
         $imageSections = array_values(array_filter($sectionKeys, fn ($key) => PublicPageContent::hasManagedImage($page, $key)));
         return Inertia::render('admin/PublicPageEditor', [
             'page' => $page, 'section' => $section, 'content' => $content[$section], 'version' => (int) ($record?->revision ?? 0),
+            'comparisonPlans' => $page === 'compare-plans' && array_key_exists('rows', $content[$section])
+                ? \App\Models\Plan::query()->whereNotIn('code', \App\Domain\Billing\Queries\MembershipCatalog::BUILT_INS)->orderBy('id')->get(['code','name']) : [],
             'registeredPage' => $sectionMeta, 'sectionKeys' => $sectionKeys, 'imageSections' => $imageSections,
             'flash' => ['status' => $request->session()->get('status')],
             'mediaFields' => array_values(array_filter(array_keys($content[$section]), fn ($key) =>

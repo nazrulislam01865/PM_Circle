@@ -4,16 +4,48 @@ namespace App\Domain\AI\Services;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Collection;
+use Illuminate\Database\Query\Builder;
 use App\Domain\Billing\Actions\SetTemporaryMembership;
 use App\Domain\Billing\Queries\ModuleAccess;
+use App\Domain\Billing\Queries\MembershipCatalog;
 
 final class AiAllowancePolicy
 {
-    /** Latest effective policies, bounded to one row per requested plan. */
-    public static function current(array $plans = ['free', 'plus', 'pro']): Collection
+    public static function codes(bool $paidOnly = false): array
     {
-        $ranked = DB::table('ai_plan_allowances')->whereIn('plan_code', $plans)
-            ->where('active_from_utc', '<=', now())->select('*')
+        $codes = app(MembershipCatalog::class)->recognizedCodes();
+        return $paidOnly ? array_values(array_diff($codes, ['free'])) : $codes;
+    }
+
+    /** Admins may prepare draft policies; grant scans and membership resolution still require publication. */
+    public static function policyCodes(bool $paidOnly = false): array
+    {
+        $codes = ModuleAccess::editorCodes();
+        return $paidOnly ? array_values(array_diff($codes, ['free'])) : $codes;
+    }
+
+    /** The existing minimum applies to builtins; an optional named custom plan is exact, never ranked. */
+    public static function lessonPlanChoices(): array
+    {
+        $choices = [['value'=>'plus','label'=>'Published module access (legacy: Plus and Pro)'],
+            ['value'=>'pro','label'=>'Published module access (legacy: Pro)']];
+        foreach (app(MembershipCatalog::class)->plans() as $plan) {
+            if (! in_array($plan->code, ModuleAccess::LEGACY_CODES, true) && $plan->first_published_at) {
+                $choices[] = ['value'=>$plan->code, 'label'=>$plan->name.' only'];
+            }
+        }
+        return $choices;
+    }
+
+    /** Latest effective policies, bounded to one row per requested plan. */
+    public static function current(?array $plans = null): Collection
+    {
+        return self::effectiveRows(DB::table('ai_plan_allowances')->whereIn('plan_code', $plans ?? self::policyCodes()));
+    }
+
+    private static function effectiveRows(Builder $query): Collection
+    {
+        $ranked = $query->where('active_from_utc', '<=', now())->select('*')
             ->selectRaw('ROW_NUMBER() OVER (PARTITION BY plan_code ORDER BY active_from_utc DESC, version DESC) AS position');
 
         return DB::query()->fromSub($ranked, 'allowances')->where('position', 1)->get()->keyBy('plan_code');
@@ -21,7 +53,9 @@ final class AiAllowancePolicy
 
     public static function currentPaid(): Collection
     {
-        return self::current(['plus', 'pro']);
+        // Apply historical plan recognition inside the allowance query. Batch grant
+        // scans require no separate catalog read and never fund unpublished plans.
+        return self::effectiveRows(MembershipCatalog::knownGrant(DB::table('ai_plan_allowances'), 'ai_plan_allowances.plan_code'));
     }
 
     /** Preserve the legacy published Free allowance until its first central policy is saved. */
@@ -34,16 +68,13 @@ final class AiAllowancePolicy
 
     public static function amounts(Collection $rows): array
     {
-        return [
-            'free' => self::freeAmount($rows),
-            'plus' => (int) ($rows->get('plus')?->monthly_credits ?? 0),
-            'pro' => (int) ($rows->get('pro')?->monthly_credits ?? 0),
-        ];
+        return collect(self::policyCodes())->mapWithKeys(fn ($plan) => [$plan => $plan === 'free'
+            ? self::freeAmount($rows) : (int) ($rows->get($plan)?->monthly_credits ?? 0)])->all();
     }
 
     public static function allocationOptions(Collection $rows): array
     {
-        return collect(['plus', 'pro'])->mapWithKeys(fn ($plan) => [$plan => [
+        return collect(self::policyCodes(true))->mapWithKeys(fn ($plan) => [$plan => [
             'auto_issue' => (bool) ($rows->get($plan)?->auto_issue ?? config('pm-ai.subscription_grants_enabled')),
             'include_complimentary' => (bool) ($rows->get($plan)?->include_complimentary ?? config('pm-ai.allow_demo_credit_grants')),
         ]])->all();
@@ -52,7 +83,7 @@ final class AiAllowancePolicy
     /** Detect concurrent edits and scheduled policy activation, even if the amount stays the same. */
     public static function revision(Collection $rows): string
     {
-        return hash('sha256', json_encode(array_map(fn ($plan) => $rows->get($plan)?->id, ['free', 'plus', 'pro']), JSON_THROW_ON_ERROR));
+        return hash('sha256', json_encode(collect(self::policyCodes())->mapWithKeys(fn ($plan) => [$plan => $rows->get($plan)?->id])->all(), JSON_THROW_ON_ERROR));
     }
 
     /** Caller holds the existing shared version-allocation lock in a transaction. */

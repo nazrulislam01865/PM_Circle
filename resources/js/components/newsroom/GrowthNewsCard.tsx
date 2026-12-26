@@ -1,3 +1,4 @@
+import { readerTopic } from '@/lib/public-editorial-label';
 import { Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { Bookmark, Newspaper } from 'lucide-react';
@@ -38,7 +39,7 @@ export function StoryArt({
     story,
     index = 0,
 }: {
-    story: Pick<NewsStory, 'category' | 'cover' | 'hero_alt'>;
+    story: Pick<NewsStory, 'category' | 'cover' | 'hero_alt'> & Partial<Pick<NewsStory, 'tags'>>;
     index?: number;
 }) {
     const [failed, setFailed] = useState<string | null>(null);
@@ -58,7 +59,7 @@ export function StoryArt({
             ) : (
                 <span>
                     <Newspaper className="ico" aria-hidden="true" />
-                    {story.category}
+                    {readerTopic(story.category, story.tags) ?? 'Newsroom'}
                 </span>
             )}
         </div>
@@ -94,9 +95,11 @@ export function GrowthNewsCard({
 }: {
     story: NewsStory;
     compact?: boolean;
+    publicDetails?: boolean;
     index?: number;
     onSaved?: (saved: boolean) => void;
 }) {
+    const topic = readerTopic(story.category, story.tags);
     const path = storyPath(story.slug);
     const bookmark = useInsightBookmark(story, onSaved, path);
     const href = applicationUrl(path);
@@ -117,7 +120,7 @@ export function GrowthNewsCard({
                 {art}
                 <div>
                     <div className="meta">
-                        <span className="tag">{story.kind}</span>
+                        {topic && <span className="tag">{topic}</span>}
                         {story.geography && <span>{story.geography}</span>}
                     </div>
                     {title}
@@ -132,7 +135,7 @@ export function GrowthNewsCard({
             {art}
             <div className="between">
                 <div className="chiprow">
-                    <span className="tag">{story.kind}</span>
+                    {topic && <span className="tag">{topic}</span>}
                     {story.geography && <span className="tag ink">{story.geography}</span>}
                 </div>
                 <BookmarkButton bookmark={bookmark} title={story.title} />
@@ -141,7 +144,7 @@ export function GrowthNewsCard({
             {title}
             <p>{story.summary}</p>
             <div className="meta">
-                {story.category} · {date} · {story.readMinutes} min read
+                {date} · {story.readMinutes} min read
             </div>
         </article>
     );

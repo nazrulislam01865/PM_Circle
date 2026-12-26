@@ -1,0 +1,15 @@
+{
+  "missing_prior_non_generated": [],
+  "missing_new_files": [],
+  "different_from_candidate": [],
+  "unsafe_entries": [],
+  "client_manifest_entries": 419,
+  "missing_client_assets": [],
+  "missing_manifest_import_keys": [],
+  "ssr_asset_links": 328,
+  "missing_ssr_or_client_assets": [],
+  "absent_required": [],
+  "matched_sensitive_pattern_files": [],
+  "scope": "Preserved source and built runtime; QA evidence appended after smoke.",
+  "smoke_tested_files_checked_again_after_packaging": 4276
+}

@@ -104,6 +104,63 @@ final class SiteBrandingTest extends TestCase
             ->post('/admin/branding', ['revision' => 0, 'footer_logo' => $this->png('footer.png')])->assertForbidden();
     }
 
+    public function test_login_and_signup_artwork_are_independent_and_publicly_available(): void
+    {
+        $this->actingAs($this->admin())->post('/admin/branding', [
+            'revision' => 0, 'login_artwork' => $this->png('login.png'), 'signup_artwork' => $this->png('signup.png'),
+        ])->assertRedirect('/admin/branding');
+        $saved = SiteBranding::load();
+        $this->assertNotSame($saved['login_artwork_url'], $saved['signup_artwork_url']);
+        foreach (['login_artwork_url', 'signup_artwork_url'] as $key) {
+            $this->assertStringStartsWith('/storage/branding/', $saved[$key]);
+            Storage::disk('public')->assertExists(substr($saved[$key], strlen('/storage/')));
+        }
+        $this->post('/admin/branding', ['revision' => 1, 'login_artwork' => $this->png('replacement.png')])
+            ->assertRedirect('/admin/branding');
+        $replaced = SiteBranding::load();
+        $this->assertNotSame($saved['login_artwork_url'], $replaced['login_artwork_url']);
+        $this->assertSame($saved['signup_artwork_url'], $replaced['signup_artwork_url']);
+        $this->post('/admin/branding', ['revision' => 1, 'reset_login_artwork' => true])->assertSessionHasErrors('revision');
+        $this->assertSame($replaced['login_artwork_url'], SiteBranding::load()['login_artwork_url']);
+        $this->post('/admin/branding', ['revision' => 2, 'reset_signup_artwork' => true])->assertRedirect('/admin/branding');
+        $this->post('/admin/logout');
+        foreach (['/login', '/register'] as $path) {
+            $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page
+                ->where('branding.login_artwork_url', $replaced['login_artwork_url'])->where('branding.signup_artwork_url', ''));
+        }
+        $this->assertFalse(SiteBranding::load()['custom_logo']);
+    }
+
+    public function test_artwork_permissions_and_validation_reject_before_publishing(): void
+    {
+        $this->post('/admin/branding', ['revision' => 0, 'login_artwork' => $this->png('login.png')])->assertRedirect();
+        $readerRole = \App\Models\AdminRole::create(['name' => 'Branding viewer', 'permissions' => ['branding.view'], 'level' => 3]);
+        $viewer = $this->admin();
+        $viewer->forceFill(['admin_role_id' => $readerRole->id])->save();
+        $this->actingAs($viewer)->get('/admin/branding')->assertOk();
+        $this->post('/admin/branding', ['revision' => 0, 'login_artwork' => $this->png('login.png')])->assertForbidden();
+        $this->actingAs($this->admin())->post('/admin/branding', [
+            'revision' => 0, 'login_artwork' => UploadedFile::fake()->createWithContent('image.png', 'not image data'),
+            'signup_artwork' => $this->png('signup.png'), 'reset_signup_artwork' => true,
+        ])->assertSessionHasErrors(['login_artwork', 'signup_artwork']);
+        $this->post('/admin/branding', [
+            'revision' => 0, 'signup_artwork' => UploadedFile::fake()->createWithContent('art.svg', '<svg/>'),
+        ])->assertSessionHasErrors('signup_artwork');
+        $this->assertSame(0, SiteBranding::load()['revision']);
+        $this->assertSame([], Storage::disk('public')->allFiles('branding'));
+    }
+
+    public function test_external_or_unexpected_values_never_become_an_artwork_url(): void
+    {
+        HomePageContent::query()->create(['key' => SiteBranding::KEY, 'content' => [
+            'login_artwork_path' => 'https://example.invalid/image.png',
+            'signup_artwork_path' => 'branding/../other.png',
+        ]]);
+        SiteBranding::clearCache();
+        $this->assertSame('', SiteBranding::load()['login_artwork_url']);
+        $this->assertSame('', SiteBranding::load()['signup_artwork_url']);
+    }
+
     public function test_existing_upload_previously_marked_as_symbol_is_rendered_as_wordmark(): void
     {
         HomePageContent::query()->create([

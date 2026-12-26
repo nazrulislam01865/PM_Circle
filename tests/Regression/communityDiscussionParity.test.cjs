@@ -51,7 +51,11 @@ test('each adapter keeps its actual domain actions, limits and privacy state', (
     assert.match(sources.news, /task\.comment\.mine/);
     // Legacy .pm-thread-menu explicitly hides inert dots; a working action must share the real menu button.
     assert.match(sources.news, /className="pm-post-menu-trigger"\s+aria-label="Comment options"/);
-    assert.match(sources.challenge, /responses\.data\.filter\(\(r\) => r\.visibility !== 'private'\)/);
+    // Private follow-ups survive reload for the writer; no guest or other member can see them.
+    const projection = read('app/Http/Controllers/Scenario/ScenarioController.php');
+    assert.match(projection, /when\(\$ownAnswer,[\s\S]*?orWhereIn\('visibility', \['public', 'anonymous'\]\)/);
+    assert.match(projection, /\$ownPrivate->where\('visibility', 'private'\)\s*->where\('user_id', \$viewerId\)->where\('id', '!=', \$ownAnswer->id\)/);
+    assert.match(sources.challenge, /item\.visibility === 'private' \? <small>Only me<\/small>/);
     assert.match(sources.challenge, /avatarSrc=\{anon \? null/);
     assert.match(sources.challenge, /parent_id: item.id, reply_to_id: target.id/);
     assert.match(sources.challenge, /canRespond = member && !expired/);

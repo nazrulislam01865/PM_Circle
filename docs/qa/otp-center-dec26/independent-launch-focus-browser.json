@@ -1,0 +1,44 @@
+{
+  "checks": [
+    {
+      "name": "standalone launch social link",
+      "pass": true,
+      "tag": "A",
+      "focused": true,
+      "focusVisible": true,
+      "outline": [
+        196,
+        184,
+        255,
+        255
+      ],
+      "outlineCss": "rgb(196, 184, 255)",
+      "width": 3,
+      "style": "solid",
+      "offset": 5,
+      "border": [
+        255,
+        255,
+        255,
+        32
+      ],
+      "shadow": "none",
+      "parentBg": [
+        33,
+        29,
+        53,
+        255
+      ],
+      "brand": null,
+      "theme": "light",
+      "contrast": 9.02
+    },
+    {
+      "name": "launch mint brand eyebrow preserved",
+      "pass": true,
+      "color": "rgb(64, 220, 192)",
+      "indicator": "rgb(64, 220, 192)"
+    }
+  ],
+  "pageErrors": []
+}

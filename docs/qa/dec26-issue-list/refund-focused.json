@@ -1,0 +1,21 @@
+[
+  {
+    "viewport": 1440,
+    "path": "/refund-policy",
+    "status": 200,
+    "expected": {
+      "x": 80,
+      "w": 1280
+    },
+    "actual": {
+      "x": 80,
+      "w": 1280
+    },
+    "overflow": 0,
+    "pass": true,
+    "inner": {
+      "x": 80,
+      "w": 1280
+    }
+  }
+]

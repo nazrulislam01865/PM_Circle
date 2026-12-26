@@ -17,8 +17,13 @@ test('signup and plan switching persist the selected catalogue duration under th
 
 test('the same active-term predicate governs code, plan details and directory membership', () => {
     const query = read('app/Domain/Billing/Queries/CurrentMemberPlan.php');
-    assert.match(query, /where\('starts_at', '<=', \$now\)\s*->where\('ends_at', '>', \$now\)/);
-    assert.match(query, /self::activeComplimentaryGrants\(\$now\)/);
+    // Ordinary directory reads exclude future terms. The single resolver query also
+    // tracks scheduled starts, so a cached Free or grant decision cannot outlive a boundary.
+    assert.match(query, /function activeComplimentaryGrants\(mixed \$now = null, bool \$withScheduled = false\)/);
+    assert.match(query, /when\(! \$withScheduled, fn \(\$q\) => \$q->where\('starts_at', '<=', \$now\)\)\s*->where\('ends_at', '>', \$now\)/);
+    assert.match(query, /self::activeComplimentaryGrants\(\$now, true\)/);
+    assert.match(query, /MIN\(CASE WHEN starts_at > \? THEN starts_at END\) OVER \(\) AS next_start/);
+    assert.match(query, /\$cached\['until'\] === null \|\| now\('UTC'\)->lt/);
     assert.match(query, /return \$this->details\(\$user\)\['code'\]/);
     assert.match(read('app/Http/Controllers/Members/MemberDirectoryController.php'), /CurrentMemberPlan::activeComplimentaryGrants\(\)/);
 });

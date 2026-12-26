@@ -1,0 +1,556 @@
+{
+  "manifestSha256": "5c8478f1d7ab2e7ca1348258c834cd4c4fe0cf359593a3af7912248bf0697699",
+  "checks": [
+    {
+      "name": "Free member 390: current plan, no phantom expiry/downgrade, upgrade entry",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "Free Plan & usage 390: viewport geometry",
+      "pass": true,
+      "evidence": {
+        "width": 390,
+        "document": 390,
+        "body": 390
+      }
+    },
+    {
+      "name": "Free member 390: custom plan preview shown, unpublished tier absent, payment off and no charge",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "Checkout preview 390: viewport geometry",
+      "pass": true,
+      "evidence": {
+        "width": 390,
+        "document": 390,
+        "body": 390
+      }
+    },
+    {
+      "name": "Free member 390: direct checkout mutation fails closed",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "Free member 1440: current plan, no phantom expiry/downgrade, upgrade entry",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "Free Plan & usage 1440: viewport geometry",
+      "pass": true,
+      "evidence": {
+        "width": 1440,
+        "document": 1440,
+        "body": 1440
+      }
+    },
+    {
+      "name": "Free member 1440: custom plan preview shown, unpublished tier absent, payment off and no charge",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "Checkout preview 1440: viewport geometry",
+      "pass": true,
+      "evidence": {
+        "width": 1440,
+        "document": 1440,
+        "body": 1440
+      }
+    },
+    {
+      "name": "Free member 1440: direct checkout mutation fails closed",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "Downgrade action light 390 default text contrast, hit target and keyboard",
+      "pass": true,
+      "evidence": {
+        "contrast": 7.38,
+        "color": "rgb(85, 53, 212)",
+        "background": "rgb(255, 255, 255)",
+        "bgEffective": [
+          255,
+          255,
+          255
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "light"
+      }
+    },
+    {
+      "name": "Downgrade action light 390 hover contrast",
+      "pass": true,
+      "evidence": {
+        "contrast": 6.5,
+        "color": "rgb(85, 53, 212)",
+        "background": "color(srgb 0.946667 0.936628 0.98651)",
+        "bgEffective": [
+          241,
+          239,
+          252
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "light"
+      }
+    },
+    {
+      "name": "Downgrade action light 390 visible keyboard focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "focusVisible": true,
+        "style": "solid",
+        "width": 2,
+        "color": "rgb(85, 53, 212)"
+      }
+    },
+    {
+      "name": "Downgrade action light 390 keyboard focused contrast",
+      "pass": true,
+      "evidence": {
+        "contrast": 7.38,
+        "color": "rgb(85, 53, 212)",
+        "background": "oklab(0.999691 0.0000975096 -0.0000898041)",
+        "bgEffective": [
+          255,
+          255,
+          255
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "light"
+      }
+    },
+    {
+      "name": "Keep current plan light 390 WCAG text contrast, hit target and keyboard",
+      "pass": true,
+      "evidence": {
+        "contrast": 7.38,
+        "color": "rgb(85, 53, 212)",
+        "background": "rgb(255, 255, 255)",
+        "bgEffective": [
+          255,
+          255,
+          255
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "light"
+      }
+    },
+    {
+      "name": "Confirm return light 390 WCAG text contrast, hit target and keyboard",
+      "pass": true,
+      "evidence": {
+        "contrast": 7.38,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(85, 53, 212)",
+        "bgEffective": [
+          85,
+          53,
+          212
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "light"
+      }
+    },
+    {
+      "name": "Downgrade action light 1440 default text contrast, hit target and keyboard",
+      "pass": true,
+      "evidence": {
+        "contrast": 7.38,
+        "color": "rgb(85, 53, 212)",
+        "background": "rgb(255, 255, 255)",
+        "bgEffective": [
+          255,
+          255,
+          255
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "light"
+      }
+    },
+    {
+      "name": "Downgrade action light 1440 hover contrast",
+      "pass": true,
+      "evidence": {
+        "contrast": 6.5,
+        "color": "rgb(85, 53, 212)",
+        "background": "color(srgb 0.946667 0.936628 0.98651)",
+        "bgEffective": [
+          241,
+          239,
+          252
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "light"
+      }
+    },
+    {
+      "name": "Downgrade action light 1440 visible keyboard focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "focusVisible": true,
+        "style": "solid",
+        "width": 2,
+        "color": "rgb(85, 53, 212)"
+      }
+    },
+    {
+      "name": "Downgrade action light 1440 keyboard focused contrast",
+      "pass": true,
+      "evidence": {
+        "contrast": 7.32,
+        "color": "rgb(85, 53, 212)",
+        "background": "oklab(0.996792 0.000594646 -0.00114157)",
+        "bgEffective": [
+          254,
+          254,
+          255
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "light"
+      }
+    },
+    {
+      "name": "Keep current plan light 1440 WCAG text contrast, hit target and keyboard",
+      "pass": true,
+      "evidence": {
+        "contrast": 7.38,
+        "color": "rgb(85, 53, 212)",
+        "background": "rgb(255, 255, 255)",
+        "bgEffective": [
+          255,
+          255,
+          255
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "light"
+      }
+    },
+    {
+      "name": "Confirm return light 1440 WCAG text contrast, hit target and keyboard",
+      "pass": true,
+      "evidence": {
+        "contrast": 7.38,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(85, 53, 212)",
+        "bgEffective": [
+          85,
+          53,
+          212
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "light"
+      }
+    },
+    {
+      "name": "Downgrade action dark 390 default text contrast, hit target and keyboard",
+      "pass": true,
+      "evidence": {
+        "contrast": 8.81,
+        "color": "rgb(196, 184, 255)",
+        "background": "rgb(35, 32, 49)",
+        "bgEffective": [
+          35,
+          32,
+          49
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "dark"
+      }
+    },
+    {
+      "name": "Downgrade action dark 390 hover contrast",
+      "pass": true,
+      "evidence": {
+        "contrast": 7.46,
+        "color": "rgb(196, 184, 255)",
+        "background": "color(srgb 0.187765 0.173176 0.256784)",
+        "bgEffective": [
+          48,
+          44,
+          65
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "dark"
+      }
+    },
+    {
+      "name": "Downgrade action dark 390 visible keyboard focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "focusVisible": true,
+        "style": "solid",
+        "width": 2,
+        "color": "rgb(196, 184, 255)"
+      }
+    },
+    {
+      "name": "Downgrade action dark 390 keyboard focused contrast",
+      "pass": true,
+      "evidence": {
+        "contrast": 8.81,
+        "color": "rgb(196, 184, 255)",
+        "background": "oklab(0.254941 0.0119881 -0.0295314)",
+        "bgEffective": [
+          35,
+          32,
+          49
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "dark"
+      }
+    },
+    {
+      "name": "Keep current plan dark 390 WCAG text contrast, hit target and keyboard",
+      "pass": true,
+      "evidence": {
+        "contrast": 8.81,
+        "color": "rgb(196, 184, 255)",
+        "background": "rgb(35, 32, 49)",
+        "bgEffective": [
+          35,
+          32,
+          49
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "dark"
+      }
+    },
+    {
+      "name": "Confirm return dark 390 WCAG text contrast, hit target and keyboard",
+      "pass": true,
+      "evidence": {
+        "contrast": 6.08,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(100, 70, 220)",
+        "bgEffective": [
+          100,
+          70,
+          220
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "dark"
+      }
+    },
+    {
+      "name": "Downgrade action dark 1440 default text contrast, hit target and keyboard",
+      "pass": true,
+      "evidence": {
+        "contrast": 8.81,
+        "color": "rgb(196, 184, 255)",
+        "background": "rgb(35, 32, 49)",
+        "bgEffective": [
+          35,
+          32,
+          49
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "dark"
+      }
+    },
+    {
+      "name": "Downgrade action dark 1440 hover contrast",
+      "pass": true,
+      "evidence": {
+        "contrast": 7.46,
+        "color": "rgb(196, 184, 255)",
+        "background": "color(srgb 0.187765 0.173176 0.256784)",
+        "bgEffective": [
+          48,
+          44,
+          65
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "dark"
+      }
+    },
+    {
+      "name": "Downgrade action dark 1440 visible keyboard focus",
+      "pass": true,
+      "evidence": {
+        "active": true,
+        "focusVisible": true,
+        "style": "solid",
+        "width": 2,
+        "color": "rgb(196, 184, 255)"
+      }
+    },
+    {
+      "name": "Downgrade action dark 1440 keyboard focused contrast",
+      "pass": true,
+      "evidence": {
+        "contrast": 8.81,
+        "color": "rgb(196, 184, 255)",
+        "background": "rgb(35, 32, 49)",
+        "bgEffective": [
+          35,
+          32,
+          49
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "dark"
+      }
+    },
+    {
+      "name": "Keep current plan dark 1440 WCAG text contrast, hit target and keyboard",
+      "pass": true,
+      "evidence": {
+        "contrast": 8.81,
+        "color": "rgb(196, 184, 255)",
+        "background": "rgb(35, 32, 49)",
+        "bgEffective": [
+          35,
+          32,
+          49
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "dark"
+      }
+    },
+    {
+      "name": "Confirm return dark 1440 WCAG text contrast, hit target and keyboard",
+      "pass": true,
+      "evidence": {
+        "contrast": 6.08,
+        "color": "rgb(255, 255, 255)",
+        "background": "rgb(100, 70, 220)",
+        "bgEffective": [
+          100,
+          70,
+          220
+        ],
+        "keyboardReachable": true,
+        "hitTarget": true,
+        "backgroundImage": "none",
+        "theme": "dark"
+      }
+    },
+    {
+      "name": "Paid member 390: actual current term, contiguous scheduled custom term and explicit change/renew link",
+      "pass": true,
+      "evidence": {
+        "start": "16 Dec 2026",
+        "end": "15 Jan 2027",
+        "prepaidThrough": "15 Feb 2027"
+      }
+    },
+    {
+      "name": "Paid Plan & usage 390: viewport geometry",
+      "pass": true,
+      "evidence": {
+        "width": 390,
+        "document": 390,
+        "body": 390
+      }
+    },
+    {
+      "name": "Paid member 390: renewal and different paid options plus Return to Free visible",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "Paid member 390: confirmation shows last purchased expiry and can be dismissed",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "Paid member 1440: actual current term, contiguous scheduled custom term and explicit change/renew link",
+      "pass": true,
+      "evidence": {
+        "start": "16 Dec 2026",
+        "end": "15 Jan 2027",
+        "prepaidThrough": "15 Feb 2027"
+      }
+    },
+    {
+      "name": "Paid Plan & usage 1440: viewport geometry",
+      "pass": true,
+      "evidence": {
+        "width": 1440,
+        "document": 1440,
+        "body": 1440
+      }
+    },
+    {
+      "name": "Paid member 1440: renewal and different paid options plus Return to Free visible",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "Paid member 1440: confirmation shows last purchased expiry and can be dismissed",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "Foreign-member term, stale predecessor and unconfirmed term-change are denied",
+      "pass": true,
+      "evidence": {
+        "foreign": 409,
+        "stale": 409,
+        "unconfirmed": 422
+      }
+    },
+    {
+      "name": "Confirmed downgrade persists across reload, preserves upcoming prepaid access",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "Staff session cannot use the member term-end endpoint",
+      "pass": true,
+      "evidence": true
+    },
+    {
+      "name": "No uncaught browser exceptions",
+      "pass": true,
+      "evidence": true
+    }
+  ],
+  "browserErrors": []
+}

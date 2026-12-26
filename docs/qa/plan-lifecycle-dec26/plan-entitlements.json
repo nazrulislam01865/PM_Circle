@@ -1,0 +1,46 @@
+{
+  "scope": "Per-plan module permissions, versioned admin publication, paid/complimentary & starter AI grants, concurrency, exact and grouped member/plan period ceilings. Local DB and HTTP tests; no external provider, payment or production actions.",
+  "custom_plan_end_to_end": {
+    "tests": 3,
+    "passed": 3,
+    "assertions": 52
+  },
+  "focused_regression": {
+    "tests": 75,
+    "passed": 73,
+    "assertions": 1313
+  },
+  "baseline_reproduced": true,
+  "inherited_failures": [
+    "Tests\\Feature\\AI\\FeatureSettingsTest::test_workspace_feature_switches_are_reflected_in_pmp_settings",
+    "Tests\\Feature\\AI\\FeatureSettingsTest::test_daily_review_unknown_outcome_allows_fresh_budgeted_test_without_reconciliation"
+  ],
+  "javascript": {
+    "count": 34,
+    "passed": 33,
+    "inherited_failures": [
+      "old AI usage management initial-tab source contract; reproduced on unchanged previous release"
+    ],
+    "source_contract_regressions_reverified": {
+      "passed": 5,
+      "total": 5,
+      "notes": "The output-hold test now extracts the shared COUNTS expression consumed by both runtime admission and dashboard summary. The plan-scope test now checks planAudience() and personal precedence; original accounting/credit-lock/budget invariants remain unchanged. Added real HTTP regression proving the Free and Pro zero ceilings cannot deny a Studio member."
+    }
+  },
+  "tested": [
+    "Default-deny draft and unpublished custom permissions; explicit published custom Ask AI, course recommendations and scenario grants. Staff-only AI never becomes a member entitlement.",
+    "Stable keyed matrix storage with two extra plans and option-code history restore; clone only to draft; outdated plan list rejected.",
+    "Plan-level weekly scenario group hard limit via real POST /ai/requests; member override; group/plan scope cannot target staff/editorial; unauthorized/ambiguous admin writes denied; no network calls.",
+    "Prepare credit and concurrency policy before catalog publication; even a synthetic dated paid record cannot issue during draft; once published only one idempotent cycle grant; concurrency 0 remains 0."
+  ],
+  "grant_scan_performance_recheck": {
+    "baseline_two_query_invariant": true,
+    "candidate_two_query_invariant": true,
+    "focused_grant_cases": {
+      "tests": 16,
+      "passed": 16,
+      "assertions": 133
+    },
+    "notes": "Full regression caught an additional plan-recognition query in transactional batch grant scans. Kept the stricter no-extra-read invariant and moved published/legacy plan recognition into the ranked SQL allowance query using the shared catalog predicate. Existing fully funded member test is unchanged and passes. Custom draft funding denial and published custom grants remain verified."
+  }
+}

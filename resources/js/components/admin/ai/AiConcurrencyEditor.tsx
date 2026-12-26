@@ -3,28 +3,28 @@ import { Save } from 'lucide-react';
 import type { PlanCode } from './AiAllocationEditors';
 
 export type ConcurrencySettings = { revision: string; limits: Record<PlanCode, number>; maximum: number };
-const plans = ['free', 'plus', 'pro'] as const;
-const labels = { free: 'Free', plus: 'Plus', pro: 'Pro' };
-const fieldsFor = (settings: ConcurrencySettings) => ({ free: String(settings.limits.free), plus: String(settings.limits.plus), pro: String(settings.limits.pro) });
+import { planFields, planNumbers, planLabel } from './ai-plan-fields';
+const fieldsFor = (settings: ConcurrencySettings) => planFields(settings.limits, String);
 
 export function AiConcurrencyEditor({ settings, busy, onSave }: {
     settings: ConcurrencySettings; busy: boolean;
     onSave: (data: Pick<ConcurrencySettings, 'revision' | 'limits'>) => Promise<void>;
 }) {
+    const plans = Object.keys(settings.limits);
     const [fields, setFields] = useState(() => fieldsFor(settings));
     const dirty = plans.some(plan => fields[plan] === '' || Number(fields[plan]) !== settings.limits[plan]);
     const valid = plans.every(plan => /^\d+$/.test(fields[plan]) && Number(fields[plan]) <= settings.maximum);
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!valid || !dirty || busy) return;
-        void onSave({ revision: settings.revision, limits: { free: Number(fields.free), plus: Number(fields.plus), pro: Number(fields.pro) } });
+        void onSave({ revision: settings.revision, limits: planNumbers(fields) });
     }
     return <section className="pm-admin-panel pm-ai-admin-section">
         <div className="pm-ai-admin-section-heading"><h2>Concurrent AI requests</h2><p>Maximum simultaneous requests per member, shared across all AI tools.</p></div>
         <form className="pm-ai-admin-form" onSubmit={submit}>
             <div className="pm-ai-shared-allowance-grid">
                 {plans.map(plan => <div key={plan} className="pm-ai-shared-allowance-card">
-                    <label className="pm-admin-field" htmlFor={`shared-concurrency-${plan}`}><span>{labels[plan]}</span>
+                    <label className="pm-admin-field" htmlFor={`shared-concurrency-${plan}`}><span>{planLabel(plan)}</span>
                         <input id={`shared-concurrency-${plan}`} type="number" min={0} max={settings.maximum} step={1} required value={fields[plan]} disabled={busy} onChange={event => setFields(old => ({ ...old, [plan]: event.target.value }))}/>
                     </label>
                 </div>)}

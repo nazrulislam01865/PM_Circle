@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Check } from 'lucide-react';
 
-export type Plan = { code: string; name: string; benefits: string[]; prices: { months: number; amount_minor: number; currency: string }[] };
+export type Plan = { code: string; name: string; benefits: string[]; prices: { id?: number; months: number; amount_minor: number; currency: string }[] };
 export function PlanCard({ plan, active, onSelect, children }: { plan: Plan; active: boolean; onSelect: () => void; children?: ReactNode }) {
     const month = plan.prices.find(p => p.months === 1);
     return <section className={`pm-plan-card ${active ? 'selected' : ''}`}>

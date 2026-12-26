@@ -6,14 +6,14 @@ import '../../../css/pm-growth-policy-nav.css';
 export const policyCentrePath = '/terms?view=policies';
 export const browserDataPath = '/terms?view=browser-data';
 
-type Document = 'centre' | 'browser-data' | 'terms' | 'privacy' | 'refunds' | 'payment-help';
+type Document = 'centre' | 'browser-data' | 'terms' | 'privacy' | 'refunds' | 'payment-help' | 'support';
 const items = [
     { id: 'terms', label: 'Terms of use', path: '/terms', description: 'Read the published terms for using PMwaypoint.' },
     { id: 'privacy', label: 'Privacy policy', path: '/privacy', description: 'Read how PMwaypoint handles personal information and privacy requests.' },
     { id: 'refunds', label: 'Refunds, cancellations & returns', path: '/refund-policy', description: 'Read the published information about refunds and cancellations.' },
     { id: 'browser-data', label: 'Cookies & local data', path: browserDataPath, description: 'See how browser storage differs from your PMwaypoint account data.' },
     { id: 'payment-help', label: 'Payments & digital access', path: '/how-to-purchase', description: 'Find the available ways to purchase and access a plan.' },
-    { id: 'support', label: 'Help & complaints', path: '/contact?view=support', description: 'Get help with access, billing or a privacy question.' },
+    { id: 'support', label: 'Help & complaints', path: '/help-center', description: 'Get help with access, billing or a privacy question.' },
 ] as const;
 
 type PolicyFrame = {labels: Record<string,string>; navigation: typeof import('@/data/policy-centre.json')['navigation']; documentImage?: string|null; documentImageAlt?:string|null};

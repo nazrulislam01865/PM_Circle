@@ -11,10 +11,10 @@ import {
 } from '@/components/ui/dialog';
 
 export type PricingContent = typeof defaults;
-export type PricingPlanCode = 'free' | 'plus' | 'pro';
+export type PricingPlanCode = string;
 
-function money(minor: number): string {
-    return `BDT ${(minor / 100).toLocaleString('en-BD', { maximumFractionDigits: 0 })}`;
+function money(minor: number, currency: string): string {
+    return `${currency} ${(minor / 100).toLocaleString('en-BD', { maximumFractionDigits: 2 })}`;
 }
 
 /** The single comparison experience for public pricing and authenticated membership management. */
@@ -32,24 +32,14 @@ export function PricingComparisonContent({ plans, previewPlans = [], renderActio
     const { banner, comparison, actions, notes } = settings;
     const profileImport = settings['profile-import'];
     const durationLabel = (months: number) => months === 1 ? comparison.monthlyLabel : months === 12 ? comparison.yearlyLabel : `${months} ${comparison.monthsLabel}`;
-    const [duration, setDuration] = useState(1);
-    const [proDuration, setProDuration] = useState(1);
-    const planByCode = (code: PricingPlanCode) => plans.find(plan => plan.code === code);
-    const planPrice = (code: PricingPlanCode, months = 1) =>
-        planByCode(code)?.prices.find(price => price.months === months)?.amount_minor;
-
-    const plusOptions = [...(planByCode('plus')?.prices ?? [])].sort((a, b) => a.months - b.months);
-    const selectedPlus = plusOptions.find(option => option.months === duration) ?? plusOptions[0];
-    const proOptions = [...(planByCode('pro')?.prices ?? [])].sort((a, b) => a.months - b.months);
-    const selectedPro = proOptions.find(option => option.months === proDuration) ?? proOptions[0];
-    const plusMonthly = selectedPlus ? money(selectedPlus.amount_minor / selectedPlus.months) : null;
-
-    // Catalog controls columns and actions, not whether feature rows are visible.
-    const previewByCode = (code: PricingPlanCode) => !planByCode(code) && code !== 'free' ? previewPlans.find(plan => plan.code === code) : undefined;
-    const codes = (['free', 'plus', 'pro'] as const).filter(code => planByCode(code) || previewByCode(code));
-    const hasPreview = codes.some(code => previewByCode(code));
-    const freeOnly = !planByCode('plus') && !planByCode('pro') && !!planByCode('free');
-    if (!codes.length) return <section className="pm-compare-page">{notice}{error && <p role="alert">{error}</p>}
+    const [duration, setDuration] = useState<Record<string, number>>({});
+    const planByCode = (code: string) => plans.find(plan => plan.code === code);
+    const previewByCode = (code: string) => planByCode(code) ? undefined : previewPlans.find(plan => plan.code === code);
+    const codes = [...new Set([...plans, ...previewPlans].map(plan => plan.code))];
+    const hasPreview = previewPlans.length > 0;
+    const freeOnly = !!planByCode('free') && !plans.some(plan => plan.code !== 'free');
+    const selected = (plan?: Plan) => plan?.prices.find(price => price.months === duration[plan.code]) ?? plan?.prices[0];
+    if (!codes.length) return <section className={content ? 'pm-compare-page pm-public-compare' : 'pm-compare-page'}>{notice}{error && <p role="alert">{error}</p>}
         <p>Membership plans are not currently available.</p></section>;
 
     return <div className={`pm-compare-page${content ? ' pm-public-compare' : ''}`}>
@@ -63,31 +53,31 @@ export function PricingComparisonContent({ plans, previewPlans = [], renderActio
 
         {freeOnly && <p className="pm-compare-availability">Only the {planByCode('free')?.name} plan is currently available. {hasPreview ? 'Other listed plans are coming soon. Their planned features are provided for comparison only; prices and activation are not available.' : 'Its features are shown below.'}</p>}
         <div className="pm-compare-scroll" tabIndex={0} role="region" aria-label={comparison.regionLabel}>
-            <table className="pm-compare-table" data-plan-count={codes.length}>
-                <colgroup><col className="pm-compare-feature-col"/>{codes.map(code => <col key={code}/>)}</colgroup>
+            <table className="pm-compare-table" data-plan-count={codes.length} style={codes.length>3 ? {minWidth:`${16+codes.length*10}rem`} : undefined}>
+                <colgroup><col className="pm-compare-feature-col" style={codes.length>3?{width:'16rem'}:undefined}/>{codes.map(code => <col key={code} style={codes.length>3?{width:'auto'}:undefined}/>)}</colgroup>
                 <thead><tr>
                     <th className="pm-compare-header-feature" scope="col"><strong>{comparison.title}</strong><span>{comparison.description}</span></th>
-                    {planByCode('free') && <th scope="col"><strong>{planByCode('free')?.name}</strong>{!freeOnly && <b>{money(planPrice('free') ?? 0)}</b>}<span>{comparison.freeNote}</span></th>}
-                    {previewByCode('plus') && <th scope="col"><strong>{previewByCode('plus')?.name}</strong><span>Coming soon</span></th>}
-                    {planByCode('plus') && <th scope="col" className="pm-compare-plus">
-                        <span className="pm-compare-recommended">{comparison.recommended}</span>
-                        <strong>{planByCode('plus')?.name}</strong>
-                        <b>{plusMonthly ? <>{plusMonthly} <span className="pm-compare-per-month">{comparison.perMonth}</span></> : comparison.priceUnavailable}</b>
-                        <div className="pm-compare-duration">
-                            <PMDropdown id="pm-compare-duration" aria-label={comparison.durationLabel} required value={String(selectedPlus?.months ?? '')} onValueChange={value => setDuration(Number(value))} options={plusOptions.map(option => ({value: String(option.months), label: durationLabel(option.months)}))} placeholder={comparison.priceUnavailable} disabled={!plusOptions.length}/>
-                        </div>
-                        <small>{plusOptions.filter(option => option.months !== 1).map(option => `${durationLabel(option.months)}: ${money(option.amount_minor)}`).join(' · ')}</small>
-                    </th>}
-                    {previewByCode('pro') && <th scope="col"><strong>{previewByCode('pro')?.name}</strong><span>Coming soon</span></th>}
-                    {planByCode('pro') && <th scope="col"><strong>{planByCode('pro')?.name}</strong><b>{selectedPro ? <>{money(selectedPro.amount_minor / selectedPro.months)} <span className="pm-compare-per-month">{comparison.perMonth}</span></> : comparison.priceUnavailable}</b><span>{comparison.proNote}</span>
-                        {(proOptions.length > 1 || (selectedPro && selectedPro.months !== 1)) && <div className="pm-compare-duration"><PMDropdown id="pm-compare-pro-duration" aria-label="Pro duration" required value={String(selectedPro?.months ?? '')} onValueChange={value => setProDuration(Number(value))} options={proOptions.map(option => ({value: String(option.months), label: durationLabel(option.months)}))} placeholder={comparison.priceUnavailable}/></div>}
-                    </th>}
+                    {codes.map(code => {
+                        const plan = planByCode(code);
+                        if (!plan) return <th key={code} scope="col"><strong>{previewByCode(code)?.name}</strong><span>Coming soon</span></th>;
+                        const price = selected(plan);
+                        return <th key={code} scope="col" className={code === 'plus' ? 'pm-compare-plus' : undefined}>
+                            {code === 'plus' && <span className="pm-compare-recommended">{comparison.recommended}</span>}
+                            <strong>{plan.name}</strong>
+                            {code === 'free' ? <span>{comparison.freeNote}</span> : <>
+                                <b>{price ? <>{money(price.amount_minor/price.months, price.currency)} <span className="pm-compare-per-month">{comparison.perMonth}</span></> : comparison.priceUnavailable}</b>
+                                {!!plan.prices.length && <div className="pm-compare-duration"><PMDropdown id={'pm-compare-duration-'+code} placeholder={comparison.priceUnavailable} aria-label={plan.name+' duration'} required value={String(price?.months ?? '')} onValueChange={value => setDuration(prev => ({...prev,[code]:Number(value)}))} options={plan.prices.map(option => ({value:String(option.months),label:durationLabel(option.months)}))}/></div>}
+                                {price && <small>{money(price.amount_minor,price.currency)} for {durationLabel(price.months)}</small>}
+                            </>}
+                            {plan.benefits?.length > 0 && <small>{plan.benefits.join(' · ')}</small>}
+                        </th>;
+                    })}
                 </tr></thead>
                 <PlanComparisonRows codes={codes} sections={[settings.community, settings.learning, settings.exams, settings.career, settings['ai-support']]}/>
                 <tfoot><tr>
                     <th scope="row">{actions.title}</th>
                     {codes.map(code => <td key={code} className={code === 'plus' ? 'pm-compare-plus' : undefined}>
-                        {previewByCode(code) ? <span>Not available yet</span> : renderAction(code, code === 'plus' ? selectedPlus?.months : code === 'pro' ? selectedPro?.months : undefined)}
+                        {previewByCode(code) ? <span>Not available yet</span> : code !== 'free' && !selected(planByCode(code)) ? <span>Not available for checkout</span> : renderAction(code, selected(planByCode(code))?.months)}
                     </td>)}
                 </tr></tfoot>
             </table>

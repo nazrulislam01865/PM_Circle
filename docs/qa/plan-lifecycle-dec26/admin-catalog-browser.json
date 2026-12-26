@@ -1,0 +1,21 @@
+{
+  "suite": "Synthetic local Chromium admin lifecycle; no external network or money movement",
+  "viewports": [
+    1440,
+    390
+  ],
+  "manifestSha256": "5c8478f1d7ab2e7ca1348258c834cd4c4fe0cf359593a3af7912248bf0697699",
+  "checks": [
+    "Create a fourth plan as a hidden draft by cloning Plus; its card selects automatically",
+    "Clone retains the source plan’s priced durations",
+    "A zero-price admin-only term is clearly distinguished from priced terms",
+    "Set and publish the fourth plan’s PMP release access independently from catalog publication",
+    "Configure two daily Exam Simulator responses and 3,000 output tokens for the new tier",
+    "Publish reviewed plan; recorded revision, actor, reason and time are visible",
+    "Member directory grants the selected custom grant-only term through the ordinary member workflow",
+    "Reloaded directory reports the correct effective custom plan and complimentary source",
+    "Desktop workflow completed without uncaught browser errors",
+    "390px manage-only operator sees correct permitted controls; plan selector fits without horizontal page overflow",
+    "390px publish-only operator sees correct permitted controls; plan selector fits without horizontal page overflow"
+  ]
+}

@@ -234,7 +234,7 @@ final class CareerTrendSettings
     {
         $map = [
             'Bar' => 'bar', 'Horizontal bar' => 'bar', 'Line' => 'line', 'Area' => 'line',
-            'Table' => 'table', 'Stat highlight' => 'table',
+            'Pie / donut (part-to-whole only)' => 'pie', 'Table' => 'table', 'Stat highlight' => 'table',
         ];
         $types = [];
         foreach ($labels as $label) {

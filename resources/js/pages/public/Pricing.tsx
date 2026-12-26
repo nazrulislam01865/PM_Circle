@@ -12,10 +12,10 @@ export default function Pricing({ plans, content, previewPlans = [] }: { plans: 
     const chooseHref = auth?.user?.is_admin ? '/admin' : !signedIn ? '/register' : (auth.user?.onboarding_step ?? 0) < 3 ? '/join/step/3' : '/membership?view=plans';
 
     return <PublicLayout active="/pricing" pricingPrototype guideLayout banner={{title: content.banner.title, currentLabel: content.banner.currentLabel, description: content.banner.description}}>
-        <Head title={plans.some(plan => plan.code === 'plus' || plan.code === 'pro') ? content.banner.metaTitle : content.banner.currentLabel} />
+        <Head title={plans.some(plan => plan.code !== 'free') ? content.banner.metaTitle : content.banner.currentLabel} />
         <PricingComparisonContent plans={plans} content={content} previewPlans={previewPlans} renderAction={code => <Link
             className={`pm-button ${code === 'plus' ? '' : 'pm-button-outline'} pm-button-sm`}
             href={applicationUrl(chooseHref)}
-        >{auth?.user?.is_admin ? content.actions.adminLabel : code === 'free' ? (signedIn ? content.actions.freeMember : content.actions.freeGuest) : code === 'plus' ? content.actions.plusLabel : content.actions.proLabel}</Link>} />
+        >{auth?.user?.is_admin ? content.actions.adminLabel : code === 'free' ? (signedIn ? content.actions.freeMember : content.actions.freeGuest) : code === 'plus' ? content.actions.plusLabel : code === 'pro' ? content.actions.proLabel : `View ${plans.find(plan=>plan.code===code)?.name ?? 'plan'}`}</Link>} />
     </PublicLayout>;
 }

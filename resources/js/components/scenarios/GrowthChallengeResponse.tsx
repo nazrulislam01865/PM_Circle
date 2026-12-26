@@ -33,27 +33,27 @@ export type OwnAnswer = {
         disclaimer?: string;
     } | null;
 };
-const words = (value: string) => (value.trim() ? value.trim().split(/\s+/).length : 0);
-/** Daily Challenge responses are not capped; a large ceiling disables the composer counter and limit. */
-const UNLIMITED_RESPONSE = 1_000_000;
-
 export function GrowthResponseForm({
     scenarioId,
     draft,
     reviewAvailable,
     avatarName,
     avatarSrc,
+    followUp = false,
+    defaultVisibility = 'public',
 }: {
     scenarioId: number;
     draft: ResponseDraft | null;
     reviewAvailable: boolean;
     avatarName: string;
     avatarSrc?: string | null;
+    followUp?: boolean;
+    defaultVisibility?: Visibility;
 }) {
     const statusId = useId();
     const [body, setBody] = useState(draft?.body ?? '');
     // Responses are shared with members by default; only the AI scoring stays private to the author.
-    const [visibility] = useState<Visibility>(draft?.visibility ?? 'public');
+    const [visibility, setVisibility] = useState<Visibility>(draft?.visibility ?? defaultVisibility);
     const [save, setSave] = useState('');
     const [busy, setBusy] = useState(false);
     const last = useRef(JSON.stringify(draft ?? { body: '', visibility: 'private' }));
@@ -68,7 +68,7 @@ export function GrowthResponseForm({
         };
     }, []);
     useEffect(() => {
-        if (!dirty.current || submitting.current) return;
+        if (followUp || !dirty.current || submitting.current) return;
         const payload = { body, visibility };
         const key = JSON.stringify(payload);
         if (key === last.current) return;
@@ -102,7 +102,7 @@ export function GrowthResponseForm({
             clearTimeout(id);
             relevant = false;
         };
-    }, [body, visibility, scenarioId]);
+    }, [body, visibility, scenarioId, followUp]);
     function send(): Promise<void> {
         if (submitting.current || Array.from(body.trim()).length < 2) return Promise.reject(new Error('Write at least 2 characters to submit.'));
         submitting.current = true;
@@ -115,7 +115,10 @@ export function GrowthResponseForm({
                     { body, visibility },
                     {
                         preserveScroll: true,
-                        onSuccess: () => resolve(),
+                        onSuccess: () => {
+                            if (active.current) { dirty.current = false; setBody(''); setSave(''); }
+                            resolve();
+                        },
                         onError: (e) => reject(new Error(e.body ?? e.visibility ?? 'Submission failed. Please try again.')),
                         onHttpException: () => {
                             reject(new Error('Submission failed. Refresh the page and check your session.'));
@@ -141,9 +144,9 @@ export function GrowthResponseForm({
             });
         });
     }
-    const submitLabel = reviewAvailable ? 'Submit for AI feedback' : 'Submit response';
+    const submitLabel = followUp ? 'Post comment' : reviewAvailable ? 'Submit for AI feedback' : 'Submit response';
     return (
-        <section className="card gc-response-compose" aria-busy={busy}>
+        <section className="gc-response-compose" aria-busy={busy}>
             <GrowthCommentComposer
                 avatarName={avatarName}
                 avatarSrc={avatarSrc}
@@ -151,7 +154,8 @@ export function GrowthResponseForm({
                 onJoin={() => {}}
                 allowMedia={false}
                 allowMentions={false}
-                maxLength={UNLIMITED_RESPONSE}
+                maxLength={10000}
+                unicodeLimit
                 minLength={2}
                 bodyValue={body}
                 onBodyChange={(value) => {
@@ -160,19 +164,22 @@ export function GrowthResponseForm({
                     setBody(value);
                 }}
                 onSubmitText={send}
-                placeholder="What would you do and why?"
-                editorLabel="Write your response"
+                placeholder={followUp ? 'Add a comment...' : 'What would you do and why?'}
+                editorLabel={followUp ? 'Add another comment' : 'Write your response'}
                 formLabel="Write your challenge response"
                 describedBy={statusId}
                 submitLabel={submitLabel}
             />
-            <p id={statusId} className="small">
-                80–200 words suggested.{' '}
-                {body.length > 0 && Array.from(body.trim()).length < 2 && 'Write at least 2 characters to submit. '}
-                {words(body) > 0 && words(body) + ' words. '}
-                <span role="status">{save || 'Drafts are saved privately to your account.'}</span>
-            </p>
-            <p className="small">{submitLabel} using the send icon above. Your response is shared with members; your AI feedback stays private to you.</p>
+            <label className="small">Visibility{' '}
+                <select value={visibility} disabled={busy} onChange={event => {
+                    dirty.current = true; setVisibility(event.target.value as Visibility);
+                }}>
+                    <option value="public">Share with members</option>
+                    <option value="anonymous">Share anonymously</option>
+                    <option value="private">Only me</option>
+                </select>
+            </label>
+            <span id={statusId} role="status" className={save.startsWith('Draft not saved') ? 'small' : 'sr-only'}>{save}</span>
         </section>
     );
 }

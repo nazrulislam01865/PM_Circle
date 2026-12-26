@@ -26,7 +26,7 @@ type CatalogProps = {
     courseCategories: CatalogChoice[];
     practiceModules: LearningCourseCardData[];
     isMember: boolean;
-    memberTier: 'free' | 'plus' | 'pro';
+    memberTier: string;
 };
 type CatalogTab = 'courses' | 'paths' | 'practice' | 'exams';
 type DisplayMode = 'grid' | 'list';

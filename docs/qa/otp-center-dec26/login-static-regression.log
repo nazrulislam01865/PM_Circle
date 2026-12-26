@@ -1,0 +1,31 @@
+✔ password login uses Fortify and OTP uses the verification screen (2.99257ms)
+✔ three verification screens share six-digit OTP and real clock (0.43788ms)
+✔ member OTP remains hashed, time-limited, single use and account-bound (0.885778ms)
+✔ mobile verifies with provider and server-side account creation cannot bypass it (1.255871ms)
+✔ four-stage design is conditional on real mobile configuration, not fake completion (0.455362ms)
+✔ account fields, security and legal versions remain implemented (0.436717ms)
+✔ no mock UI, scoped central design and responsive controls (0.633847ms)
+✔ signup only collects requested personal fields and preserves existing professional data (1.309662ms)
+✔ removes redundant notices without removing expiration enforcement (1.177283ms)
+✔ signup personal fields stack vertically and resume upload is not accepted (2.958717ms)
+✔ login and every registration stage keep the shared offer bar and dialog (0.702705ms)
+✔ password login is available in every environment without email OTP (0.687607ms)
+✔ delivery failures cannot authenticate and passwordless resends retain their privacy and binding (0.327703ms)
+✔ login method switches retain the password input without exposing it in OTP mode (0.627394ms)
+✔ selecting the active login method is a no-op and switching clears sensitive state (0.288049ms)
+✔ password autofill shadow is not animated and autocomplete remains available (0.572402ms)
+✔ Google entry links resolve to the configured application prefix and use native navigation (130.602308ms)
+✔ email/password, OTP and email-registration flows retain their existing controls (2.861846ms)
+✔ owner connect is a genuine native CSRF-protected POST, never a frontend association or email merge (1.288901ms)
+✔ reference rail is 90 percent with centralized minimum gutters and no desktop maximum (2.378341ms)
+✔ auth header, footer and main share the same rail including authenticated onboarding (0.981717ms)
+✔ login and all three onboarding steps retain centered readable form cards (0.79634ms)
+✔ OTP keeps the complete omitted password-row reserve in the rail, divided symmetrically around the shorter card (1.904263ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 426.198748

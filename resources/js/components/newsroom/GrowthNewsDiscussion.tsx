@@ -1,3 +1,4 @@
+import { PMDropdown } from '@/components/pm/PMDropdown';
 import { usePage } from '@inertiajs/react';
 import { Ellipsis, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -292,16 +293,21 @@ export function GrowthNewsDiscussion({
         );
     }
     return (
-        <CommunityDiscussionSection id="report-comments" title={title} count={view.count} controls={<select
+        <CommunityDiscussionSection id="report-comments" title={title} count={view.count} controls={<PMDropdown
+                    id="newsroom-comments-sort"
+                    className="pm-editorial-sort"
                     aria-label="Sort comments"
+                    placeholder="Relevant"
                     value={sort}
+                    required
                     disabled={busy}
-                    onChange={(e) => void load(e.target.value as Sort)}
-                >
-                    <option value="relevant">Relevant</option>
-                    <option value="newest">Newest</option>
-                    <option value="oldest">Oldest</option>
-                </select>} composer={user && !user.is_admin ? (
+                    onValueChange={value => void load(value as Sort)}
+                    options={[
+                        { value: 'relevant', label: 'Relevant' },
+                        { value: 'newest', label: 'Newest' },
+                        { value: 'oldest', label: 'Oldest' },
+                    ]}
+                />} composer={user && !user.is_admin ? (
                     <GrowthCommentComposer
                         avatarName={user.name}
                         avatarSrc={user.avatar_path}

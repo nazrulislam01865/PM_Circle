@@ -3,15 +3,15 @@ import { Save } from 'lucide-react';
 import { type AiAllowance, type PlanCode } from './AiAllocationEditors';
 
 export type AllowanceSettings = { revision: string; amounts: Record<PlanCode, number> };
-const plans = ['free', 'plus', 'pro'] as const;
-const label = { free: 'Free', plus: 'Plus', pro: 'Pro' };
-const toFields = (amounts: AllowanceSettings['amounts']) => ({ free: String(amounts.free), plus: String(amounts.plus), pro: String(amounts.pro) });
+import { planFields, planNumbers, planLabel } from './ai-plan-fields';
+const toFields = (amounts: AllowanceSettings['amounts']) => planFields(amounts, String);
 const format = (value: number) => value.toLocaleString();
 
 export function AiSharedAllowanceEditor({ settings, allowances, busy, automaticDefault, onSave }: {
     settings: AllowanceSettings; allowances: AiAllowance[]; busy: boolean; automaticDefault: boolean;
     onSave: (data: AllowanceSettings) => Promise<void>;
 }) {
+    const plans = Object.keys(settings.amounts);
     const [fields, setFields] = useState(() => toFields(settings.amounts));
     const dirty = plans.some(plan => fields[plan] === '' || Number(fields[plan]) !== settings.amounts[plan]);
     const valid = plans.every(plan => /^\d+$/.test(fields[plan]) && Number(fields[plan]) <= 100000);
@@ -19,7 +19,7 @@ export function AiSharedAllowanceEditor({ settings, allowances, busy, automaticD
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!valid || !dirty || busy) return;
-        void onSave({ revision: settings.revision, amounts: { free: Number(fields.free), plus: Number(fields.plus), pro: Number(fields.pro) } });
+        void onSave({ revision: settings.revision, amounts: planNumbers(fields) });
     }
     return <section className="pm-admin-panel pm-ai-admin-section">
         <div className="pm-ai-admin-section-heading"><h2>Membership AI credits</h2><p>One balance per member, shared across all metered AI tools.</p></div>
@@ -29,7 +29,7 @@ export function AiSharedAllowanceEditor({ settings, allowances, busy, automaticD
                     const current = allowances.filter(row => row.plan_code === plan && timestamp(row.active_from_utc) <= Date.now()).sort((a,b) => timestamp(b.active_from_utc)-timestamp(a.active_from_utc)||b.version-a.version)[0];
                     const next = allowances.filter(row => row.plan_code === plan && timestamp(row.active_from_utc) > Date.now()).sort((a,b) => timestamp(a.active_from_utc)-timestamp(b.active_from_utc))[0];
                     return <div key={plan} className="pm-ai-shared-allowance-card">
-                        <label className="pm-admin-field" htmlFor={`shared-credits-${plan}`}><span>{label[plan]}</span>
+                        <label className="pm-admin-field" htmlFor={`shared-credits-${plan}`}><span>{planLabel(plan)}</span>
                             <input id={`shared-credits-${plan}`} type="number" min={0} max={100000} step={1} required value={fields[plan]} disabled={busy} onChange={e=>setFields(old=>({...old,[plan]:e.target.value}))}/>
                         </label>
                         <p className="pm-admin-hint">{plan === 'free' ? 'One-time starter credits' : 'Credits per month'}</p>

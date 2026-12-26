@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Save } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-export type PlanCode = 'free' | 'plus' | 'pro';
+export type PlanCode = string;
 export type AiAllowance = { id: number; plan_code: string; version: number; monthly_credits: number; active_from_utc: string; auto_issue?: boolean | null; include_complimentary?: boolean | null };
 
 const fmt = (value: number | string | null | undefined) => Number(value ?? 0).toLocaleString();
@@ -17,8 +17,8 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 export function AiMonthlyCreditEditor({ plan, record, upcoming, busy, onSave, complimentaryDefault }: {
-    plan: 'plus' | 'pro'; record?: AiAllowance; upcoming?: AiAllowance; busy: boolean; complimentaryDefault: boolean;
-    onSave: (plan: 'plus' | 'pro', payload: Record<string, unknown>) => Promise<void>;
+    plan: string; record?: AiAllowance; upcoming?: AiAllowance; busy: boolean; complimentaryDefault: boolean;
+    onSave: (plan: string, payload: Record<string, unknown>) => Promise<void>;
 }) {
     const [credits, setCredits] = useState(() => record ? String(record.monthly_credits) : '');
     const [autoIssue, setAutoIssue] = useState(record?.auto_issue ?? true);

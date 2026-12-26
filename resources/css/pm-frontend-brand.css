@@ -140,7 +140,7 @@ html[data-pm-brand="growth"] .pmw-prototype .pmw-type-caption {font-size: var(--
     --pm-guide-footer: var(--pmw-ink);
     --pm-guide-purple: var(--pmw-primary);
     --pm-guide-purple-bg: var(--pmw-primary-soft);
-    --pm-guide-focus: var(--pmw-primary);
+    --pm-guide-focus: var(--pmw-focus);
     --pm-guide-area-ink: var(--pmw-primary);
     --pm-guide-editorial-accent: var(--pmw-primary);
     --pm-guide-editorial-surface: var(--pmw-surface);
@@ -216,7 +216,7 @@ html[data-pm-brand="growth"] .pmw-prototype .pmw-type-caption {font-size: var(--
         --pm-guide-control-disabled: #383144;
         --pm-guide-purple: var(--pm-guide-blue);
         --pm-guide-purple-bg: var(--pm-guide-pale);
-        --pm-guide-focus: var(--pmw-accent);
+        --pmw-focus: var(--pm-guide-blue);
         --pm-guide-area-ink: var(--pm-guide-blue);
         --pm-guide-editorial-accent: var(--pm-guide-blue);
         --pm-guide-editorial-surface: var(--surface);

@@ -7,7 +7,8 @@ const css = read('resources/css/pm-admin.css');
 
 test('footer upload and reset use existing revision-checked branding transaction and validation', () => {
     const controller = read('app/Http/Controllers/Admin/SiteBrandingController.php');
-    assert.equal((controller.match(/\['logo', 'favicon', 'footer_logo'\]/g) ?? []).length, 2);
+    assert.equal((controller.match(/foreach \(SiteBranding::ASSET_FIELDS as \$field\)/g) ?? []).length, 2);
+    assert.match(read('app/Support/Admin/SiteBranding.php'), /ASSET_FIELDS = \['logo', 'favicon', 'footer_logo', 'login_artwork', 'signup_artwork'\]/);
     assert.match(controller, /lockForUpdate/);
     const request = read('app/Http/Requests/Admin/UpdateSiteBrandingRequest.php');
     assert.match(request, /'footer_logo' => \['nullable', .*reset_footer_logo.*'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'/);

@@ -21,7 +21,7 @@ final class PrototypePolicyAccessTest extends TestCase
             '/refund-policy' => 'public/PolicyNotice',
             '/terms?view=browser-data' => 'public/Terms',
             '/how-to-purchase' => 'public/HowToPurchase',
-            '/contact?view=support' => 'public/Support',
+            '/help-center' => 'public/Support',
         ] as $path => $component) {
             $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page
                 ->component($component)->where('auth.user', null)->missing('ticket')->missing('tickets'));

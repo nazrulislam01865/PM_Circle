@@ -6,23 +6,33 @@ import { AdminLayout } from '@/layouts/admin/AdminLayout';
 import { defaultBranding, type SiteBranding as Identity } from '@/components/pm/Brand';
 import { ImageUploadField } from '@/components/pm/ImageUploadField';
 
+type ArtworkSlot = 'login_artwork' | 'signup_artwork';
+type BrandAsset = 'logo' | 'footer_logo' | 'favicon' | ArtworkSlot;
+type BrandingForm = { revision: number } & Record<BrandAsset, File | null> & Record<`reset_${BrandAsset}`, boolean>;
+const emptyForm = (revision: number): BrandingForm => ({
+    revision, logo: null, footer_logo: null, favicon: null, login_artwork: null, signup_artwork: null,
+    reset_logo: false, reset_footer_logo: false, reset_favicon: false, reset_login_artwork: false, reset_signup_artwork: false,
+});
+const authArtworkSlots: readonly { key: ArtworkSlot; label: string }[] = [
+    {key: 'login_artwork', label: 'Login artwork'},
+    {key: 'signup_artwork', label: 'Signup artwork'},
+];
+
 export default function SiteBranding({ identity }: { identity: Identity }) {
-    const form = useForm<{ revision: number; logo: File | null; footer_logo: File | null; favicon: File | null; reset_logo: boolean; reset_footer_logo: boolean; reset_favicon: boolean }>({
-        revision: identity.revision, logo: null, footer_logo: null, favicon: null, reset_logo: false, reset_footer_logo: false, reset_favicon: false,
-    });
-    const dirty = form.data.logo !== null || form.data.footer_logo !== null || form.data.reset_footer_logo || form.data.favicon !== null || form.data.reset_logo || form.data.reset_favicon;
+    const form = useForm<BrandingForm>(emptyForm(identity.revision));
+    const dirty = Object.entries(form.data).some(([key, value]) => key !== 'revision' && Boolean(value));
 
     function save(event: FormEvent) {
         event.preventDefault();
         if (!dirty || form.processing) return;
         form.post(applicationUrl('/admin/branding'), { forceFormData: true, preserveScroll: true, onSuccess: page => {
             const updated = page.props.identity as Identity;
-            const next = { revision: updated.revision, logo: null, footer_logo: null, favicon: null, reset_logo: false, reset_footer_logo: false, reset_favicon: false };
+            const next = emptyForm(updated.revision);
             form.setData(next); form.setDefaults(next);
         }});
     }
 
-    return <AdminLayout title="Site branding" subtitle="Manage the website logo, footer logo and browser icon." active="/admin/branding">
+    return <AdminLayout title="Site branding" subtitle="Manage the website logos, browser icon and sign-in artwork." active="/admin/branding">
         <form onSubmit={save} className="pm-admin-panel">
             <div className="pm-admin-section-heading"><h2>Global brand identity</h2><p>The footer can use its own artwork without changing the website logo.</p></div>
             {form.recentlySuccessful && <p className="pm-admin-notice pm-admin-notice-success" role="status">Site branding saved.</p>}
@@ -62,6 +72,23 @@ export default function SiteBranding({ identity }: { identity: Identity }) {
                         hint="Square PNG · 32–512 px · Up to 512 KB. Drag and drop or choose a favicon."
                         selectLabel="Choose favicon" removeLabel="Restore default favicon" undoLabel="Undo reset"/>
                 </section>
+            </fieldset>
+            <div className="pm-admin-section-heading"><h2>Login &amp; signup artwork</h2><p>Choose the image beside each form on larger screens. Remove an image to restore the default illustration.</p></div>
+            <fieldset disabled={form.processing} className="pm-admin-field-grid pm-branding-upload-grid" aria-label="Login and signup artwork">
+                {authArtworkSlots.map(({key, label}) => {
+                    const resetKey = `reset_${key}` as const;
+                    const url = identity[`${key}_url`] || '';
+                    return <section key={key} className="pm-branding-card"><ImageUploadField
+                        id={`branding-${key}`} label={label} file={form.data[key]} existingUrl={url}
+                        removeExisting={form.data[resetKey]} onChange={(file, reset) => {
+                            form.clearErrors(key);
+                            form.setData(data => ({...data, [key]: file, [resetKey]: reset}));
+                        }} buttonClass="pm-admin-button pm-admin-button-quiet" disabled={form.processing} error={form.errors[key]}
+                        maxBytes={2 * 1024 * 1024} invalidFileMessage="Choose one PNG, JPEG or WebP image up to 2 MB."
+                        hint="PNG, JPEG or WebP · Up to 2 MB · 32–4096 px per side. Recommended: 1280 × 800 px (16:10)."
+                        selectLabel={`${url ? 'Replace' : 'Upload'} ${label.toLowerCase()}`} removeLabel="Restore default illustration" undoLabel="Undo reset"/>
+                    </section>;
+                })}
             </fieldset>
             <div className="pm-branding-actions"><button className="pm-admin-button pm-admin-button-primary" type="submit" disabled={!dirty || form.processing}><Save size={17}/>{form.processing ? 'Saving…' : 'Save branding'}</button></div>
         </form>

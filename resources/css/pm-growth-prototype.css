@@ -5,7 +5,7 @@
 .growth-ui button,.growth-ui a,.growth-ui select{cursor:pointer}
 .growth-ui a{color:inherit;text-decoration:none}
 .growth-ui button{border:0;background:none}
-.growth-ui button:focus-visible,.growth-ui a:focus-visible,.growth-ui input:focus-visible,.growth-ui textarea:focus-visible{outline:3px solid var(--pmw-accent, #40dcc0);outline-offset:2px}
+.growth-ui button:focus-visible,.growth-ui a:focus-visible,.growth-ui input:focus-visible,.growth-ui textarea:focus-visible{outline:3px solid var(--pmw-focus);outline-offset:2px}
 .growth-ui h1,.growth-ui h2,.growth-ui h3,.growth-ui h4,.growth-ui p{margin:0}
 .growth-ui h1{font-size:46px;line-height:1.12;letter-spacing:-2px}
 .growth-ui h2{font-size:32px;line-height:1.2;letter-spacing:-1px}

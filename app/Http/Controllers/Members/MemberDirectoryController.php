@@ -109,15 +109,8 @@ final class MemberDirectoryController extends Controller
                 ->where('status', 'published')->where('visibility', 'public')->where('is_anonymous', false)])
             ->addSelect(['followers_count' => DB::table('member_follows')
                 ->selectRaw('COUNT(*)')->whereColumn('followed_id', 'users.id')])
-            ->addSelect(['subscribed_plan' => DB::table('subscriptions')
-                ->join('plan_prices', 'subscriptions.plan_price_id', '=', 'plan_prices.id')
-                ->join('plans', 'plan_prices.plan_id', '=', 'plans.id')
-                ->select('plans.code')
-                ->whereColumn('subscriptions.user_id', 'users.id')
-                ->whereIn('plans.code', ['plus', 'pro'])
-                ->whereIn('subscriptions.status', ['active', 'cancel_at_term_end'])
-                ->where('subscriptions.starts_at', '<=', now())
-                ->where('subscriptions.ends_at', '>', now())
+            ->addSelect(['subscribed_plan' => \App\Domain\Billing\Queries\CurrentMemberPlan::activePaidTerms()
+                ->select('plans.code')->whereColumn('subscriptions.user_id', 'users.id')
                 ->orderByDesc('subscriptions.ends_at')->orderByDesc('subscriptions.id')->limit(1)]);
 
         if (SetTemporaryMembership::honoursExistingGrants()) {
@@ -137,6 +130,8 @@ final class MemberDirectoryController extends Controller
         };
 
         $members = $query->paginate(12)->withQueryString();
+        $codes = $members->getCollection()->map(fn ($member) => $member->subscribed_plan ?? $member->temporary_plan ?? 'free')->unique()->values();
+        $names = DB::table('plans')->whereIn('code', $codes)->pluck('name', 'code');
         $members->through(fn (User $member): array => [
             'id' => $member->id,
             'name' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'full_name', $viewer, $member->id)
@@ -149,7 +144,8 @@ final class MemberDirectoryController extends Controller
                 'country' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'country', $viewer, $member->id) ? $member->profile->country : null,
                 'avatar_path' => $member->profile && ProfileFieldPrivacy::visible($member->profile, 'profile_photo_url', $viewer, $member->id) ? $member->profile->avatar_path : null,
             ],
-            'plan' => $member->subscribed_plan ?? $member->temporary_plan ?? 'free',
+            'plan' => $code = $member->subscribed_plan ?? $member->temporary_plan ?? 'free',
+            'plan_name' => $names[$code] ?? ucfirst($code),
             'followers_count' => (int) $member->followers_count,
             'contributions_count' => (int) $member->contributions_count,
             'is_following' => (bool) ($member->viewer_follows ?? false),
@@ -264,13 +260,19 @@ final class MemberDirectoryController extends Controller
             }
             unset($item);
         }
+        // The current viewer may be the owner of a private profile. Only offer a link a guest can open.
+        $publicProfileUrl = $directoryAvailable ? MemberProfileAccess::url($member, null) : null;
+        if ($publicProfileUrl !== null && ! PageVisibility::publicPathAvailable('/members/'.$member->id)) {
+            $publicProfileUrl = null;
+        }
         return Inertia::render('members/Show', [
             'copy' => fn () => array_intersect_key(PublicPageContent::load('member-directory'), array_flip(['profileHeader', 'profileOverview', 'profileBackground', 'profileSidebar', 'profileDialogs'])),
             'member' => ['id' => $member->id, 'name' => $project['profile']['name'], 'profile' => [
                 'role' => $project['profile']['role'] ?: null, 'headline' => $project['profile']['headline'] ?: null,
                 'bio' => in_array('professional_summary', $project['visibleFields'], true) ? $profile->bio : null]],
             'isOwnProfile' => $isOwnProfile, 'preview' => $preview, 'ownerRoute' => $ownerRoute,
-            'publicProfileAvailable' => ! $ownerRoute || ($directoryAvailable && MemberProfileAccess::allows($member, $viewer)),
+            'publicProfileAvailable' => $publicProfileUrl !== null,
+            'publicProfileUrl' => $publicProfileUrl,
             'following' => ! $narrowed && $viewer ? DB::table('member_follows')->where('follower_id', $viewer->id)->where('followed_id', $member->id)->exists() : false,
             'overview' => $project,
             'activeTab' => $tab,

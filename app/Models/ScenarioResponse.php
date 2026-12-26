@@ -45,6 +45,13 @@ class ScenarioResponse extends Model
         ];
     }
 
+    /** A deleted first answer still consumed its single review opportunity. */
+    public static function hasPriorAnswer(int $scenarioId, int $userId, ?int $beforeId = null): bool
+    {
+        return self::withTrashed()->where('scenario_id', $scenarioId)->where('user_id', $userId)
+            ->whereNull('parent_id')->when($beforeId !== null, fn ($q) => $q->where('id', '<', $beforeId))->exists();
+    }
+
     /** Public discussion counts never include private answers. */
     public function scopePublicWall($query)
     {

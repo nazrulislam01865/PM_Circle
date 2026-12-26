@@ -64,9 +64,13 @@ final class UpdatePublicPageRequest extends FormRequest
             ])->all(),
             'compare-plans:community', 'compare-plans:learning', 'compare-plans:career', 'compare-plans:exams', 'compare-plans:ai-support' => [
                 'enabled' => $enabled, 'title' => $text, 'rows' => ['present', 'array', 'list', 'max:25'],
-                'rows.*' => ['required', 'array:label,description,icon,free,plus,pro'],
+                'rows.*' => ['required', 'array:label,description,icon,free,plus,pro,plan_values'],
                 'rows.*.label' => $text, 'rows.*.description' => ['nullable', 'string', 'max:500'],
                 'rows.*.icon' => ['required', Rule::in(['BookOpen', 'BrainCircuit', 'BriefcaseBusiness', 'ChartNoAxesColumnIncreasing', 'FileText', 'IdCard', 'Link2', 'MessageCircle', 'RefreshCw', 'Settings', 'Shield', 'Trophy', 'UserRound', 'UsersRound', 'Eye', 'Target'])],
+                'rows.*.plan_values' => ['sometimes', 'array', function ($attribute, $values, $fail) {
+                    if (is_array($values) && array_diff(array_keys($values), $this->comparisonCodes())) $fail('Use only registered custom plan codes.');
+                }],
+                'rows.*.plan_values.*' => ['nullable','string','max:180'],
                 'rows.*.free' => $text, 'rows.*.plus' => $text, 'rows.*.pro' => $text,
             ],
             'refund-policy:monthly-plan-payments', 'refund-policy:cancel-your-plan', 'refund-policy:payment-and-access-issues', 'refund-policy:consumer-rights' => [
@@ -82,6 +86,13 @@ final class UpdatePublicPageRequest extends FormRequest
         $rules['content'] = ['required', 'array:'.implode(',', $top)];
         foreach ($fields as $key => $rule) $rules['content.'.$key] = $rule;
         return $rules;
+    }
+
+    private ?array $comparisonCodes = null;
+
+    private function comparisonCodes(): array
+    {
+        return $this->comparisonCodes ??= \App\Models\Plan::query()->whereNotIn('code', \App\Domain\Billing\Queries\MembershipCatalog::BUILT_INS)->pluck('code')->all();
     }
 
     private function scalarRules(array $shape): array

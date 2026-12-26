@@ -25,7 +25,8 @@ final class DashboardOverview
         $scores = app(ProfileCompleteness::class)->scores($user);
 
         return [
-            'plan' => $plan, 'isDemo' => $isDemo, 'isPreview' => $preview,
+            'plan' => $plan, 'planName' => $preview ? ucfirst($previewPlan === 'premium' ? 'plus' : $previewPlan)
+                : (\App\Models\Plan::query()->where('code', $actualPlan)->value('name') ?? ucfirst($actualPlan)), 'isDemo' => $isDemo, 'isPreview' => $preview,
             'featureAccess' => app(MemberFeatureAccess::class)->forPlan($actualPlan),
             'member' => ['id' => $user->getKey(), 'name' => $user->name, 'role' => $profile?->role,
                 'avatar_path' => $profile?->avatar_path, 'completion' => $scores['profile']],

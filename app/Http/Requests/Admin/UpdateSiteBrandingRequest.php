@@ -13,7 +13,13 @@ final class UpdateSiteBrandingRequest extends FormRequest
 
     public function rules(): array
     {
+        $artworkRules = fn (string $field): array => ['nullable', \Illuminate\Validation\Rule::prohibitedIf($this->boolean('reset_'.$field)), 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048', 'dimensions:min_width=32,min_height=32,max_width=4096,max_height=4096'];
+
         return [
+            'login_artwork' => $artworkRules('login_artwork'),
+            'signup_artwork' => $artworkRules('signup_artwork'),
+            'reset_login_artwork' => ['sometimes', 'boolean'],
+            'reset_signup_artwork' => ['sometimes', 'boolean'],
             'revision' => ['required', 'integer', 'min:0'],
             // Accept older clients, but uploads are always rendered as complete artwork.
             'logo_mode' => ['sometimes', 'in:symbol,wordmark'],

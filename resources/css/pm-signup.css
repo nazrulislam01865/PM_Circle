@@ -264,3 +264,11 @@
 .pm-signup .signup-plan-card.is-preview .signup-plan-main { cursor: default; }
 .pm-signup .signup-plan-card.is-preview:hover { border-color: var(--divider); }
 .pm-signup .signup-plan-card.is-preview .signup-plan-price { white-space: normal; }
+
+/* The login rail, not the card, reserves the omitted password row. Split the
+   same field/form metrics in half so the shorter OTP card stays centered,
+   with the surrounding grid cell, introduction and footer undisturbed. */
+.growth-ui .growth-auth-login-rail { min-width: 0; }
+.growth-ui .growth-auth-login-rail:has(.signup-login-password[hidden]) {
+    padding-block: calc((var(--field-height) + var(--pm-guide-text-control) * var(--line-body) + (var(--pmw-space-1) + var(--pmw-space-2)) / 2 + 15px) / 2);
+}

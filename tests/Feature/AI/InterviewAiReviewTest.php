@@ -50,6 +50,39 @@ final class InterviewAiReviewTest extends TestCase
         return ['feature' => InterviewAiReview::FEATURE, 'client_request_key' => (string) Str::uuid(), 'subject' => ['answer_id' => $this->answerId, 'answer_revision' => InterviewAiReview::revision($this->answer, 'type')], 'consent' => true, 'accepted_credit_rate' => 1, 'accepted_max_credits' => 100000];
     }
 
+    public function test_admin_controls_free_interview_feedback_allowance_without_losing_answer_or_charging(): void
+    {
+        \Illuminate\Support\Facades\Http::preventStrayRequests();
+        config(['pmwaypoint.release_stage' => 'free']);
+        DB::table('subscriptions')->where('user_id',$this->member->id)->update(['ends_at' => now()->subDay()]);
+        $matrix = \App\Domain\Billing\Queries\ModuleAccess::baseline();
+        $matrix['release_interview_ai'][0] = true;
+        $matrix['interview'][0] = [0];
+        $matrix['interview_feedback'][0] = true;
+        DB::table('membership_module_access')->where('id',1)->update(['published'=>json_encode($matrix, JSON_THROW_ON_ERROR)]);
+        app(\App\Domain\Billing\Queries\ModuleAccess::class)->forget();
+        $admin = User::factory()->create(['is_admin'=>true]);
+        $path = '/admin/ai/usage-management/request-allowances';
+        $policy = ['enabled'=>true,'feature'=>InterviewAiReview::FEATURE,'period'=>'week','responses'=>0,'reason'=>'Interview allowance test'];
+        $this->actingAs($admin)->putJson($path,$policy)->assertOk();
+        $wallet = app(AiCreditService::class);
+        // Existing one-time Free starter credits are independent of period admission.
+        app(\App\Domain\AI\Services\AiMemberAllowance::class)->sync($this->member);
+        $before = $wallet->balance($this->member->id);
+        $input = $this->input();
+        $this->actingAs($this->member)->postJson('/ai/requests',$input)->assertStatus(429)->assertJsonPath('code','MEMBER_PERIOD_LIMIT_REACHED');
+        $this->assertDatabaseHas('interview_answers',['id'=>$this->answerId,'status'=>'submitted','answer'=>$this->answer,'score'=>null]);
+        $this->assertDatabaseCount('ai_requests',0);
+        $this->assertSame($before,$wallet->balance($this->member->id));
+        // Explicit personal policy overrides only this feature's inherited weekly allowance.
+        $this->actingAs($admin)->putJson($path,[...$policy,'user_id'=>$this->member->id,'responses'=>1])->assertOk();
+        $receipt=$this->actingAs($this->member)->postJson('/ai/requests',$input)->assertAccepted()->json();
+        $this->postJson('/ai/requests',$input)->assertAccepted()->assertJsonPath('request_id',$receipt['request_id']);
+        $this->assertDatabaseCount('ai_requests',1);
+        $this->assertDatabaseHas('interview_answers',['id'=>$this->answerId,'status'=>'pending','answer'=>$this->answer,'score'=>null]);
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+    }
+
     public function test_one_saved_revision_reserves_once_and_persists_ai_score(): void
     {
         $first = app(AiGateway::class)->submit($this->member, $this->input());

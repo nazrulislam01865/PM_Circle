@@ -1,81 +1,48 @@
 import { applicationUrl } from '@/lib/application-url';
 import { useForm } from '@inertiajs/react';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
+import { FormField } from '@/components/pm/FormField';
+import { PMDropdown } from '@/components/pm/PMDropdown';
 import { GoogleRecaptchaCheckbox } from './GoogleRecaptchaCheckbox';
 
-type ContactData = {
-    name: string;
-    email: string;
-    topic: string;
-    subject: string;
-    message: string;
-    recaptcha_token: string;
-    website: string;
-};
-
-export function ContactForm({ topics, available, recaptchaSiteKey, title, copy }: { topics: string[]; available: boolean; recaptchaSiteKey: string | null; title: string; copy: typeof import('@/data/public-support.json')['form'] }) {
+type ContactData = Record<'name'|'email'|'topic'|'subject'|'message'|'recaptcha_token'|'website', string>;
+type Props = { topics: string[]; available: boolean; recaptchaSiteKey: string | null; supportEmail: string | null; copy: typeof import('@/data/public-support.json')['form'] };
+export function ContactForm({ topics, available, recaptchaSiteKey, supportEmail, copy }: Props) {
     const form = useForm<ContactData>({ name: '', email: '', topic: '', subject: '', message: '', recaptcha_token: '', website: '' });
-    const [showUnavailable, setShowUnavailable] = useState(false);
+    const sending = useRef(false);
     const [captchaError, setCaptchaError] = useState('');
     const [captchaResetKey, setCaptchaResetKey] = useState(0);
-
+    const ready = available && Boolean(recaptchaSiteKey);
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (!available || !recaptchaSiteKey) { setShowUnavailable(true); return; }
-        if (form.processing) return;
-        if (!form.data.recaptcha_token) {
-            setCaptchaError('Please complete Google reCAPTCHA before sending your message.');
-            return;
-        }
+        if (!ready || sending.current || form.processing) return;
+        if (!form.data.topic) { form.setError('topic', 'Please choose a topic.'); return; }
+        if (!form.data.recaptcha_token) { setCaptchaError('Complete the verification before sending your message.'); return; }
+        sending.current = true;
         form.post(applicationUrl('/contact'), {
             preserveScroll: true,
             onSuccess: () => form.reset('name', 'email', 'topic', 'subject', 'message', 'website'),
-            onFinish: () => {
-                form.setData('recaptcha_token', '');
-                setCaptchaResetKey(value => value + 1);
-            },
+            onFinish: () => { sending.current = false; form.setData('recaptcha_token', ''); setCaptchaResetKey(n => n + 1); },
         });
     }
-
-    return <section className="pm-contact-card pm-contact-form-card" aria-labelledby="pm-contact-form-heading">
-        <h2 id="pm-contact-form-heading">{title}</h2>
-        <form onSubmit={submit} noValidate>
-            <div className="pm-contact-form-columns">
-                <div className="pm-contact-field"><label htmlFor="pm-contact-name">{copy.nameLabel}</label>
-                    <input id="pm-contact-name" autoComplete="name" name="name" maxLength={120} required placeholder={copy.namePlaceholder} value={form.data.name} onChange={e => form.setData('name', e.target.value)} aria-invalid={Boolean(form.errors.name)} aria-describedby={form.errors.name ? 'pm-contact-name-error' : undefined}/>
-                    {form.errors.name && <span id="pm-contact-name-error" className="pm-contact-error" role="alert">{form.errors.name}</span>}</div>
-                <div className="pm-contact-field"><label htmlFor="pm-contact-email">{copy.emailLabel}</label>
-                    <input id="pm-contact-email" type="email" autoComplete="email" name="email" maxLength={254} required placeholder={copy.emailPlaceholder} value={form.data.email} onChange={e => form.setData('email', e.target.value)} aria-invalid={Boolean(form.errors.email)} aria-describedby={form.errors.email ? 'pm-contact-email-error' : undefined}/>
-                    {form.errors.email && <span id="pm-contact-email-error" className="pm-contact-error" role="alert">{form.errors.email}</span>}</div>
-            </div>
-            <div className="pm-contact-field"><label htmlFor="pm-contact-topic">{copy.topicLabel}</label>
-                <select id="pm-contact-topic" name="topic" required value={form.data.topic} onChange={e => form.setData('topic', e.target.value)} aria-invalid={Boolean(form.errors.topic)}>
-                    <option value="">{copy.topicPlaceholder}</option>{topics.map(item => <option key={item} value={item}>{item}</option>)}
-                </select><small>{copy.topicHint}</small>
-                {form.errors.topic && <span className="pm-contact-error" role="alert">{form.errors.topic}</span>}</div>
-            <div className="pm-contact-field"><label htmlFor="pm-contact-subject">{copy.subjectLabel}</label>
-                <input id="pm-contact-subject" name="subject" required maxLength={180} placeholder={copy.subjectPlaceholder} value={form.data.subject} onChange={e => form.setData('subject', e.target.value)} aria-invalid={Boolean(form.errors.subject)}/>
-                {form.errors.subject && <span className="pm-contact-error" role="alert">{form.errors.subject}</span>}</div>
-            <div className="pm-contact-field"><label htmlFor="pm-contact-message">{copy.messageLabel}</label>
-                <textarea id="pm-contact-message" name="message" required minLength={10} maxLength={5000} placeholder={copy.messagePlaceholder} value={form.data.message} onChange={e => form.setData('message', e.target.value)} aria-invalid={Boolean(form.errors.message)}/>
-                <small>{copy.messageHint}</small>
-                {form.errors.message && <span className="pm-contact-error" role="alert">{form.errors.message}</span>}</div>
-            {recaptchaSiteKey
-                ? <GoogleRecaptchaCheckbox
-                    siteKey={recaptchaSiteKey}
-                    resetKey={captchaResetKey}
-                    onVerify={token => {
-                        form.setData('recaptcha_token', token);
-                        if (token) { form.clearErrors('recaptcha_token'); setCaptchaError(''); }
-                    }}
-                    onError={setCaptchaError}
-                />
-                : <p className="pm-contact-error" role="status">Google reCAPTCHA is not configured yet.</p>}
-            {(form.errors.recaptcha_token || captchaError) && <span className="pm-contact-error" role="alert">{form.errors.recaptcha_token || captchaError}</span>}
-            <div className="pm-contact-honeypot" aria-hidden="true"><label htmlFor="pm-contact-website">Website</label><input id="pm-contact-website" name="website" tabIndex={-1} autoComplete="off" value={form.data.website} onChange={e => form.setData('website', e.target.value)}/></div>
-            {showUnavailable && !available && <p className="pm-contact-error pm-contact-unavailable" role="status">Contact delivery or verification is not configured yet. Please try again later.</p>}
-            <div className="pm-contact-submit-row"><button className="pm-contact-primary" type="submit" disabled={form.processing}>{form.processing ? 'Sending...' : copy.submitLabel}</button>
-                <span>Email verification required before sending</span></div>
-        </form>
-    </section>;
+    const field = (name: keyof ContactData) => ({
+        name, id: 'pm-contact-'+name, value: form.data[name],
+        'aria-invalid': Boolean(form.errors[name]), 'aria-describedby': form.errors[name] ? 'pm-contact-'+name+'-error' : undefined,
+    });
+    return <form className="stack pm-launch-form pm-member-support-form" onSubmit={submit}>
+        <FormField htmlFor="pm-contact-name" label={copy.nameLabel} error={form.errors.name}><input {...field('name')} autoComplete="name" minLength={2} maxLength={120} required placeholder={copy.namePlaceholder} onChange={e=>form.setData('name',e.target.value)}/></FormField>
+        <FormField htmlFor="pm-contact-email" label={copy.emailLabel} error={form.errors.email}><input {...field('email')} type="email" autoComplete="email" maxLength={254} required placeholder={copy.emailPlaceholder} onChange={e=>form.setData('email',e.target.value)}/></FormField>
+        <FormField htmlFor="pm-contact-topic" label={copy.topicLabel} error={form.errors.topic} hint={copy.topicHint}><PMDropdown id="pm-contact-topic" name="topic" value={form.data.topic}
+            options={topics.map(t => ({value:t,label:t}))} onValueChange={v=>{form.setData('topic',v);form.clearErrors('topic');}}
+            required invalid={Boolean(form.errors.topic)} aria-describedby={form.errors.topic ? 'pm-contact-topic-error' : 'pm-contact-topic-hint'} placeholder={copy.topicPlaceholder}/></FormField>
+        <FormField htmlFor="pm-contact-subject" label={copy.subjectLabel} error={form.errors.subject}><input {...field('subject')} minLength={3} maxLength={180} required placeholder={copy.subjectPlaceholder} onChange={e=>form.setData('subject',e.target.value)}/></FormField>
+        <FormField htmlFor="pm-contact-message" label={copy.messageLabel} error={form.errors.message} hint={copy.messageHint}><textarea {...field('message')} className="pm-textarea" rows={5} required minLength={10} maxLength={5000} placeholder={copy.messagePlaceholder} onChange={e=>form.setData('message',e.target.value)}/></FormField>
+        <div hidden aria-hidden="true"><label htmlFor="pm-contact-website">Website</label><input {...field('website')} tabIndex={-1} autoComplete="off" onChange={e=>form.setData('website',e.target.value)}/></div>
+        {ready && recaptchaSiteKey ? <GoogleRecaptchaCheckbox siteKey={recaptchaSiteKey} resetKey={captchaResetKey} onError={setCaptchaError}
+            onVerify={token=>{form.setData('recaptcha_token',token); if(token){form.clearErrors('recaptcha_token');setCaptchaError('');}}}/> :
+            <p role="status" className="notice">The public support form is temporarily unavailable. {supportEmail ? <>Email <a className="link" href={'mailto:'+supportEmail}>{supportEmail}</a> instead.</> : 'Please try again later.'}</p>}
+        {(form.errors.recaptcha_token || captchaError) && <p role="alert" className="pm-error">{form.errors.recaptcha_token || captchaError}</p>}
+        <p>We’ll email you a verification link. Confirm it to send your message to support.</p>
+        <div><button className="btn" type="submit" disabled={!ready || form.processing}>{form.processing ? 'Sending…' : copy.submitLabel}</button></div>
+    </form>;
 }

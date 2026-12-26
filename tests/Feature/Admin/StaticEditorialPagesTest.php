@@ -27,7 +27,7 @@ final class StaticEditorialPagesTest extends TestCase
             ['policy-centre', '/terms?view=policies', 'policyCentre', 'public/Terms'],
             ['browser-data', '/terms?view=browser-data', 'browserData', 'public/Terms'],
             ['how-to-purchase', '/how-to-purchase', 'content', 'public/HowToPurchase'],
-            ['public-support', '/contact?view=support', 'content', 'public/Support'],
+            ['public-support', '/help-center', 'content', 'public/Support'],
         ] as [$key, $url, $prop, $component]) {
             $this->actingAs($admin);
             $revision = 0;
@@ -47,7 +47,7 @@ final class StaticEditorialPagesTest extends TestCase
                 if ($key === 'public-support') $page->where('topics.4', 'Complaints')->where('contactAvailable', false);
             });
         }
-        $this->get('/contact')->assertInertia(fn (Assert $p) => $p->where('content.banner.title', 'Edited banner title or copy'));
+        $this->get('/help-center')->assertInertia(fn (Assert $p) => $p->where('content.banner.title', 'Edited banner title or copy'));
         $this->get('/terms')->assertInertia(fn (Assert $p) => $p->has('legalPage')->missing('policyCentre')->missing('browserData'));
         $this->get('/help-center?guide=account-and-profile/notifications')->assertInertia(fn (Assert $p) => $p->component('support/HelpCentre')->where('copy.helpCentre.title', 'Edited helpCentre title or copy')->where('copy.guideReader.backLabel', 'Edited guideReader title or copy')->missing('copy.form'));
         $this->get('/privacy')->assertInertia(fn (Assert $p) => $p->has('legalPage')->missing('policyCentre')->missing('browserData'));
@@ -87,7 +87,7 @@ final class StaticEditorialPagesTest extends TestCase
         }
         auth()->logout();
         $this->get('/privacy')->assertOk()->assertInertia(fn (Assert $p) => $p->where('policyFrame.documentImage', $url)->has('legalPage'));
-        $this->get('/contact')->assertOk()->assertInertia(fn (Assert $p) => $p->where('content.contactCards.emailIcon', $url)->where('contactAvailable', false));
+        $this->get('/help-center')->assertOk()->assertInertia(fn (Assert $p) => $p->where('content.contactCards.emailIcon', $url)->where('contactAvailable', false));
         $this->get('/search')->assertOk()->assertInertia(fn (Assert $p) => $p->where('pageCopy.results.emptyIcon', $url));
     }
 

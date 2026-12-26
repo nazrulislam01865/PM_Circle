@@ -540,6 +540,62 @@ final class NewsletterTest extends TestCase
         return $svg.'</g></svg>';
     }
 
+    public function test_rich_callout_markdown_uses_reader_icons_and_source_grounded_numbers(): void
+    {
+        $markdown = "## Evidence\n\n> [!STAT]\n> **42%** of respondents, according to the workshop report.\n\n> [!TIP]\n> Try a phased rollout.\n\n> [!CAUTION]\n> Check local requirements.";
+        $html = NewsletterReview::html($markdown);
+        foreach (['stat', 'tip', 'caution'] as $kind) {
+            $this->assertStringContainsString('newsletter-callout-'.$kind, $html);
+        }
+        $this->assertStringNotContainsString('[!STAT]', $html);
+        $this->assertStringContainsString('<strong>42%</strong>', $html);
+        $this->assertFalse(\App\Domain\Newsletter\Services\NewsletterCallout::unsupportedStatistics($markdown, [['snippet' => '42% of respondents.']]));
+        $this->assertTrue(\App\Domain\Newsletter\Services\NewsletterCallout::unsupportedStatistics($markdown, []));
+        $this->assertTrue(\App\Domain\Newsletter\Services\NewsletterCallout::unsupportedStatistics($markdown, [['snippet' => '42 respondents.']]));
+        $unsafe = NewsletterReview::html("> [!NOTE]\n> <script>alert(1)</script> <a href=\"javascript:alert(1)\">bad</a>.");
+        $this->assertStringNotContainsString('<script', $unsafe);
+        $this->assertStringNotContainsString('javascript:', $unsafe);
+    }
+
+    public function test_statistics_preserve_numeric_sign_and_do_not_treat_year_ranges_as_negative(): void
+    {
+        $negative = "> [!STAT]\n> Output declined by -12.5%.";
+        $callout = \App\Domain\Newsletter\Services\NewsletterCallout::class;
+        $this->assertTrue($callout::unsupportedStatistics($negative, [['snippet' => 'Output grew by 12.5%.']]));
+        $this->assertFalse($callout::unsupportedStatistics($negative, [['snippet' => 'Output changed by −12.5%.']]));
+        $graph = "> [!BAR]\n> January (%) | -12.5\n> February (%) | 10";
+        $this->assertTrue($callout::unsupportedStatistics($graph, [['snippet' => '12.5% and 10%.']]));
+        $this->assertFalse($callout::unsupportedStatistics($graph, [['snippet' => '−12.5% and +10%.']]));
+        $this->assertTrue($callout::unsupportedStatistics("> [!STAT]\n> The value is -2026.", [['snippet' => 'Period: 2025-2026.']]));
+        $this->assertFalse($callout::unsupportedStatistics("> [!STAT]\n> Period: 2025-2026.", [['snippet' => 'Period: 2025–2026.']]));
+    }
+
+    public function test_structured_graphs_and_relationships_render_safely_and_unknown_figures_wait_for_review(): void
+    {
+        $visuals = "> [!BAR]\n> January (%) | 42\n> February (%) | 18\n\n> [!LINE]\n> January (%) | 42\n> February (%) | 18\n\n> [!PIE]\n> Category 1 (%) | 42\n> Category 2 (%) | 58\n\n> [!MAP]\n> Sponsor | Team\n> Delivery | Support";
+        $html = NewsletterReview::html($visuals);
+        foreach (['bar', 'line', 'pie', 'map'] as $type) {
+            $this->assertStringContainsString('newsletter-visual-'.$type, $html);
+        }
+        $this->assertStringContainsString('<polyline points=', $html);
+        $this->assertStringContainsString('<rect x=', $html);
+        $this->assertStringContainsString('relates to', $html);
+        $this->assertStringContainsString('stroke-dasharray=', $html);
+        $this->assertStringNotContainsString('newsletter-visual-pie', NewsletterReview::html("> [!PIE]\n> A (%) | 42\n> B (%) | 17"));
+        $this->assertStringNotContainsString('default:svg', $html);
+        $this->assertFalse(\App\Domain\Newsletter\Services\NewsletterCallout::unsupportedStatistics($visuals, [['snippet' => '42% in January and 18% in February. Category 1 accounted for 42%, Category 2 for 58%.']]));
+        $this->assertTrue(\App\Domain\Newsletter\Services\NewsletterCallout::unsupportedStatistics($visuals, [['snippet' => '42 and 18 respondents.']]));
+        $this->settings(['hero'=>false, 'max_retries'=>0], true);
+        $this->source(extra: ['snippet' => 'The report describes the migration without figures.']);
+        $article = $this->article();
+        $this->provider->queue = [$this->scan(), $this->article(['body_markdown' => $article['body_markdown']."\n\n".$visuals])];
+        $run = $this->runSlot();
+        $this->assertSame('review', $run->outcome);
+        $issue = DB::table('newsletter_issues')->sole();
+        $this->assertSame('pending_review', $issue->status);
+        $this->assertStringContainsString('does not match the supplied evidence', $issue->review_reasons);
+    }
+
     public function test_step_flow_diagrams_render_as_a_wrapping_list_and_charts_stay_svg(): void
     {
         $html = NewsletterReview::html("## Test\n\nA practical sequence keeps the work visible:\n\n".$this->pilotFlow()."\n\nAfter the flow.");

@@ -33,8 +33,9 @@ export function MemberHomeOverview({ dashboard, statistics, planUsage }: { dashb
     const { available } = usePageVisibility();
     const { member } = dashboard;
     const { learning, overview } = statistics ?? {};
-    const planLabel = planUsage ? { free: 'Free plan', plus: 'Plus plan', pro: 'Pro plan' }[planUsage.plan] : '';
-    const memberType = dashboard.plan === 'premium' ? 'Plus member' : dashboard.plan === 'pro' ? 'Pro member' : 'Free member';
+    const name = dashboard.planName ?? (dashboard.plan === 'premium' ? 'Plus' : dashboard.plan[0].toUpperCase() + dashboard.plan.slice(1));
+    const planLabel = name + ' plan';
+    const memberType = name + ' member';
 
     return <>
         <section className="pm-dash-card pm-member-overview-card pm-member-home-profile">
@@ -74,7 +75,7 @@ export function MemberHomeOverview({ dashboard, statistics, planUsage }: { dashb
                 <span className="pm-member-overview-summary-copy">PMP Exam Simulator</span>
                 <span className="pm-member-overview-summary-pill">
                     {planUsage.examAccess ? <Check aria-hidden="true" /> : <LockKeyhole aria-hidden="true" />}
-                    {planUsage.examAccess ? 'Included' : 'Premium access'}
+                    {planUsage.examAccess ? 'Included' : 'Not included'}
                 </span>
             </div>
         </OverviewSummaryCard>

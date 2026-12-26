@@ -15,7 +15,7 @@ type Member = {
     id: number;
     name: string;
     profile: { role: string | null; headline: string | null; industry: string | null; city: string | null; country: string | null; avatar_path: string | null };
-    plan: 'free' | 'plus' | 'pro';
+    plan: string; plan_name?: string;
     followers_count: number;
     contributions_count: number;
     is_following: boolean;
@@ -135,7 +135,7 @@ export default function Directory({ content, members, search, filters, filterOpt
                             <div className="pm-members-name-line"><Link href={applicationUrl(`/members/${member.id}`)} className="pm-members-name">{member.name}</Link>
                                 {member.plan !== 'free' && <span className={`pm-members-plan pm-members-plan-${member.plan}`}>
                                     {member.plan === 'pro' ? <Crown size={13} aria-hidden="true"/> : <Zap size={13} aria-hidden="true"/>}
-                                    {member.plan === 'pro' ? 'Pro' : 'Plus'}
+                                    {member.plan_name ?? member.plan}
                                 </span>}
                             </div>
                             <p className="pm-members-role">{member.profile.role || content.listing.roleFallback}</p>

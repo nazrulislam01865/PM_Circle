@@ -8,6 +8,20 @@ use DOMElement;
 /** Reader contract derived from the approved, sanitized article revision. */
 final class InsightReaderDocument
 {
+    public static function validPie(array $items, mixed $unit): bool
+    {
+        if ($unit !== '%' || count($items) < 2 || count($items) > 8) return false;
+        $values = $labels = [];
+        foreach ($items as $item) {
+            if (! is_array($item) || ! is_string($item[0] ?? null) || trim($item[0]) === '' || mb_strlen($item[0]) > 100 || ! is_numeric($item[1] ?? null)) return false;
+            $value = (float) $item[1];
+            if (! is_finite($value) || $value < 0 || $value > 100) return false;
+            $values[] = $value;
+            $labels[] = mb_strtolower(trim($item[0]));
+        }
+        return abs(array_sum($values) - 100) <= .101 && count(array_filter($values)) >= 2 && count(array_unique($labels)) === count($labels);
+    }
+
     public static function fromApprovedAiSections(array $sections, array $sources): array
     {
         $known = array_fill_keys(array_column($sources, 'id'), true);
@@ -52,7 +66,8 @@ final class InsightReaderDocument
                             $section['items']
                         ));
                         $block = ['type' => 'chart', 'title' => $section['title'], 'items' => $items, 'sourceIds' => $ids];
-                        if (in_array($section['chart_type'] ?? null, ['bar', 'line', 'table'], true)) $block['chartType'] = $section['chart_type'];
+                        if (($section['chart_type'] ?? null) === 'pie' && ! self::validPie($items, $section['unit'] ?? null)) throw new \InvalidArgumentException('Invalid part-to-whole chart.');
+                        if (in_array($section['chart_type'] ?? null, ['bar', 'line', 'pie', 'table'], true)) $block['chartType'] = $section['chart_type'];
                         if (is_string($section['unit'] ?? null)) $block['unit'] = $section['unit'];
                         if (is_string($section['note'] ?? null)) $block['note'] = $section['note'];
                         if (is_string($section['caption'] ?? null) && trim($section['caption']) !== '') $block['caption'] = $section['caption'];
@@ -137,7 +152,8 @@ final class InsightReaderDocument
                 case 'chart':
                     if (! is_string($block['title'] ?? null) || ! is_array($block['items'] ?? null) || $block['items'] === []) return null;
                     $entry += ['title' => $block['title'], 'items' => array_values($block['items']), 'sourceIds' => $ids];
-                    if (in_array($block['chartType'] ?? null, ['bar', 'line', 'table'], true)) $entry['chartType'] = $block['chartType'];
+                    if (($block['chartType'] ?? null) === 'pie' && ! self::validPie($block['items'], $block['unit'] ?? null)) return null;
+                    if (in_array($block['chartType'] ?? null, ['bar', 'line', 'pie', 'table'], true)) $entry['chartType'] = $block['chartType'];
                     if (is_string($block['unit'] ?? null)) $entry['unit'] = $block['unit'];
                     if (is_string($block['note'] ?? null)) $entry['note'] = $block['note'];
                     if (is_string($block['caption'] ?? null) && trim($block['caption']) !== '' && mb_strlen($block['caption']) <= 500) $entry['caption'] = $block['caption'];

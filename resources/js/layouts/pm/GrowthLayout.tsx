@@ -116,7 +116,7 @@ export function GrowthLayout({ children, mainClassName, headerOnly = false, auth
     const moreTools = growthTools.filter(x => ['/simulators', '/events'].includes(x.href) && isVisible(x.href));
     const dialogs = <>
         {open === 'explore' && <MenuDialog title={menuCopy.title} onClose={close} explore closeLabel={menuCopy.closeLabel}>
-            <div className="grid g2 growth-explore-grid">{exploreLinks.filter(x => isVisible(x.href) && (x.href !== '/contact?view=support' || isVisible('/help-center'))).map(({ href, title, description, glyph, iconImage }) =>
+            <div className="grid g2 growth-explore-grid">{exploreLinks.filter(x => isVisible(x.href)).map(({ href, title, description, glyph, iconImage }) =>
                 <Link className="card row" key={href} href={applicationUrl(href)} onClick={close}>
                     {iconImage?<img src={iconImage} width={20} height={20} alt="" className="pm-explore-upload-icon"/>:<GrowthMobileIcon name={glyph} />}<div><b>{title}</b><p className="small">{description}</p></div>
                 </Link>)}</div>

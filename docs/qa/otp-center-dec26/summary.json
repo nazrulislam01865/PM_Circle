@@ -1,0 +1,19 @@
+{
+  "clientSha256": "4a05d9ba3d132d565cab0bba025a0d7de14e42a5467e1abeffab25e8b5f82085",
+  "scenarios": 16,
+  "observations": 155,
+  "maxCenterChangePx": 1.008,
+  "maxSurroundingChangePx": 2.016,
+  "maxMaskedOtpOuterChangePx": 0.016,
+  "maxDocumentHeightChangePx": 2,
+  "maxScrollChangePx": 0,
+  "focusColors": [
+    "rgb(196, 184, 255)",
+    "rgb(85, 53, 212)"
+  ],
+  "usersJobsPaymentOrders": {
+    "users": 0,
+    "jobs": 0,
+    "payment_orders": 0
+  }
+}

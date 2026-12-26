@@ -1,7 +1,9 @@
+import { PMDropdown } from '@/components/pm/PMDropdown';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { BookOpen, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { GrowthLayout } from '@/layouts/pm/GrowthLayout';
+import { readerTopic } from '@/lib/public-editorial-label';
 import { applicationUrl } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { GrowthNewsCard, shortDate, storyPath, type NewsStory } from '@/components/newsroom/GrowthNewsCard';
@@ -99,17 +101,21 @@ function NewsList({ issues, saved, filters, facets, pageCopy: c }: Props) {
                         ['geo', c.filters.allAreas, facets.geographies],
                     ] as const
                 ).map(([key, label, choices]) => (
-                    <select
+                    <PMDropdown
                         key={key}
+                        id={'newsroom-filter-' + key}
+                        className="pm-editorial-filter"
                         aria-label={label}
-                        value={filters[key]}
-                        onChange={(e) => browse({ [key]: e.target.value })}
-                    >
-                        <option value="">{label}</option>
-                        {[...new Set([...choices, ...(filters[key] ? [filters[key]] : [])])].map((c) => (
-                            <option key={c}>{c}</option>
-                        ))}
-                    </select>
+                        placeholder={label}
+                        value={filters[key] ? 'topic:' + filters[key] : 'all'}
+                        required
+                        options={[
+                            { value: 'all', label },
+                            ...[...new Set([...choices, ...(filters[key] ? [filters[key]] : [])])]
+                                .filter(Boolean).map(choice => ({ value: 'topic:' + choice, label: choice })),
+                        ]}
+                        onValueChange={value => browse({ [key]: value === 'all' ? '' : value.slice(6) })}
+                    />
                 ))}
             </form>
             <nav className="tabs" aria-label="Newsroom views">
@@ -156,7 +162,7 @@ function NewsList({ issues, saved, filters, facets, pageCopy: c }: Props) {
                                 {all.slice(4, 7).map((s) => (
                                     <Link key={s.slug} href={applicationUrl(storyPath(s.slug))}>
                                         <div className="meta">
-                                            {[s.kind, s.geography].filter(Boolean).join(' · ')}
+                                            {[readerTopic(s.category, s.tags), s.geography].filter(Boolean).join(' · ')}
                                         </div>
                                         <h4>{s.title}</h4>
                                     </Link>

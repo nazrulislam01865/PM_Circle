@@ -16,7 +16,7 @@ const destinations: Record<Key, {href:string; glyph:IconName; memberHref?:string
     'interview': {href:'/interview-preparation', glyph:'spark'},
     'usage': {href:'/membership?view=usage', glyph:'growth'},
     'plans': {href:'/pricing', glyph:'grid', memberHref:'/membership'},
-    'help': {href:'/contact?view=support', glyph:'comment', memberHref:'/help-center/contact'},
+    'help': {href:'/help-center', glyph:'comment', memberHref:'/help-center/contact'},
     'ai': {href:'/explore-ai', glyph:'spark'},
 };
 

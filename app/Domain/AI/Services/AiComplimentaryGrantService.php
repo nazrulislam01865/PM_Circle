@@ -7,7 +7,7 @@ use App\Domain\Billing\Queries\CurrentMemberPlan;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
-/** Non-billed calendar-month allowances for eligible Plus and Pro members. */
+/** Non-billed calendar-month allowances for eligible members with an approved policy. */
 final class AiComplimentaryGrantService
 {
     public function __construct(
@@ -76,7 +76,7 @@ final class AiComplimentaryGrantService
                     return false;
                 }
                 $membership = CurrentMemberPlan::activeComplimentaryGrants()
-                    ->where('user_id', $userId)->whereIn('plan_code', ['plus', 'pro'])
+                    ->where('user_id', $userId)->whereIn('plan_code', $allowances->keys()->all())
                     ->first(['plan_code', 'ends_at']);
                 $allowance = $membership ? $allowances->get($membership->plan_code) : null;
                 if (! $membership || ! $allowance) {
@@ -106,7 +106,7 @@ final class AiComplimentaryGrantService
                         null, ['user_id' => $userId, 'plan' => $membership->plan_code, 'allowance_id' => $allowance->id,
                             'allowance_version' => $allowance->version, 'credits' => $amount,
                             'expires_at' => $expires->toISOString()],
-                        'Monthly approved plan allowance for an eligible complimentary Plus or Pro member.');
+                        'Monthly approved plan allowance for an eligible complimentary member.');
                     if ($notify ??= \App\Domain\Billing\Queries\MembershipSettings::enabled('notifications')) DB::afterCommit(static fn () =>
                         app(\App\Domain\Notifications\ActivityNotifier::class)->forMembership($userId, 'credit-grant:'.$grantId, 'Your membership AI allowance has been updated. Check Plan & Usage for your balance.'));
                 }

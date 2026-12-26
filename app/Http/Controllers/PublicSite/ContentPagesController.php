@@ -41,8 +41,8 @@ final class ContentPagesController extends Controller
         $visible = static fn (string $path): bool => PageVisibility::blocked($rules, $path) === null;
         $catalog = collect($featureCards)->pluck('id')->all();
         $user = $request->user();
-        $plan = $user && app(ModuleAccess::class)->published() !== null ? app(CurrentMemberPlan::class)->code($user) : null;
-        $canBrowse = static fn (string $feature): bool => $plan === null || ModuleAccess::value($plan, $feature, false) === true;
+        $plan = $user ? app(CurrentMemberPlan::class)->code($user) : null;
+        $canBrowse = static fn (string $feature): bool => $plan === null || ModuleAccess::enabled($plan, $feature);
         $sources = [];
         if (in_array('challenge', $catalog, true) && $visible('/daily-challenge') && $canBrowse('daily')) {
             $sources['challenge'] = [

@@ -99,6 +99,54 @@ final class MemberPeriodAllowanceTest extends TestCase
         $this->assertSame(2100, $room['remaining']);
     }
 
+    public function test_module_caps_cover_sibling_features_and_respect_personal_all_and_exact_limits(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-21 04:00:00','UTC'));
+        $this->actingAs($this->admin());
+        $member = User::factory()->create();
+        $other = User::factory()->create();
+        $now = now()->toDateTimeString();
+
+        $this->getJson(self::PATH)->assertOk()->assertJsonFragment(['group:pmp'])
+            ->assertJsonFragment(['group:course'])->assertJsonFragment(['group:resume']);
+        $this->setRule(['feature'=>'group:pmp','period'=>'day','responses'=>2,'output_tokens'=>300]);
+        $this->usage($member->id,'pmp_explain','completed',$now,120);
+        // Group alone does not replace the legacy exact-feature default cap.
+        $this->assertFalse(Limits::admit($member->id,'free','pmp_followup',180,$room));
+        $this->assertSame(180,$room['remaining']);
+        $this->rejected(fn()=>Limits::admit($member->id,'free','pmp_followup',181));
+        $this->usage($member->id,'pmp_followup','completed',$now,30);
+        $this->rejected(fn()=>Limits::admit($member->id,'free','pmp_explain',1));
+        $this->assertFalse(Limits::admit($member->id,'free','lesson_ai_assistant',100));
+        $this->assertFalse(Limits::admit($other->id,'free','pmp_followup',100));
+
+        // An individual module rule may replace the plan module limit, but
+        // cannot bypass separate all-member and exact-feature policies.
+        $this->setRule(['feature'=>'group:pmp','user_id'=>$member->id,'responses'=>3,'period'=>'day','output_tokens'=>400]);
+        $this->assertFalse(Limits::admit($member->id,'free','pmp_followup',200));
+        $this->setRule(['feature'=>'pmp_followup','responses'=>1,'period'=>'day']);
+        $this->rejected(fn()=>Limits::admit($member->id,'free','pmp_followup',1));
+        $this->setRule(['feature'=>'all','responses'=>2,'period'=>'day']);
+        $this->rejected(fn()=>Limits::admit($member->id,'free','pmp_explain',1));
+        $this->setRule(['feature'=>'all','enabled'=>false]);
+        $this->assertFalse(Limits::admit($member->id,'free','pmp_explain',1));
+
+        $this->setRule(['feature'=>'group:course','responses'=>2,'period'=>'day']);
+        $this->usage($member->id,'ask_ai','completed',$now,30); // general chat is not course usage
+        $this->usage($member->id,'course_starting_point','completed',$now,30);
+        $this->assertFalse(Limits::admit($member->id,'free','lesson_ai_assistant',1));
+        $this->usage($member->id,'ask_ai','completed',$now,30);
+        DB::table('ai_requests')->where('id',DB::table('ai_requests')->where('user_id',$member->id)->max('id'))
+            ->update(['subject_type'=>'lesson:historic-test']);
+        $this->rejected(fn()=>Limits::admit($member->id,'free','lesson_ai_assistant',1));
+
+        $this->setRule(['feature'=>'group:resume','responses'=>1,'period'=>'day']);
+        $this->usage($member->id,'resume_extract','completed',$now,30);
+        $this->rejected(fn()=>Limits::admit($member->id,'free','resume_analyze',1));
+        $this->rejected(fn()=>Limits::admit($member->id,'free','resume_rewrite',1));
+        $this->assertFalse(Limits::admit($member->id,'plus','resume_rewrite',1));
+    }
+
     public function test_a_limit_or_credit_never_grants_free_member_a_paid_feature(): void
     {
         Http::preventStrayRequests();$this->actingAs($this->admin());$m=User::factory()->create();

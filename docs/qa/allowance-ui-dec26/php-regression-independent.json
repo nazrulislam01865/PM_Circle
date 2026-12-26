@@ -1,0 +1,22 @@
+{
+  "baseline": {
+    "tests": 1146,
+    "passed": 1093,
+    "failed": 43,
+    "errors": 4,
+    "skipped": 6,
+    "assertions": 24086
+  },
+  "candidate": {
+    "tests": 1151,
+    "passed": 1098,
+    "failed": 43,
+    "errors": 4,
+    "skipped": 6,
+    "assertions": 24202
+  },
+  "new_failed": [],
+  "new_errors": [],
+  "resolved_failed": [],
+  "resolved_errors": []
+}

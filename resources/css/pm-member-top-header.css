@@ -65,6 +65,31 @@
 .pm-member-top-saved:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .pm-member-top-header .pm-v2-menu-toggle { color: var(--ink); }
 
+/* The account menu holds the member's own pages, so it reads as a button, not as a bare avatar. */
+.pm-dash-account-label { display: none; }
+.pm-member-top-header .pm-dash-account-button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: var(--control-touch);
+    padding: 3px 10px 3px 4px;
+    border: 1px solid var(--pmw-border, #e7e4ef);
+    border-radius: 999px;
+    background: var(--pmw-art-lilac-surface, #f3f0ff);
+    color: var(--pmw-primary, #5535d4);
+    cursor: pointer;
+}
+.pm-member-top-header .pm-dash-account-button:is(:hover, [aria-expanded="true"]) { border-color: var(--pmw-primary, #5535d4); }
+.pm-member-top-header .pm-dash-account-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.pm-member-top-header .pm-dash-account-label { font-weight: 700; white-space: nowrap; }
+@media (min-width: 1261px) { .pm-member-top-header .pm-dash-account-label { display: inline; } }
+/* Laptop widths: close up the header so the whole menu button stays on screen. */
+@media (min-width: 1051px) and (max-width: 1340px) {
+    .growth-nav.pm-member-top-header .pm-v2-header-nav,
+    .growth-nav.pm-member-top-header .pm-v2-header-inner { gap: 9px; }
+    .pm-member-top-header .pm-dash-account-button { gap: var(--s1); padding: 2px 6px 2px 2px; }
+}
+
 /* Page and footer: no sidebar column; the page rail matches the public home page. */
 .pm-member-top-layout > .pm-member-content-frame { display: block; flex: 1 0 auto; min-width: 0; }
 .pm-member-top-layout .pm-dash-workspace,
@@ -114,6 +139,7 @@
 }
 @media (max-width: 420px) {
     .pm-member-top-header .pm-dash-account-button svg { display: none; }
+    .pm-member-top-header .pm-dash-account-button { padding: 3px; }
 }
 
 /* One footer: the Help Centre link that sat in the sidebar's bottom cell now

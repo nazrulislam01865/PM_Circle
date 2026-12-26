@@ -26,8 +26,8 @@ test('the owner résumé route gets separate semantic control, usage and notice 
 test('the start, import and editor states remain wired to their existing controls and cards', () => {
     const page = read('resources/js/pages/account/ResumeAssistant.tsx');
     const start = read('resources/js/components/profile/ResumeStartPanel.tsx');
-    assert.match(page, /\['start', 'import', 'editor'\][\s\S]*aria-current=\{careerView === key \? 'page' : undefined\}[\s\S]*navigateStage\(key\)/);
-    assert.match(page, /careerView === 'start' \? <>[\s\S]*<ResumeStartPanel[\s\S]*careerView === 'import' \? <section className="career-panel career-import-entry"/);
+    assert.match(page, /\['start', 'import'\] as const[\s\S]*aria-current=\{careerView === key \? 'page' : undefined\}[\s\S]*navigateStage\(key\)/);
+    assert.match(page, /careerView === 'start' \? <>[\s\S]*<ResumeStartPanel[\s\S]*careerView === 'import' \? \(extracted && !busy \? <ResumeImportReview[\s\S]*<section className="career-panel career-import-entry"/);
     assert.match(start, /<section className="career-panel" aria-labelledby="career-build-title">/);
     assert.match(start, /<section className="career-panel" aria-labelledby="career-import-title">/);
     assert.match(page, /className="career-panel career-export-panel"/);

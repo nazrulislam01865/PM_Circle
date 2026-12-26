@@ -25,7 +25,7 @@ test('resume settings expose direct test and key replacement without advanced pa
 test('member import offers explicit local fallback without AI consent or charges',()=>{
  const ui=read('resources/js/pages/account/ResumeAssistant.tsx'), controller=read('app/Http/Controllers/Account/ResumeAssistantController.php');
  assert.match(ui,/if\(withAi\)\{payload.append\('use_ai','1'\);payload.append\('ai_consent','1'\);\}/);
- assert.match(ui,/void upload\(false\)/);
+ assert.match(ui,/void upload\(uploadFile,false\)/);
  assert.match(ui,/Import without AI/);
  assert.match(ui,/Support reference: #/);
  assert.match(controller,/AI import is temporarily unavailable\. You can still import your résumé without AI\./);

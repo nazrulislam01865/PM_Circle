@@ -4,6 +4,7 @@ import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { router } from '@inertiajs/react';
 import { MemberAccountDialog } from '@/components/dashboard/MemberAccountDialog';
 import { MemberModal } from '@/components/dashboard/MemberModal';
+import { PlanBadge } from '@/components/pm/PlanBadge';
 
 /** The prototype's suggested topics in the search dialog. */
 const popularSearches = ['AI', 'Project management', 'Career'];
@@ -26,7 +27,6 @@ export function DashboardHeader({ name, avatar, isDemo, onMenu, compact = false,
     const user = page.props.auth?.user;
     const plan = page.props.memberShell?.plan;
     const role = page.props.memberShell?.member?.role ?? null;
-    const showFreeBadge = plan === 'free';
     // The authenticated identity is authoritative, including an explicitly removed photo.
     // Older page-specific shell projections may omit the avatar entirely.
     const accountName = user?.name ?? name;
@@ -74,11 +74,10 @@ export function DashboardHeader({ name, avatar, isDemo, onMenu, compact = false,
             </div>
         </MemberModal>}
         <div className="pm-dash-header-right">
-            {showFreeBadge && <Link href={applicationUrl('/membership')} className="pm-header-plan" aria-label="Free account. View plan">Free</Link>}
             <LanguageSwitcher/>
             <NotificationBell/>
-            <button type="button" className="pm-dash-account-button" onClick={() => setMenuOpen(value => !value)} aria-haspopup="dialog" aria-expanded={menuOpen} aria-label="Your account"><DashboardAvatar name={accountName} size={compact ? 32 : 40} demo={isDemo} src={accountAvatar} eager/><ChevronDown size={17}/></button>
-            {menuOpen && <MemberAccountDialog name={accountName} role={role} avatar={<DashboardAvatar name={accountName} size={48} demo={isDemo} src={accountAvatar}/>} visible={available} onClose={() => setMenuOpen(false)}/>}
+            <button type="button" className="pm-dash-account-button" onClick={() => setMenuOpen(value => !value)} aria-haspopup="dialog" aria-expanded={menuOpen} aria-label="Your account"><span className="pm-plan-avatar"><DashboardAvatar name={accountName} size={compact ? 32 : 40} demo={isDemo} src={accountAvatar} eager/>{plan && <PlanBadge plan={plan} small/>}</span>{compact && <span className="pm-dash-account-label">Menu</span>}<ChevronDown size={17}/></button>
+            {menuOpen && <MemberAccountDialog name={accountName} role={role} avatar={<DashboardAvatar name={accountName} size={48} demo={isDemo} src={accountAvatar}/>} visible={available} plan={plan} onClose={() => setMenuOpen(false)}/>}
         </div>
     </div>;
 }

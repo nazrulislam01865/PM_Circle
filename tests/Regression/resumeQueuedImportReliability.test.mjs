@@ -42,17 +42,15 @@ test('member polling is scoped to the authenticated owner and free import has in
     assert.match(controller,/'PROVIDER_RATE_LIMITED' =>/);
     assert.match(controller,/'PROVIDER_AUTH_FAILED', 'PROVIDER_PERMISSION_DENIED' =>/);
 });
-test('review modal has scrollable middle and compact operation diagnostics', () => {
+test('inline import review keeps polling and compact operation diagnostics', () => {
     const page=read('resources/js/pages/account/ResumeAssistant.tsx');
     const css=read('resources/css/pm-resume-assistant.css');
     const admin=read('resources/js/components/admin/ai/AssistantSettingsForm.tsx');
     assert.match(page,/while \(response.status===202\)/);
-    assert.match(page,/pm-resume-import-body/);
-    assert.match(page,/pm-resume-review-item/);
-    assert.match(page,/Apply selected details/);
+    assert.match(page,/<ResumeImportReview /);
+    assert.match(page,/const found=importRows\(next\.fields,next\.document\)/);
+    assert.match(page,/onApply=\{applyExtracted\}/);
     assert.match(page,/applyResumeImportChoices\(base,baseCv,importChoices,importSelection\)/);
-    assert.match(css,/grid-template-rows:auto minmax\(0,1fr\) auto/);
-    assert.match(css,/\.pm-resume-import-body \{[^}]*overflow:auto/);
     assert.match(admin,/pm-ai-resume-test-row/);
     assert.match(admin,/label="Test saved connection" compact/);
 });

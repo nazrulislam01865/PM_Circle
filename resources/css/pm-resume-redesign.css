@@ -1,0 +1,176 @@
+/* Résumé Builder, member route only: the growth prototype's layout on top of the shared roles.
+   Document templates, exports and the other career pages keep their own styles. */
+.pm-app.pm-member-sidebar-layout .pm-resume-route-body > .pm-resume-workspace.pm-career-surface {
+    --resume-soft: var(--pmw-surface);
+    --resume-line: var(--pmw-border);
+
+    & > .pm-resume-builder > .career-hero {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: var(--pmw-space-4) var(--pmw-space-6);
+        padding: var(--pmw-space-6) var(--pmw-space-8);
+        border: var(--pmw-border-width) solid var(--resume-line);
+        border-radius: var(--pmw-space-4);
+        background: var(--resume-soft);
+    }
+    & > .pm-resume-builder > .career-hero h1 { font-size: clamp(2.25rem, 5cqi, var(--pmw-type-hero)); line-height: 1.15; }
+    & > .pm-resume-builder > .career-hero p { font-size: var(--pmw-type-body); }
+
+    /* Stage links sit directly on the page; only the current one is filled. */
+    & > .pm-resume-builder > nav.career-nav {
+        margin: var(--pmw-space-4) 0 var(--pmw-space-3);
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+    }
+    & > .pm-resume-builder > nav.career-nav button { font-size: var(--pmw-type-body); font-weight: var(--pmw-weight-bold); padding-inline: var(--pmw-space-4); }
+
+    & > .pm-resume-builder > .career-notice {
+        margin: 0 0 var(--pmw-space-5);
+        border: 0;
+        border-inline-start: var(--pm-career-focus-width) solid var(--career-violet);
+        border-radius: var(--pmw-space-1);
+        background: var(--resume-soft);
+        color: var(--career-quiet);
+    }
+    & > .pm-resume-builder > .career-notice b { color: var(--career-ink); }
+    & > .pm-resume-builder > .career-usage { margin: 0 0 var(--pmw-space-4); background: var(--resume-soft); border-color: var(--resume-line); }
+
+    /* Start */
+    & .career-panel h2, & .career-editor-heading h2 { font-size: clamp(1.375rem, 2.9cqi, 1.875rem); line-height: 1.25; }
+    & .career-panel h3 { font-size: var(--pmw-type-h4); }
+    & .career-start-grid .career-between:has(> h2) { flex-wrap: nowrap; align-items: flex-start; }
+    & .career-start-grid .career-between > h2 { min-width: 0; }
+    & .career-start-grid .career-between > svg { flex: none; color: var(--career-violet); }
+    & .career-start-grid .career-panel { display: flex; flex-direction: column; }
+    & .career-start-grid .career-tag:not(.is-ready) { color: var(--career-quiet); background: var(--resume-soft); }
+    & .career-path div { background: var(--resume-soft); }
+    & .career-path span { font-size: var(--pmw-type-control); }
+
+    /* Start and Import use quiet outlined buttons, as in the prototype. */
+    &.career-entry .career-secondary { border-color: var(--pmw-strong-border); }
+    & .career-usage-links { display: flex; flex-wrap: wrap; gap: var(--pmw-space-2) var(--pmw-space-5); font-size: var(--pmw-type-control); }
+    /* Draft status and actions, on every screen. */
+    & .career-panel.career-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--pmw-space-4); margin-bottom: var(--pmw-space-4); padding: var(--pmw-space-5); }
+    & .career-toolbar :is(h2, p) { margin: 0; }
+    & .career-panel.career-toolbar h2 { font-size: var(--pmw-type-body); }
+    & .career-toolbar-status { display: grid; gap: var(--pmw-space-1); align-content: center; }
+    & .career-toolbar-status > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pmw-space-2); }
+    & .career-toolbar-progress { display: grid; gap: var(--pmw-space-2); align-content: center; font-size: var(--pmw-type-control); }
+    & .career-toolbar-progress > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--pmw-space-2); }
+    & .career-toolbar-progress progress { width: 100%; height: .5rem; accent-color: var(--career-violet); }
+    & :is(.career-toolbar-progress button, .career-textlink) { padding: 0; border: 0; background: none; color: var(--career-violet); font: inherit; font-weight: var(--pmw-weight-bold); cursor: pointer; }
+    & .career-toolbar > :not(.career-toolbar-status, .career-toolbar-progress) { grid-column: 1 / -1; }
+    & .career-toolbar-actions { display: flex; flex-wrap: wrap; gap: var(--pmw-space-2); padding-top: var(--pmw-space-4); border-top: var(--pmw-border-width) solid var(--resume-line); }
+    & .career-toolbar-actions button { display: inline-flex; align-items: center; justify-content: center; gap: var(--pmw-space-2); }
+    & .career-toolbar-actions svg { width: 1rem; height: 1rem; }
+    & .career-toolbar-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pmw-space-2); }
+    & .career-toolbar-foot .career-toolbar-delete { display: inline-flex; align-items: center; gap: var(--pmw-space-2); min-height: 2.25rem; margin-left: auto; border-color: transparent; background: transparent; color: var(--danger, #b42318); font-size: var(--pmw-type-control); }
+    & .career-toolbar-foot svg { width: 1rem; height: 1rem; }
+    /* Editing is the main action; the tools stay quiet so they fit one row. */
+    & .career-toolbar-actions button { min-height: 2.5rem; padding-inline: var(--pmw-space-3); font-size: var(--pmw-type-control); white-space: nowrap; }
+    & .career-toolbar-actions .career-secondary:not(:nth-child(-n+2)) { border-color: transparent; background: transparent; padding-inline: var(--pmw-space-2); }
+    & .career-toolbar-actions .career-secondary:not(:disabled):hover { background: var(--resume-soft); }
+    & .career-toolbar-progress progress { appearance: none; overflow: hidden; border: 0; border-radius: 999px; background: var(--resume-line); }
+    & .career-toolbar-progress progress::-webkit-progress-bar { background: var(--resume-line); }
+    & .career-toolbar-progress progress::-webkit-progress-value { background: var(--career-violet); }
+    & .career-toolbar-progress progress::-moz-progress-bar { background: var(--career-violet); }
+    & .career-toolbar-hint { font-size: var(--pmw-type-control); }
+    & .career-import-entry .pm-account-check { display: flex; flex-direction: row; align-items: flex-start; gap: var(--pmw-space-3); padding: var(--pmw-space-4); border-radius: var(--pmw-radius-button); background: var(--resume-soft); font-size: var(--pmw-type-control); font-weight: 400; text-align: start; }
+    & .career-import-entry .pm-account-check input { flex: none; width: 1.125rem; height: 1.125rem; min-height: 0; margin: .125rem 0 0; }
+    & .career-dropzone { border-style: dashed; }
+    & .career-dropzone.is-dragging { border-color: var(--career-violet); background: var(--resume-soft); }
+    @container pm-resume-workspace (max-width: 36rem) {
+        & .career-panel.career-toolbar { grid-template-columns: minmax(0, 1fr); }
+        & .career-toolbar-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        & .career-toolbar-actions .career-primary { grid-column: 1 / -1; }
+        & .career-toolbar-actions .career-secondary:nth-child(n) { border-color: var(--resume-line); }
+    }
+
+    /* Import */
+    & .career-import-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--pmw-space-5); }
+    & .career-import-source { align-content: start; background: var(--resume-soft); }
+    & .career-import-source label { font-size: var(--pmw-type-control); font-weight: var(--pmw-weight-bold); color: var(--career-ink); }
+    & .career-import-source textarea { background: var(--career-paper); }
+    & .career-file-input { padding: var(--pmw-space-2) var(--pmw-space-3); border: var(--pmw-border-width) solid var(--pmw-strong-border); font-size: var(--pmw-type-control); font-weight: var(--pmw-weight-semibold); }
+    & .career-file-input::file-selector-button { margin-inline-end: var(--pmw-space-2); padding: var(--pmw-space-1) var(--pmw-space-2); border: var(--pmw-border-width) solid var(--pmw-control-border); border-radius: var(--pmw-space-1); background: var(--resume-soft); color: var(--career-ink); font: inherit; cursor: pointer; }
+
+    /* Workspace tabs and draft tools share one row. */
+    & .career-workbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pmw-space-3); margin: 0 0 var(--pmw-space-4); }
+    & .career-workbar .career-work-tools { flex: none; margin: 0; gap: var(--pmw-space-1); background: var(--resume-soft); border-color: var(--resume-line); }
+    & .career-workbar .career-work-tools button { font-size: var(--pmw-type-body); font-weight: var(--pmw-weight-bold); padding-inline: var(--pmw-space-4); }
+
+    /* Editor */
+    & .pm-resume-builder-grid { gap: var(--pmw-space-5); }
+    & .pm-resume-builder-card.pm-resume-editor { border-color: var(--resume-line); border-radius: var(--pmw-radius-card); box-shadow: none; }
+    & .career-editor-heading { display: grid; gap: var(--pmw-space-3); padding: var(--pmw-space-6) var(--resume-editor-inset, var(--pmw-space-5)) var(--pmw-space-3); }
+    & .career-editor-heading :is(h2, p) { margin: 0; }
+    & .career-editor-heading p { font-size: var(--pmw-type-body); }
+    & .pm-resume-builder-stepper { background: transparent; }
+    & .pm-resume-builder-step { border-radius: var(--pmw-radius-button); border: var(--pmw-border-width) solid transparent; }
+    & .pm-resume-builder-step.is-active { border: var(--pmw-border-width) solid var(--pmw-strong-border); background: var(--pmw-primary-soft); }
+    & .pm-resume-editor .pm-resume-editor-section h3 { font-size: var(--pmw-type-h4); }
+    & .pm-resume-editor .pm-field label { font-weight: var(--pmw-weight-bold); }
+    & .pm-resume-entry-editor { padding: var(--pmw-space-4); border-color: var(--resume-line); border-radius: var(--pmw-radius-card); }
+    & .pm-resume-entry-editor > .pm-resume-builder-row > strong { color: var(--career-violet); font-weight: var(--pmw-weight-bold); }
+    & .pm-resume-editor .pm-resume-dropzone { border: var(--pmw-border-width) dashed var(--pmw-strong-border); background: var(--resume-soft); }
+    & .pm-resume-editor-footer { border-radius: 0 0 var(--pmw-radius-card) var(--pmw-radius-card); }
+
+    /* One-page editor: the page scrolls, not the card. */
+    & .pm-resume-builder-grid, & .pm-resume-editor-column, & .pm-resume-builder-card.pm-resume-editor { height: auto; max-height: none; overflow: visible; }
+    & .pm-resume-builder-grid { align-items: start; }
+    /* The form and the live preview share the row equally, so the page is easier to read while editing. */
+    @media (min-width: 961px) { & .pm-resume-builder-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+    & .pm-resume-form-scroll { overflow: visible; max-height: none; }
+
+    /* Extracted rows: fields on the left, the decision on the right. */
+    & .career-import-row { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--pmw-space-4); min-width: 0; margin: 0; padding: var(--pmw-space-4); border: var(--pmw-border-width) solid var(--resume-line); border-radius: var(--pmw-radius-card); }
+    & .career-import-row legend { padding-inline: var(--pmw-space-2); color: var(--career-violet); font-weight: var(--pmw-weight-bold); }
+    & .career-import-row > div { display: grid; gap: var(--pmw-space-3); align-content: start; min-width: 0; }
+    & .career-import-row label { display: grid; gap: var(--pmw-space-1); font-size: var(--pmw-type-control); font-weight: var(--pmw-weight-bold); }
+    & .career-reviewbox { padding: var(--pmw-space-4); border-radius: var(--pmw-radius-button); background: var(--resume-soft); overflow-wrap: anywhere; }
+    & .career-source-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+    @container pm-resume-workspace (max-width: 36rem) { & .career-import-row { grid-template-columns: minmax(0, 1fr); } }
+
+    /* Live preview: one heading for the pane, then the document. */
+    & .career-live-preview { background: var(--resume-soft); border-color: var(--resume-line); }
+    & .career-live-heading strong { font-size: var(--pmw-type-h4); color: var(--career-ink); }
+    & .career-live-preview .pm-resume-preview-card { background: transparent; }
+    & .career-live-preview .pm-resume-preview-card > header { display: none; }
+    & .career-live-preview .pm-resume-preview-controls { border-top: 0; }
+    /* Fit width and Fit to Page never need sideways scrolling; a chosen zoom level still does. */
+    & .career-live-preview .pm-resume-preview-card:has(.pm-resume-preview-controls [aria-pressed="true"]) .pm-resume-paper-viewport { overflow-x: hidden; }
+    & .career-live-preview .pm-resume-paper-viewport { padding: var(--pmw-space-3); background: transparent; }
+
+    /* AI review */
+    & .career-savebar { margin: 0; padding: var(--pmw-space-2) var(--pmw-space-3); background: var(--pmw-positive-soft); border-color: transparent; }
+    & .career-savebar p { margin: 0; color: var(--pmw-ink); font-weight: var(--pmw-weight-semibold); }
+    & .career-experience-review .career-notice { border-radius: var(--pmw-space-1); background: var(--resume-soft); }
+    & .career-experience-row { border-color: var(--resume-line); }
+    & .career-experience-row > summary { grid-template-columns: 1.25rem minmax(0, 1fr); column-gap: var(--pmw-space-2); list-style: none; background: var(--resume-soft); overflow-wrap: anywhere; }
+    & .career-experience-row > summary::-webkit-details-marker { display: none; }
+    & .career-experience-row > summary::before { content: '+'; grid-row: 1 / span 3; color: var(--career-violet); font-weight: var(--pmw-weight-bold); }
+    & .career-experience-row[open] > summary::before { content: '−'; }
+    & .career-experience-row > summary > * { grid-column: 2; }
+    & .career-experience-row > summary > span { color: var(--career-violet); }
+    & .career-experience-row > summary:focus-visible { outline: 2px solid var(--career-violet); outline-offset: -3px; }
+
+    /* Preview and export */
+    & .career-export-panel .career-export-template { display: grid; gap: var(--pmw-space-2); }
+
+    @container pm-resume-workspace (max-width: 47.5rem) {
+        & .career-start-grid, & .career-import-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    @container pm-resume-workspace (max-width: 40rem) {
+        & > .pm-resume-builder > .career-hero { padding: var(--pmw-space-5); }
+        & .career-start-grid .career-between:has(> h2) { flex-wrap: wrap; }
+    }
+    /* The tabs stay reachable while the page scrolls, so their row must not confine them. */
+    @media (max-width: 900px) {
+        & .career-workbar { display: contents; }
+        & .career-workbar .career-work-tools { margin-bottom: var(--pmw-space-3); }
+    }
+}

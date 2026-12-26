@@ -9,4 +9,8 @@
 .pm-member-account-plan { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .875rem 0; border-bottom: 1px solid var(--pmw-border, #e7e4ef); }
 .pm-member-account-plan a { color: var(--pmw-primary, #5535d4); font-weight: 700; text-decoration: none; }
 .profile-identity-name { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
-.profile-identity-name > h1 { margin: 0; }
+.growth-ui .growth-profile .profile-identity .profile-identity-name > h1.profile-identity-title, .profile-identity .profile-identity-name > h1.profile-identity-title { margin: 0; }
+/* Beside a name, the badge is centred on the small letters, not on the taller line box. */
+.profile-identity-name > .pm-plan-badge { position: relative; top: 3.5px; }
+.pm-hero-name-row > .pm-plan-badge { position: relative; top: 2.5px; }
+@media (max-width: 640px) { .profile-identity-name > .pm-plan-badge { top: 2.5px; } }

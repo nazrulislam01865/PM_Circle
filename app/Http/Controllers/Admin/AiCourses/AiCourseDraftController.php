@@ -6,6 +6,7 @@ use App\Domain\Learning\AiCourses\CourseBriefService;
 use App\Domain\Learning\AiCourses\CoursePublisher;
 use App\Domain\Learning\AiCourses\CourseReviewWorkflow;
 use App\Domain\Learning\AiCourses\CourseStructureCheck;
+use App\Domain\Learning\AiCourses\CourseStage;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\AiCourses\ApproveAiCourseRequest;
 use App\Http\Requests\Admin\AiCourses\StoreAiCourseRequest;
@@ -34,6 +35,7 @@ final class AiCourseDraftController extends Controller
 
     public function checks(AiCourseDraft $draft, CourseStructureCheck $checks): RedirectResponse
     {
+        CourseStage::requireStep($draft, 3);
         $qa = $checks->run($draft);
 
         // Approved quirk fix: a failed check is reported as an error, not a success toast.
@@ -62,14 +64,16 @@ final class AiCourseDraftController extends Controller
         $category = $request->validate(['category' => ['nullable', 'string', 'max:255']])['category'] ?? null;
         $publisher->publish($draft, $request->user(), $category);
 
-        return back()->with('status', 'Published to the course catalogue.');
+        return redirect()->route('admin.ai-courses.workspace', ['draft' => $draft->id, 'step' => 5])
+            ->with('status', 'Published to the course catalogue.');
     }
 
     public function reopen(AiCourseDraft $draft, CourseReviewWorkflow $workflow): RedirectResponse
     {
         $workflow->reopen($draft);
 
-        return back()->with('status', 'Draft reopened. Published versions are unchanged.');
+        return redirect()->route('admin.ai-courses.workspace', ['draft' => $draft->id])
+            ->with('status', 'Draft reopened. Published versions are unchanged.');
     }
 
     public function destroy(Request $request, AiCourseDraft $draft, CourseReviewWorkflow $workflow): RedirectResponse

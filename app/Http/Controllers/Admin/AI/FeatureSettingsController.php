@@ -80,7 +80,7 @@ final class FeatureSettingsController extends Controller
         $code = AiFeatureCatalog::LESSON_ASSISTANT;
         $feature = DB::table('ai_features')->where('code', $code)->first(['enabled', 'model', 'min_plan', 'max_output_tokens']);
         return Inertia::render('admin/CourseAssistantSettings', [
-            'feature' => $feature, 'lessonPlanChoices' => \App\Domain\AI\Services\AiAllowancePolicy::lessonPlanChoices(),
+            'feature' => $feature, 'lessonEligibility' => $feature ? \App\Domain\AI\Services\AiAllowancePolicy::lessonEligibility($feature->min_plan) : null,
             'connection' => $connection->status($code, $feature?->model, (bool) $feature?->enabled),
             'gatewayEnabled' => (bool) config('pm-ai.enabled'),
             'canBudget' => $access->allows($request->user(), 'ai.manage_quotas'),
@@ -108,11 +108,13 @@ final class FeatureSettingsController extends Controller
     public function testCourseGeneration(Request $request, AiAdminAccess $access, CourseAiSettings $courseAi): RedirectResponse
     {
         abort_unless($this->canConfigureCourseGeneration($request, $access), 403);
+        $selection = $request->validate(['stage' => ['sometimes', 'required', Rule::in(AiFeatureCatalog::COURSE_AUTHORING)]]);
+        $stage = $selection['stage'] ?? AiFeatureCatalog::COURSE_OUTLINE;
         try {
-            $tokens = $courseAi->test();
+            $tokens = $courseAi->test($stage);
         } finally {
             $access->audit($request->user()->id, 'course_generation.connection.test', 'ai_connection_test', $request->user()->id, null,
-                ['feature' => AiFeatureCatalog::COURSE_OUTLINE], 'Administrator tested the course generation connection');
+                ['feature' => $stage], 'Administrator tested the course generation connection');
         }
 
         return back()->with('status', "Connection test passed ({$tokens} tokens used).");
@@ -127,9 +129,17 @@ final class FeatureSettingsController extends Controller
     public function updateCourseAssistant(Request $request, AiAdminAccess $access, AiFeatureRouting $routing): RedirectResponse
     {
         $access->authorize($request->user(), 'ai.manage_features');
+        if ($request->has('adopt_published_policy')) {
+            abort_unless(StaffAccess::allows($request->user(), 'member_access.view')
+                && StaffAccess::allows($request->user(), 'member_access.manage'), 403);
+            $data = $request->validate(['adopt_published_policy' => ['required', 'string', 'max:12'], 'policy_revision' => ['required', 'integer', 'min:0'],
+                'enabled' => ['missing'], 'min_plan' => ['missing']]);
+            $routing->adoptPublishedLessonPolicy($data['adopt_published_policy'], (int) $data['policy_revision'], $request->user()->id, $access);
+            return back();
+        }
         $data = $request->validate([
             'enabled' => ['required', 'boolean'],
-            'min_plan' => ['required', Rule::in(\App\Domain\AI\Services\AiAllowancePolicy::codes(true))],
+            'min_plan' => ['sometimes', 'required', Rule::in(\App\Domain\AI\Services\AiAllowancePolicy::codes(true))],
             'output_token_limit' => ['missing'],
             'lesson_context_bytes' => ['missing'],
             'lesson_history_messages' => ['missing'],
@@ -161,7 +171,7 @@ final class FeatureSettingsController extends Controller
                 }
             }
             $access->audit($request->user()->id, 'feature.connection.test', 'ai_connection_test', $request->user()->id, null,
-                ['feature' => $feature, 'lessonPlanChoices' => \App\Domain\AI\Services\AiAllowancePolicy::lessonPlanChoices(), 'code' => $code], 'Administrator tested saved resume extraction connection');
+                ['feature' => $feature, 'code' => $code], 'Administrator tested saved resume extraction connection');
             $message = match ($code) {
                 'OPERATION_VERIFIED' => 'Saved extraction connection and sample résumé verified. Member imports also require available credits and a running AI worker.',
                 'PROVIDER_AUTH_FAILED' => 'The saved API key is invalid or no longer accepted. Replace or select a valid extraction key, then test again.',
@@ -181,7 +191,7 @@ final class FeatureSettingsController extends Controller
         };
         $result = $connection->test($feature, $model, $request->user()->id);
         $access->audit($request->user()->id, 'feature.connection.test', 'ai_connection_test', $request->user()->id, null,
-            ['feature' => $feature, 'lessonPlanChoices' => \App\Domain\AI\Services\AiAllowancePolicy::lessonPlanChoices(), 'code' => $result['code']], 'Administrator tested feature AI connection');
+            ['feature' => $feature, 'code' => $result['code']], 'Administrator tested feature AI connection');
         return response()->json($result);
     }
 

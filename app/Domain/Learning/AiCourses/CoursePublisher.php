@@ -55,9 +55,12 @@ final class CoursePublisher
 
         return DB::transaction(function () use ($draft, $user, $category): AiCourseRelease {
             $draft = AiCourseDraft::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
-            $lessons = $draft->lessons()->get();
+            $lessons = $draft->lessons()->lockForUpdate()->get();
             if ($draft->stage !== 'approved' || $lessons->isEmpty() || $lessons->contains(fn (AiCourseLesson $lesson): bool => $lesson->reviewed_at === null)) {
                 throw ValidationException::withMessages(['publish' => 'Only an approved course with every lesson reviewed can be published.']);
+            }
+            if (CourseStage::progress($draft, $lessons)['maxStep'] < 5) {
+                throw ValidationException::withMessages(['publish' => 'This approval is no longer current. Reopen the draft, run the structure test and approve the current lessons before publishing.']);
             }
             if ($draft->releases()->count() >= AiCourseOptions::MAX_RELEASES) {
                 throw ValidationException::withMessages(['publish' => 'Release storage for this course is full.']);
@@ -113,7 +116,7 @@ final class CoursePublisher
                         'uid' => $lesson->uid, 'title' => $lesson->title, 'module' => $lesson->module, 'outcome' => $lesson->outcome,
                         'minutes' => $lesson->minutes, 'content' => $lesson->content,
                     ])->values()->all(),
-                    'fingerprint' => CourseStructureCheck::fingerprint($draft),
+                    'fingerprint' => CourseStructureCheck::fingerprint($draft, $lessons),
                     // The learner lesson shape of this version, used for per-version lesson analytics.
                     'course_lessons' => $data['lessons'],
                 ],

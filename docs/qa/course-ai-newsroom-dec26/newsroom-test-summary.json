@@ -1,0 +1,28 @@
+{
+  "backend_newsletter": {
+    "tool": "phpunit",
+    "result": "passed",
+    "tests": 69,
+    "passed": 69,
+    "assertions": 1085,
+    "duration_ms": 51487
+  },
+  "migration_probe": "OK: stock v6 -> next v7 reference; rerun idempotent; separately published selected custom prompt untouched; historical v6 preserved. All isolated changes rolled back.",
+  "js_candidate": {
+    "tests": 9,
+    "passed": 7,
+    "failures": [
+      "No live menu links to Insights",
+      "newsroom list and studio follow the central design guideline"
+    ]
+  },
+  "js_unchanged_baseline": {
+    "tests": 9,
+    "passed": 7,
+    "failures": [
+      "No live menu links to Insights",
+      "newsroom list and studio follow the central design guideline"
+    ]
+  },
+  "provider_processing": "Several test provider simulations; no live provider calls or credentials."
+}

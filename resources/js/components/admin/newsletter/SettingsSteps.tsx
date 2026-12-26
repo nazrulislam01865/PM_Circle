@@ -414,26 +414,25 @@ export function QualityStep({
                     options={[
                         {
                             value: 'always',
-                            title: 'Every article',
-                            detail: 'A table plus a chart of real figures, or a process diagram for guides',
+                            title: 'AI chooses (recommended)',
+                            detail: 'Use a useful visual, or keep the article entirely in prose',
                         },
                         {
                             value: 'when_data',
                             title: 'Only with real figures',
-                            detail: 'Table and chart when news sources give numbers',
+                            detail: 'Use a visual only when it shows figures supported by the source',
                         },
                         {
                             value: 'off',
                             title: 'Off',
-                            detail: 'Prose and bullet lists only',
+                            detail: 'No tables, diagrams or statistical highlights',
                         },
                     ]}
                 />
                 <p className="nl-note">
-                    Statistics and charts only ever use figures from verified
-                    news sources. Guides written without a source get a
-                    structural table and diagram instead, never invented
-                    numbers.
+                    The story sets the structure. Comparisons, trends, shares and
+                    relationships can use different visuals; numerical claims
+                    need supporting source figures. No article requires a chart.
                 </p>
             </Panel>
             <Panel>

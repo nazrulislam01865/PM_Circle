@@ -24,17 +24,27 @@ final class AiAllowancePolicy
         return $paidOnly ? array_values(array_diff($codes, ['free'])) : $codes;
     }
 
-    /** The existing minimum applies to builtins; an optional named custom plan is exact, never ranked. */
-    public static function lessonPlanChoices(): array
+    /** Show the very same eligibility decision that authorizes a member's lesson request. */
+    public static function lessonEligibility(string $savedMinimum): array
     {
-        $choices = [['value'=>'plus','label'=>'Published module access (legacy: Plus and Pro)'],
-            ['value'=>'pro','label'=>'Published module access (legacy: Pro)']];
-        foreach (app(MembershipCatalog::class)->plans() as $plan) {
-            if (! in_array($plan->code, ModuleAccess::LEGACY_CODES, true) && $plan->first_published_at) {
-                $choices[] = ['value'=>$plan->code, 'label'=>$plan->name.' only'];
-            }
+        $names = MembershipCatalog::published(DB::table('plans'))->orderBy('id')->pluck('name', 'code');
+        $plans = array_map(static fn (string $code): array => [
+            'code' => $code, 'name' => $names->get($code) ?: ucfirst($code),
+            'eligible' => \App\Domain\Billing\Queries\MemberFeatureAccess::allowsAi($code, AiFeatureCatalog::LESSON_ASSISTANT, $savedMinimum),
+        ], array_values(array_unique([...MembershipCatalog::BUILT_INS, ...$names->keys()->all()])));
+
+        return ['published' => app(ModuleAccess::class)->published() !== null, 'plans' => $plans,
+            'restriction' => in_array($savedMinimum, MembershipCatalog::BUILT_INS, true) ? null : $savedMinimum,
+            'revision' => in_array($savedMinimum, MembershipCatalog::BUILT_INS, true) ? null : (int) DB::table('membership_module_access')->where('id', 1)->value('revision')];
+    }
+
+    /** Old clients may echo the existing field, but cannot change a published lesson policy here. */
+    public static function guardLessonMinimum(string $code, ?string $stored, array $updates): void
+    {
+        if ($code === AiFeatureCatalog::LESSON_ASSISTANT && isset($updates['min_plan'])
+            && $updates['min_plan'] !== $stored && app(ModuleAccess::class)->published() !== null) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['min_plan' => 'Manage eligible lesson plans in Membership & billing → Module access.']);
         }
-        return $choices;
     }
 
     /** Latest effective policies, bounded to one row per requested plan. */

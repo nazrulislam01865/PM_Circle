@@ -1,0 +1,76 @@
+{
+  "PHPUnit": {
+    "baseline": {
+      "tests": 1188,
+      "assertions": 24903,
+      "errors": 4,
+      "failures": 42,
+      "skipped": 6,
+      "passed": 1136,
+      "seconds": 526.272968
+    },
+    "candidate": {
+      "tests": 1206,
+      "assertions": 25400,
+      "errors": 4,
+      "failures": 42,
+      "skipped": 6,
+      "passed": 1154,
+      "seconds": 530.297234
+    },
+    "new_failing": [],
+    "resolved": [],
+    "added_cases": [
+      "Tests\\Feature\\AI\\LessonAiAssistantTest::test_admin_course_policy_uses_each_effective_plan_and_publishing_unlocks_the_funded_free_member_route",
+      "Tests\\Feature\\AI\\LessonAiAssistantTest::test_existing_custom_plan_restriction_is_never_silently_widened",
+      "Tests\\Feature\\Admin\\NewsletterTest::test_disallowed_visual_goes_to_review_instead_of_auto_publication",
+      "Tests\\Feature\\Admin\\NewsletterTest::test_optional_visual_modes_never_require_numbers_and_enforce_evidence_when_present",
+      "Tests\\Feature\\Admin\\NewsletterTest::test_plain_article_can_publish_without_unnecessary_visual_rewrites",
+      "Tests\\Feature\\Admin\\NewsletterTest::test_sourced_optional_pie_preserves_its_editorial_order_without_a_mandatory_table",
+      "Tests\\Feature\\Admin\\NewsletterTest::test_upgrade_preserves_selected_custom_writer_and_runtime_overrides_its_old_visual_rule",
+      "Tests\\Feature\\Learning\\AiCourses\\AiCoursePublishHandoffTest::test_only_explicit_review_submission_enters_queue_and_publisher_can_finish_without_creation_rights",
+      "Tests\\Feature\\Learning\\AiCourses\\AiCoursePublishHandoffTest::test_publish_revalidates_human_approval_and_current_content",
+      "Tests\\Feature\\Learning\\AiCourses\\AiCourseRequestLimitTest::test_definitive_provider_throttle_stops_the_batch_instead_of_retrying_other_lessons",
+      "Tests\\Feature\\Learning\\AiCourses\\AiCourseRequestLimitTest::test_normal_editing_does_not_consume_the_generation_quota",
+      "Tests\\Feature\\Learning\\AiCourses\\AiCourseRequestLimitTest::test_outline_and_lessons_share_a_per_admin_ceiling_across_drafts_and_recover_after_a_minute",
+      "Tests\\Feature\\Learning\\AiCourses\\AiCourseReviewPublishTest::test_send_to_review_requires_a_current_explicit_passing_structure_test",
+      "Tests\\Feature\\Learning\\AiCourses\\AiCourseWorkspaceProgressTest::test_incomplete_brief_and_outline_block_misordered_generation_without_a_provider_call",
+      "Tests\\Feature\\Learning\\AiCourses\\AiCourseWorkspaceProgressTest::test_steps_follow_completed_work_not_the_requested_url_or_last_viewed_tab",
+      "Tests\\Feature\\Learning\\AiCourses\\CourseGenerationSettingsTest::test_a_missing_primary_never_sends_a_diagnostic_to_the_backup",
+      "Tests\\Feature\\Learning\\AiCourses\\CourseGenerationSettingsTest::test_lesson_tutor_retains_exact_diagnostic_after_cache_expiry_but_not_after_rotation",
+      "Tests\\Feature\\Learning\\AiCourses\\CourseGenerationSettingsTest::test_one_test_per_stage_and_durable_status_for_the_exact_saved_connection",
+      "Tests\\Feature\\Learning\\AiCourses\\CourseGenerationSettingsTest::test_overlapping_test_does_not_create_a_second_reservation_or_contact_the_provider"
+    ],
+    "removed_cases": [
+      "Tests\\Feature\\Learning\\AiCourses\\AiCourseReviewPublishTest::test_send_to_review_is_blocked_when_the_automatic_structure_test_fails"
+    ],
+    "status_transitions": []
+  },
+  "Node": {
+    "baseline": {
+      "suites": 0,
+      "pass": 1199,
+      "fail": 407,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "tests": 1606,
+      "seconds": 89.90235990900001
+    },
+    "candidate": {
+      "suites": 0,
+      "pass": 1199,
+      "fail": 407,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "tests": 1606,
+      "seconds": 200.571826756
+    },
+    "new_failing": [],
+    "resolved": [],
+    "added_cases": [],
+    "removed_cases": [],
+    "status_transitions": []
+  }
+}

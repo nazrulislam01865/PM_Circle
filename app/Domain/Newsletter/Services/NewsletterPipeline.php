@@ -256,8 +256,8 @@ final class NewsletterPipeline
             }
             $draft = $response['result'];
             $problems = $this->problems($draft, $settings, $memory, $plan);
-            // Missing tags, tables or charts are worth a rewrite, but never hold an otherwise good article back.
-            $missing = self::enrichment($draft, $settings, $plan);
+            // Missing tags or a malformed chart may merit a rewrite. A story without visuals is complete.
+            $missing = self::enrichment($draft, $settings);
             $fixes = [...$problems, ...$missing];
             $this->stage('Stage 2: write', $fixes ? 'Draft needs changes: '.implode(' ', $fixes) : 'Article written and checked.', $response['tokens'], (bool) $fixes);
             if (! $fixes) {
@@ -341,8 +341,8 @@ final class NewsletterPipeline
         if (preg_match('~https?://|www\.|!\[~i', preg_replace('~\sxmlns(?::\w+)?="[^"]*"~i', '', $draft['body_markdown']) ?? '')) {
             $problems[] = 'Remove links and images from the body.';
         }
-        if (NewsletterCallout::unsupportedStatistics($draft['body_markdown'], $plan['sources'])) {
-            $problems[] = 'A highlighted statistic or chart label does not match the supplied evidence. Remove it or cite a supported figure.';
+        if ($reason = NewsletterCallout::visualProblem($draft['body_markdown'], $plan['sources'], $settings['visuals'])) {
+            $problems[] = $reason;
         }
         if ($excluded = NewsletterDedupe::excluded($draft['title'].' '.$draft['summary'], $settings)) {
             $problems[] = "The article touches an excluded subject: $excluded.";
@@ -355,8 +355,8 @@ final class NewsletterPipeline
         return $problems;
     }
 
-    /** Tags, a table and a chart or diagram, as Backend Setup asks. Each problem is something a rewrite can fix. */
-    private static function enrichment(array $draft, array $settings, array $plan): array
+    /** Validate requested tags and any chart that the writer actually chose. */
+    private static function enrichment(array $draft, array $settings): array
     {
         $problems = [];
         $body = $draft['body_markdown'];
@@ -367,23 +367,10 @@ final class NewsletterPipeline
             return $problems;
         }
         $hasChart = stripos($body, '<svg') !== false;
-        $hasReaderVisual = preg_match('/^\s*>\s*\[!(?:BAR|LINE|PIE|MAP)\]\s*$/m', $body) === 1 && str_contains(NewsletterReview::html($body), 'class="newsletter-visual ');
         if ($hasChart && ! NewsletterReview::chartRenders($body)) {
             $problems[] = 'The chart could not be read. Use only well-formed <svg>, <rect>, <line>, <polyline>, <circle> and <text> tags with quoted attributes, every tag closed, no style or script.';
         } elseif ($hasChart && NewsletterFlowDiagram::hasLongLabel($body)) {
             $problems[] = 'Shorten every diagram box label to one to four words (at most '.NewsletterFlowDiagram::LABEL_LIMIT.' characters); the prose explains each step.';
-        }
-        if ($settings['visuals'] === 'always') {
-            if (! preg_match('/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/m', $body)) {
-                $problems[] = $plan['kind'] === 'news' && $plan['sources']
-                    ? 'Add a Markdown table of the real figures in the sources.'
-                    : 'Add one Markdown table that organises the guidance (for example step, purpose and owner), with no numbers or data that are not in the brief.';
-            }
-            if (! $hasChart && ! $hasReaderVisual) {
-                $problems[] = $plan['kind'] === 'news' && $plan['sources']
-                    ? 'Add an evidence-supported BAR, LINE or PIE block, or a small chart of the real figures in the sources.'
-                    : 'Add one MAP relationship diagram or small inline visual that fits this article: a step flow for a sequence, a two-by-two or labelled matrix for trade-offs, or a framework map of how the parts connect -- labelled boxes, lines and arrows with short <text> labels of one to four words and no numbers.';
-            }
         }
 
         return $problems;

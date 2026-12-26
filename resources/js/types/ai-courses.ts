@@ -166,6 +166,7 @@ export interface AcsDraft extends AcsDraftSummary {
     lessons: AcsLesson[];
     qa: AcsQa | null;
     latestJob: AcsJob | null;
+    progress: { maxStep: AcsStep; reason: string | null };
     briefComplete: boolean;
     canSubmit: boolean;
     canApprove: boolean;
@@ -202,7 +203,7 @@ export interface AcsSettings {
 }
 
 export interface AcsConnection {
-    status: 'Not tested' | 'Ready' | 'Needs attention' | 'Paused';
+    status: 'Not tested' | 'Partially tested' | 'Ready' | 'Needs attention' | 'Paused';
     setupHref: string;
 }
 

@@ -287,7 +287,7 @@ export default function Show({
                 <h3>{content.detail.takeawayTitle}</h3>
                 <p>{scenario.summary}</p>
             </div>
-            <h2>{content.response.title}</h2>
+            <h2 className="gc-response-title">{content.response.title}</h2>
             {ownAnswer ? (
                 <>
                     <div className="card">

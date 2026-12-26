@@ -1,0 +1,84 @@
+[
+  {
+    "kind": "ordered",
+    "width": 390,
+    "order": [
+      "body",
+      "takeaways",
+      "summary",
+      "hero"
+    ],
+    "optionalTOC": 0,
+    "pie": true,
+    "noOverflow": true,
+    "errors": []
+  },
+  {
+    "kind": "standard",
+    "width": 390,
+    "order": [
+      "summary",
+      "hero",
+      "takeaways",
+      "body"
+    ],
+    "optionalTOC": 1,
+    "pie": true,
+    "noOverflow": true,
+    "errors": []
+  },
+  {
+    "kind": "plain",
+    "width": 390,
+    "order": [
+      "summary",
+      "body",
+      "hero",
+      "takeaways"
+    ],
+    "sourceFree": true,
+    "forcedVisuals": false,
+    "errors": []
+  },
+  {
+    "kind": "ordered",
+    "width": 1280,
+    "order": [
+      "body",
+      "takeaways",
+      "summary",
+      "hero"
+    ],
+    "optionalTOC": 0,
+    "pie": true,
+    "noOverflow": true,
+    "errors": []
+  },
+  {
+    "kind": "standard",
+    "width": 1280,
+    "order": [
+      "summary",
+      "hero",
+      "takeaways",
+      "body"
+    ],
+    "optionalTOC": 1,
+    "pie": true,
+    "noOverflow": true,
+    "errors": []
+  },
+  {
+    "kind": "plain",
+    "width": 1280,
+    "order": [
+      "summary",
+      "body",
+      "hero",
+      "takeaways"
+    ],
+    "sourceFree": true,
+    "forcedVisuals": false,
+    "errors": []
+  }
+]

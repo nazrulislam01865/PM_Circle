@@ -16,8 +16,9 @@ export default function ReviewQueue({
         <AcsPage title="Review Queue" active={acsPaths.review}>
             <AcsCard title="Course review queue">
                 <p>
-                    Review lessons and check the learner preview. Approved
-                    courses wait here until an Admin publishes.
+                    Only submitted courses appear here. Open a course to review
+                    its lessons, or open publishing for an approved course to select
+                    a catalogue category and publish its next version.
                 </p>
             </AcsCard>
             {drafts.length ? (

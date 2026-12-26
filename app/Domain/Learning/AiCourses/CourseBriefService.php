@@ -94,6 +94,8 @@ final class CourseBriefService
 
     public static function complete(AiCourseDraft $draft): bool
     {
-        return trim($draft->title) !== '' && trim($draft->audience) !== '' && trim($draft->blurb) !== '';
+        return trim((string) $draft->title) !== '' && trim((string) $draft->topic) !== ''
+            && trim((string) $draft->tier) !== '' && trim((string) $draft->level) !== ''
+            && trim((string) $draft->audience) !== '' && trim((string) $draft->blurb) !== '';
     }
 }

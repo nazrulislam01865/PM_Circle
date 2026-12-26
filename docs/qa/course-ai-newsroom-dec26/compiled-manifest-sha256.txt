@@ -1,0 +1,2 @@
+66700048aa0488c8e13398cc41b3fc8e9826e3c71c687fc1cb8fccb01fbc30c7  public/build/manifest.json
+55bd05a462f6a3cebf354ea4d6ff149010a510f86eec0bbadb5e7d5676b3208a  bootstrap/ssr/ssr-manifest.json

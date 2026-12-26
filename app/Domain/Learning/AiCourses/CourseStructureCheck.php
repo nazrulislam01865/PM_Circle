@@ -4,15 +4,16 @@ namespace App\Domain\Learning\AiCourses;
 
 use App\Models\AiCourseDraft;
 use App\Models\AiCourseLesson;
+use Illuminate\Support\Collection;
 
 /** Eight structural rules (prototype checkCourse plus knowledge checks). It never judges facts, citations or teaching quality. */
 final class CourseStructureCheck
 {
     /** Any edit to the brief or a lesson changes the fingerprint; reviewer checkmarks do not. */
-    public static function fingerprint(AiCourseDraft $draft): string
+    public static function fingerprint(AiCourseDraft $draft, ?Collection $lessons = null): string
     {
-        // Always read the saved rows: a cached relation could hide an edit that was just made.
-        $lessons = $draft->lessons()->get();
+        // Callers may share an explicitly fetched snapshot; never trust a cached model relation.
+        $lessons ??= $draft->lessons()->get();
 
         return hash('sha256', json_encode([
             'title' => $draft->title, 'topic' => $draft->topic, 'blurb' => $draft->blurb, 'tier' => $draft->tier,
@@ -87,13 +88,13 @@ final class CourseStructureCheck
         return $qa;
     }
 
-    public static function current(AiCourseDraft $draft): bool
+    public static function current(AiCourseDraft $draft, ?Collection $lessons = null): bool
     {
-        return is_array($draft->qa) && ($draft->qa['fingerprint'] ?? null) === self::fingerprint($draft);
+        return is_array($draft->qa) && ($draft->qa['fingerprint'] ?? null) === self::fingerprint($draft, $lessons);
     }
 
-    public static function valid(AiCourseDraft $draft): bool
+    public static function valid(AiCourseDraft $draft, ?Collection $lessons = null): bool
     {
-        return is_array($draft->qa) && ($draft->qa['passing'] ?? false) === true && self::current($draft);
+        return is_array($draft->qa) && ($draft->qa['passing'] ?? false) === true && self::current($draft, $lessons);
     }
 }

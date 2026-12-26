@@ -11,7 +11,9 @@ test('main answer uses the real shared compact discussion composer without unsup
   assert.ok(detail.includes("avatarName={auth.user?.name ?? 'Member'}"));
 });
 test('answer draft, visibility and original AI-response transport remain owned by the challenge',()=>{
-  for(const key of ["'/response-draft'", "method: 'PUT'", "draft?.body", "draft?.visibility", "'/responses'", '{ body, visibility }', 'reviewAvailable ? \'Submit for AI feedback\' : \'Submit response\''])assert.ok(response.includes(key),key);
+  for(const key of ["'/response-draft'", "method: 'PUT'", "draft?.body", "const visibility = defaultVisibility", "'/responses'", '{ body, visibility }', 'reviewAvailable ? \'Submit for AI feedback\' : \'Submit response\''])assert.ok(response.includes(key),key);
+  // Responses are shared with every member: no visibility select in the composer.
+  assert.ok(!response.includes('<select'));
   assert.match(composer,/const body = bodyValue \?\? localBody/);
   assert.match(composer,/if \(bodyValue === undefined\) setBody\(''\)/);
 });

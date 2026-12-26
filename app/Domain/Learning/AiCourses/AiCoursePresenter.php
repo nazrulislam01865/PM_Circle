@@ -8,6 +8,7 @@ use App\Models\AiCourseLesson;
 use App\Models\AiCourseRelease;
 use App\Models\AiCourseSettings;
 use App\Models\LearningCourse;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /** Emits the exact TypeScript shapes in resources/js/types/ai-courses.ts (camelCase keys). */
@@ -43,12 +44,12 @@ final class AiCoursePresenter
     }
 
     /** @return array<string, mixed> */
-    public function draft(AiCourseDraft $draft): array
+    public function draft(AiCourseDraft $draft, Collection $lessons): array
     {
-        $lessons = $draft->lessons()->get();
         $job = CourseGenerationService::latestJob($draft);
         $qa = is_array($draft->qa) ? $draft->qa : null;
-        $blockers = CourseReviewWorkflow::submitBlockers($draft);
+        $current = CourseStructureCheck::current($draft, $lessons);
+        $blockers = CourseReviewWorkflow::submitBlockers($draft, $lessons, $current);
         $brief = $draft->brief ?? [];
 
         return [
@@ -61,11 +62,11 @@ final class AiCoursePresenter
                 'references' => $brief['references'] ?? [], 'constraints' => $brief['constraints'] ?? '', 'visual' => $brief['visual'] ?? AiCourseOptions::VISUALS[0],
             ],
             'lessons' => $lessons->map(fn (AiCourseLesson $lesson): array => $this->lesson($lesson))->values()->all(),
-            'qa' => $qa ? ['passing' => (bool) ($qa['passing'] ?? false), 'current' => CourseStructureCheck::current($draft), 'issues' => $qa['issues'] ?? [], 'checkedAt' => (string) ($qa['checked_at'] ?? '')] : null,
+            'qa' => $qa ? ['passing' => (bool) ($qa['passing'] ?? false), 'current' => $current, 'issues' => $qa['issues'] ?? [], 'checkedAt' => (string) ($qa['checked_at'] ?? '')] : null,
             'latestJob' => $job ? $this->job($job) : null,
             'briefComplete' => CourseBriefService::complete($draft),
             'canSubmit' => in_array($draft->stage, ['draft', 'outline', 'lessons'], true) && $blockers === [],
-            'canApprove' => CourseReviewWorkflow::canApprove($draft),
+            'canApprove' => CourseReviewWorkflow::canApprove($draft, $lessons, $current && ($qa['passing'] ?? false) === true),
             'submitBlockers' => $blockers,
             // Catalogue category used on publish; null when the free-text topic is not an active course category and none was chosen.
             'category' => CoursePublisher::category($draft),
@@ -142,7 +143,11 @@ final class AiCoursePresenter
             return null;
         }
 
-        return CourseAiSettings::message((string) ($job->error_code ?: ($job->status === 'timed_out' ? 'PROVIDER_TIMEOUT' : 'PROVIDER_UNAVAILABLE')));
+        return match ($job->error_code) {
+            'PROVIDER_RATE_LIMITED', 'MODERATION_RATE_LIMITED' => 'Generation is paused by an AI request or token limit. Wait for the cooldown before generating again. Saved lessons are kept.',
+            'PROVIDER_QUOTA_EXHAUSTED' => 'The provider credits or spending quota are exhausted. Check the provider limits before generating again. Saved lessons are kept.',
+            default => CourseAiSettings::message((string) ($job->error_code ?: ($job->status === 'timed_out' ? 'PROVIDER_TIMEOUT' : 'PROVIDER_UNAVAILABLE'))),
+        };
     }
 
     /** @return array<string, mixed> */

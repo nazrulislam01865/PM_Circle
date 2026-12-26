@@ -7,6 +7,7 @@ use App\Domain\Learning\AiCourses\AiCoursePresenter;
 use App\Domain\Learning\AiCourses\CourseAccess;
 use App\Domain\Learning\AiCourses\CourseAnalyticsQuery;
 use App\Domain\Learning\AiCourses\CourseGenerationService;
+use App\Domain\Learning\AiCourses\CourseStage;
 use App\Http\Controllers\Controller;
 use App\Models\AiCourseDraft;
 use App\Models\AiCourseJob;
@@ -14,6 +15,7 @@ use App\Models\AiCourseRelease;
 use App\Models\LearningCourse;
 use App\Models\User;
 use App\Support\Admin\StaffAccess;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
@@ -164,22 +166,25 @@ final class AiCoursePagesController extends Controller
         return Inertia::render('admin/ai-courses/Guide', $this->shared($request));
     }
 
-    public function workspace(Request $request, AiCourseDraft $draft, ?int $step = null): Response
+    public function workspace(Request $request, AiCourseDraft $draft, ?int $step = null): Response|RedirectResponse
     {
         abort_if($step !== null && ($step < 1 || $step > 5), 404);
-        if ($step !== null && $step !== $draft->step) {
-            $draft->forceFill(['step' => $step])->saveQuietly();
+        $lessons = $draft->lessons()->get();
+        $progress = CourseStage::progress($draft, $lessons);
+        if ($step !== null && $step > $progress['maxStep']) {
+            return redirect()->route('admin.ai-courses.workspace', ['draft' => $draft->id, 'step' => $progress['maxStep']])
+                ->with('warning', $progress['reason']);
         }
 
         return Inertia::render('admin/ai-courses/Workspace', [
             ...$this->shared($request, $draft),
-            'draft' => function () use ($draft): array {
+            'draft' => function () use ($draft, $lessons, $progress): array {
                 // A job whose queue worker stopped would otherwise show Running forever.
                 CourseGenerationService::expireStale($draft);
 
-                return $this->present->draft($draft);
+                return [...$this->present->draft($draft, $lessons), 'progress' => $progress];
             },
-            'step' => $step ?? ($draft->step ?: 1),
+            'step' => $step ?? $progress['maxStep'],
             'settings' => $this->present->settings(),
             'connection' => $this->present->connection(),
             'releases' => $draft->releases()->orderByDesc('revision')->get()->map(fn (AiCourseRelease $release): array => $this->present->release($release))->all(),

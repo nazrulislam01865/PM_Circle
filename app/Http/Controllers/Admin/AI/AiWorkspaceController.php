@@ -62,7 +62,6 @@ final class AiWorkspaceController extends Controller
         }
         $featureSettings = self::FEATURE_SETTINGS[$section] ?? null;
         $data = ['section' => $section, 'initialProvider' => 'all'];
-        if ($section === 'features') $data['lessonPlanChoices'] = \App\Domain\AI\Services\AiAllowancePolicy::lessonPlanChoices();
         if ($section === 'health') {
             $view = $request->query('view');
             $data['healthView'] = in_array($view, ['events', 'failures', 'guidance'], true) ? $view : 'connections';
@@ -549,7 +548,7 @@ final class AiWorkspaceController extends Controller
         $model = $operation['model'];
         $configured = ! $pair['divergent'] && filled($model) && $routing->primaryConfigured(AiFeatureCatalog::COURSE_OUTLINE, $operation['slot']);
         $state = $pair['divergent'] ? ['status' => 'Different routes', 'message' => 'Outline and lesson drafting have different primary assignments. Review both and save one course generation connection.', 'testedAt' => null]
-            : app(CourseAiSettings::class)->connection();
+            : app(CourseAiSettings::class)->connection(requireEnabled: false);
         return ['configured' => $configured, 'connected' => $configured && $state['status'] === 'Ready', 'pending' => false,
             'code' => $pair['divergent'] ? 'COURSE_ROUTES_DIFFER' : ($state['status'] === 'Ready' ? 'OPERATION_VERIFIED' : 'COURSE_CONNECTION_NOT_VERIFIED'),
             'model' => $model, 'message' => $state['message'], 'checked_at' => $state['testedAt']];

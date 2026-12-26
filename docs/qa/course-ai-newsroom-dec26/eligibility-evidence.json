@@ -1,0 +1,73 @@
+{
+  "http_suites": [
+    "LessonAiAssistantTest",
+    "ModuleAccessTest",
+    "CourseAssistantConfigurationTest"
+  ],
+  "http": {
+    "tool": "phpunit",
+    "result": "passed",
+    "tests": 19,
+    "passed": 19,
+    "assertions": 483,
+    "duration_ms": 10194
+  },
+  "js_per_tree": {
+    "passed": 12,
+    "failed": 6,
+    "total": 18,
+    "matched_inherited_failures": true
+  },
+  "network": "Disabled for QA. No real provider calls. No production changes.",
+  "checks": [
+    "Free is denied until central access publication; draft does not unlock access",
+    "Admin matrix may independently exclude Plus and include Pro and Free",
+    "A funded, enrolled Free member can submit only after publish",
+    "Revocation between queueing and processing prevents provider call and credit charge",
+    "A custom exact restriction survives ordinary settings saves; after publish a separately authorized explicit action is required to remove it",
+    "Stale revisions, old forms and insufficient admin rights are rejected",
+    "Module policy is not a credit grant or billing activation; member quota and wallet remain enforced"
+  ],
+  "allowance_suites": [
+    "MemberAllowanceBoundaryTest",
+    "MemberAllowanceRolloverTest"
+  ],
+  "allowance": {
+    "tool": "phpunit",
+    "result": "passed",
+    "tests": 8,
+    "passed": 8,
+    "assertions": 183,
+    "duration_ms": 71122
+  },
+  "compiled_browser": {
+    "results": [
+      {
+        "width": 1440,
+        "plans": [
+          "Free: Not included",
+          "Plus: Included",
+          "Pro: Included"
+        ],
+        "legacySelect": false,
+        "usageNote": true,
+        "matrix": "AI lesson assistant",
+        "focusedRows": 1
+      },
+      {
+        "width": 390,
+        "plans": [
+          "Free: Not included",
+          "Plus: Included",
+          "Pro: Included"
+        ],
+        "legacySelect": false,
+        "usageNote": true,
+        "matrix": "AI lesson assistant",
+        "focusedRows": 1
+      }
+    ],
+    "faults": []
+  },
+  "client_manifest_sha256": "66700048aa0488c8e13398cc41b3fc8e9826e3c71c687fc1cb8fccb01fbc30c7"
+}

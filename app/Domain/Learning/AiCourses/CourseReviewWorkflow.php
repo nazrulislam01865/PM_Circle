@@ -5,12 +5,15 @@ namespace App\Domain\Learning\AiCourses;
 use App\Models\AiCourseDraft;
 use App\Models\AiCourseLesson;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /** Lesson content, per-lesson review, submission, approval, reopen and discard (prototype saveLesson … removeDraft). */
 final class CourseReviewWorkflow
 {
+    public const TEST_REQUIRED = 'Run the course structure test on the current lesson content in Generate & Test before sending to review.';
+
     public const STRUCTURE_BLOCKER = 'The course structure test found issues. Fix them under Generate & Test, then send to review again.';
 
     public const CONTENT_ERROR = 'Save a learning outcome and complete the lesson with three distinct quiz options.';
@@ -22,6 +25,7 @@ final class CourseReviewWorkflow
      */
     public function saveContent(AiCourseDraft $draft, AiCourseLesson $lesson, array $data): ?string
     {
+        CourseStage::requireStep($draft, 3);
         $text = fn (string $key): string => trim((string) ($data[$key] ?? ''));
         $blocks = array_map(fn (array $block): array => ['title' => trim((string) ($block['title'] ?? '')), 'text' => trim((string) ($block['text'] ?? ''))], is_array($data['blocks'] ?? null) ? array_values($data['blocks']) : []);
         $takeaways = AiCourseOptions::lines($data['takeaways'] ?? '');
@@ -94,6 +98,7 @@ final class CourseReviewWorkflow
         if ($lesson->content === null || trim($lesson->outcome) === '' || $lesson->starter !== null || $draft->stage === 'published') {
             throw ValidationException::withMessages(['review' => 'Only a finished lesson draft (not a starter draft) can be marked reviewed before the course is published.']);
         }
+        CourseStage::requireStep($draft, 4);
         $reviewed = $lesson->reviewed_at === null;
         $lesson->forceFill(['reviewed_at' => $reviewed ? now() : null, 'reviewed_by' => $reviewed ? $user->id : null])->save();
         // Toggling outside the review stage returns the course to Lessons. On an Approved course this removes the approval, so warn.
@@ -103,9 +108,9 @@ final class CourseReviewWorkflow
     }
 
     /** @return list<string> reasons the course cannot be sent to review yet */
-    public static function submitBlockers(AiCourseDraft $draft): array
+    public static function submitBlockers(AiCourseDraft $draft, ?Collection $lessons = null, ?bool $current = null): array
     {
-        $lessons = $draft->lessons()->get();
+        $lessons ??= $draft->lessons()->get();
         $blockers = [];
         if ($lessons->isEmpty()) {
             $blockers[] = 'Add at least one lesson.';
@@ -116,19 +121,20 @@ final class CourseReviewWorkflow
         if ($lessons->contains(fn (AiCourseLesson $lesson): bool => $lesson->starter !== null)) {
             $blockers[] = 'Replace the starter drafts with topic-specific reading and quiz questions.';
         }
-        // A check that was never run (or is out of date) runs automatically on Send to review; only a current failing result blocks.
-        if (CourseStructureCheck::current($draft) && ! CourseStructureCheck::valid($draft)) {
+        if (! ($current ?? CourseStructureCheck::current($draft, $lessons))) {
+            $blockers[] = self::TEST_REQUIRED;
+        } elseif (($draft->qa['passing'] ?? false) !== true) {
             $blockers[] = self::STRUCTURE_BLOCKER;
         }
 
         return $blockers;
     }
 
-    public static function canApprove(AiCourseDraft $draft): bool
+    public static function canApprove(AiCourseDraft $draft, ?Collection $lessons = null, ?bool $valid = null): bool
     {
-        $lessons = $draft->lessons()->get(['id', 'reviewed_at']);
+        $lessons ??= $draft->lessons()->get();
 
-        return $draft->stage === 'in_review' && $lessons->isNotEmpty() && $lessons->every(fn ($lesson): bool => $lesson->reviewed_at !== null) && CourseStructureCheck::valid($draft);
+        return $draft->stage === 'in_review' && $lessons->isNotEmpty() && $lessons->every(fn ($lesson): bool => $lesson->reviewed_at !== null) && ($valid ?? CourseStructureCheck::valid($draft, $lessons));
     }
 
     public function submit(AiCourseDraft $draft): void
@@ -139,13 +145,7 @@ final class CourseReviewWorkflow
         if ($blockers = self::submitBlockers($draft)) {
             throw ValidationException::withMessages(['draft' => $blockers[0]]);
         }
-        // Run the structure test now when it was never run or the course changed since it last ran.
-        if (! CourseStructureCheck::current($draft)) {
-            app(CourseStructureCheck::class)->run($draft);
-        }
-        if (! CourseStructureCheck::valid($draft->refresh())) {
-            throw ValidationException::withMessages(['draft' => self::STRUCTURE_BLOCKER]);
-        }
+        CourseStage::requireStep($draft, 3);
         $draft->forceFill(['stage' => 'in_review', 'step' => 4])->save();
     }
 
@@ -154,6 +154,7 @@ final class CourseReviewWorkflow
         if (! self::canApprove($draft)) {
             throw ValidationException::withMessages(['draft' => 'Review every lesson and run the structure test before approving this course.']);
         }
+        CourseStage::requireStep($draft, 4);
         $draft->forceFill(['stage' => 'approved', 'step' => 5, 'approved_by' => $user->id, 'approved_at' => now(), 'confirm_facts_at' => now(), 'confirm_learner_at' => now()])->save();
     }
 

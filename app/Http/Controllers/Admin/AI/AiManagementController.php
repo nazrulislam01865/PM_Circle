@@ -79,6 +79,7 @@ final class AiManagementController extends Controller
             $pmp = in_array($code, ['pmp_explain', 'pmp_followup'], true);
             $rows = $pmp ? DB::table('ai_features')->whereIn('code', ['pmp_explain', 'pmp_followup'])->orderBy('code')->lockForUpdate()->get()->keyBy('code') : null;
             $before = $pmp ? $rows->get($code) : DB::table('ai_features')->where('code', $code)->lockForUpdate()->first();
+            \App\Domain\AI\Services\AiAllowancePolicy::guardLessonMinimum($code, $before?->min_plan, $data);
             if ($pmp && (($code === 'pmp_explain' && ! $data['enabled'] && $rows->get('pmp_followup')?->enabled)
                 || ($code === 'pmp_followup' && $data['enabled'] && ! $rows->get('pmp_explain')?->enabled))) {
                 abort(422, 'Enable question explanations before follow-up tutoring. Disable follow-up tutoring first.');

@@ -20,13 +20,14 @@ type Props = {content:Pick<typeof communityPublic, 'reader' | 'guidelines' | 're
     todayScenario?:{slug:string;title:string;summary:string}|null; growthNews?:{slug:string;title:string}|null };
 export default function PostShow(props:Props){return <Conversation key={props.post.id} {...props}/>;}
 function Conversation({content,post,comments,commentSort='relevant',viewerReaction,viewerSaved,viewerLikedCommentIds=[],viewerCommentReactions={},relatedPosts=[],todayScenario,growthNews}:Props){
-    const {auth,emailVerificationRequired,memberShell}=usePage<{memberShell?:{plan?:string;featureAccess?:{anonymous?:boolean}};auth:{user:{id:number;name:string;avatar_path?:string|null;onboarding_step:number;is_admin?:boolean;status?:string;email_verified_at?:string|null}|null};emailVerificationRequired:boolean}>().props;
+    const {auth,emailVerificationRequired}=usePage<{auth:{user:{id:number;name:string;avatar_path?:string|null;onboarding_step:number;is_admin?:boolean;status?:string;email_verified_at?:string|null}|null};emailVerificationRequired:boolean}>().props;
     const user=auth?.user,member=Boolean(user && !user.is_admin && (!user.status || user.status==='active') && user.onboarding_step>=3 && (!emailVerificationRequired || user.email_verified_at));
     const [join,setJoin]=useState<string|null>(null),[local,setLocal]=useState<GrowthCommunityCommentData[]>([]),[count,setCount]=useState(post.comments_count??0);
     const viewer={name:user?.name??'',avatar_path:user?.avatar_path},profile=postAuthorHref(post),back=()=>router.visit(url('/community'));
     function added(saved:SavedComment){setLocal(prev=>[{...saved,author:{id:saved.author.id,name:saved.author.name,profile_url:saved.author.profile_url??null,profile:{avatar_path:saved.author.avatar_path}},replies:[]},...prev.filter(x=>x.id!==saved.id)]);setCount(n=>saved.post_comments_count??n+1);}
     const [closed,setClosed]=useState(Boolean(post.comments_closed));
-    const anonymousAllowed=Boolean(memberShell?.featureAccess?.anonymous??['pro','premium'].includes(memberShell?.plan??''));
+    // Anonymous commenting is disabled on the member post page to keep the conversation accountable and the composer simple.
+    const anonymousAllowed=false;
     useEffect(()=>{const change=(e:Event)=>{const d=(e as CustomEvent<{id:number;closed:boolean}>).detail;if(d?.id===post.id){setClosed(d.closed);}};window.addEventListener('growth-comments',change);return ()=>window.removeEventListener('growth-comments',change);},[post.id]);
     const rows=comments.data.filter(c=>!local.some(l=>l.id===c.id)),shown=commentSort==='oldest'?[...rows,...local.slice().reverse()]:[...local,...rows];
     return <GrowthLayout mainClassName="wrap section gc-detail"><Head title={post.title||content.reader.defaultTitle}/>

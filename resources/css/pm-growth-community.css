@@ -20,6 +20,9 @@
 .growth-ui .gc-saved-box{margin-bottom:20px}
 @media(max-width:520px){.growth-ui .postactions a{padding:5px 4px}.growth-ui .post .between{align-items:flex-start}}
 .growth-ui .gc-detail{padding-top:26px}.growth-ui .gc-related{margin:10px 0}
+/* Keep each column its own natural height; without this the taller sidebar stretches the
+   post column, leaving a large empty gap inside the post card. */
+.growth-ui .gc-detail .split{align-items:start}
 
 
 
@@ -29,7 +32,10 @@
     border: var(--pmw-border-width) solid var(--pmw-border);
     border-radius: var(--pmw-radius-card);
 }
-.growth-ui .gc-community .post.pm-community-feed-card :is(.gc-post-tags, h3, .gc-body) {
+/* Align the post title, tags and body with the author's name (not the avatar edge),
+   on the community feed, the member post detail page and anywhere else a post card renders.
+   The author avatar is 42px with a 10px gap. */
+.growth-ui .card.post > :is(.gc-post-tags, h3, .gc-body) {
     margin-inline-start: calc(42px + 10px);
 }
 .growth-ui .gc-community .post.pm-community-feed-card .pm-post-poll-options button {
@@ -44,7 +50,6 @@
 }
 @media (max-width: 520px) {
     .growth-ui .gc-community .post.pm-community-feed-card { padding: calc(var(--pmw-space-4) + var(--pmw-border-width)); }
-    .growth-ui .gc-community .post.pm-community-feed-card :is(.gc-post-tags, h3, .gc-body) { margin-inline-start: 0; }
 }
 
 /* The public prototype's Community photograph, shown only in the guest feed. */

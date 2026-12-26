@@ -6,8 +6,10 @@ use App\Domain\AI\Services\AiAdminAccess;
 use App\Domain\AI\Services\AiFeatureCatalog;
 use App\Domain\AI\Services\AiFeatureRouting;
 use App\Domain\AI\Services\FeatureConnectionStatus;
+use App\Domain\Learning\AiCourses\CourseAiSettings;
 use App\Http\Controllers\Controller;
 use App\Services\Exam\PmpExamSettings;
+use App\Support\Admin\StaffAccess;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
@@ -72,7 +74,7 @@ final class FeatureSettingsController extends Controller
         return back();
     }
 
-    public function courseAssistant(Request $request, AiAdminAccess $access, FeatureConnectionStatus $connection): Response
+    public function courseAssistant(Request $request, AiAdminAccess $access, FeatureConnectionStatus $connection, CourseAiSettings $courseAi): Response
     {
         $access->authorize($request->user(), 'ai.manage_features');
         $code = AiFeatureCatalog::LESSON_ASSISTANT;
@@ -82,7 +84,44 @@ final class FeatureSettingsController extends Controller
             'connection' => $connection->status($code, $feature?->model, (bool) $feature?->enabled),
             'gatewayEnabled' => (bool) config('pm-ai.enabled'),
             'canBudget' => $access->allows($request->user(), 'ai.manage_quotas'),
+            // AI course generation (course_outline + course_lesson_draft), configured here rather than in AI Setup.
+            'courseGeneration' => $this->canConfigureCourseGeneration($request, $access) ? $courseAi->props() : null,
         ]);
+    }
+
+    public function updateCourseGeneration(Request $request, AiAdminAccess $access, CourseAiSettings $courseAi): RedirectResponse
+    {
+        abort_unless($this->canConfigureCourseGeneration($request, $access), 403);
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'model' => ['nullable', 'string', 'max:120'],
+            'expected_model' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'max_lessons' => ['required', 'integer', 'between:2,20'],
+            'max_tokens' => ['required', 'integer', 'between:1000,60000'],
+            'retries' => ['required', 'integer', 'between:0,2'],
+        ]);
+        $courseAi->save($data, $request->user()->id, $access);
+
+        return back()->with('status', $data['enabled'] ? 'Course generation settings saved. Generation is on.' : 'Course generation settings saved. Generation is off.');
+    }
+
+    public function testCourseGeneration(Request $request, AiAdminAccess $access, CourseAiSettings $courseAi): RedirectResponse
+    {
+        abort_unless($this->canConfigureCourseGeneration($request, $access), 403);
+        try {
+            $tokens = $courseAi->test();
+        } finally {
+            $access->audit($request->user()->id, 'course_generation.connection.test', 'ai_connection_test', $request->user()->id, null,
+                ['feature' => AiFeatureCatalog::COURSE_OUTLINE], 'Administrator tested the course generation connection');
+        }
+
+        return back()->with('status', "Connection test passed ({$tokens} tokens used).");
+    }
+
+    /** Changing course generation changes paid AI usage: it needs AI feature management and, for delegated staff, AI workspace management. */
+    private function canConfigureCourseGeneration(Request $request, AiAdminAccess $access): bool
+    {
+        return $access->allows($request->user(), 'ai.manage_features') && StaffAccess::allows($request->user(), 'ai_workspace.manage');
     }
 
     public function updateCourseAssistant(Request $request, AiAdminAccess $access, AiFeatureRouting $routing): RedirectResponse

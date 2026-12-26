@@ -19,7 +19,7 @@ test('course ratings and text publish immediately, with optional manual hide',()
  const hero=read('resources/js/components/learning/CourseDetail.tsx');assert.match(hero,/<RatingStars rating=/);assert.doesNotMatch(hero,/\(pending\)/);const share=read('resources/js/components/learning/CourseShareAction.tsx');assert.match(share,/aria-label="Share on Facebook"/);assert.match(share,/aria-label="Share on LinkedIn"/);assert.match(share,/aria-label="Share on X"/);
 });
 test('only the requested lesson actions and scenario details image are aligned',()=>{
- const cards=read('resources/js/components/learning/LessonStudyCards.tsx');assert.match(cards,/pm-lesson-end[^>]*>[\s\S]*?Check answer/);assert.match(cards,/pm-lesson-end[^>]*>[\s\S]*?Mark lesson complete/);assert.match(read('resources/css/pm-course-workspace.css'),/\.pm-lesson-section \.pm-lesson-end \{ justify-self:end; \}/);
+ const cards=read('resources/js/components/learning/LessonStudyCards.tsx');assert.match(cards,/pm-lesson-end[^>]*>[\s\S]*?Check answer/);assert.match(cards,/pm-lesson-finish[\s\S]*?Complete lesson/);assert.match(read('resources/css/pm-course-workspace.css'),/\.pm-lesson-section \.pm-lesson-end \{ justify-self:end; \}/);
  assert.match(read('resources/css/pm-daily-challenge.css'),/\.pm-scenario-detail-article \.pm-scenario-detail-image \{[^}]*width: 100%;[^}]*object-fit: cover/);
  assert.match(read('resources/js/pages/admin/LearningCourseEditor.tsx'),/<LessonFormatField iconToolbar label="About this course"/);
 });

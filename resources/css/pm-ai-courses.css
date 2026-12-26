@@ -1,0 +1,808 @@
+/* Admin AI course authoring body.
+   A scoped port of the approved Growth prototype (admin-studio.css plus the style.css,
+   launch.css and resume.css rules those screens use). Every value comes from the
+   --pm-acs-* roles in pm-design-tokens.css. The admin header and sidebar are untouched;
+   nothing here applies outside .pm-acs. Breakpoints match the prototype: 900/660/520/480. */
+
+/* Base: the body uses the prototype type and colour, not the admin blue theme. */
+.pm-acs {
+    font-family: var(--pm-acs-font);
+    font-size: var(--pm-acs-text-body);
+    line-height: var(--pm-acs-line-body);
+    color: var(--pm-acs-ink);
+    min-width: 0;
+}
+.pm-acs :where(h2, h3, h4, p, dl, dd, figure) {
+    margin: 0;
+}
+.pm-acs :where(h2) {
+    font-size: var(--pm-acs-text-h2);
+    line-height: var(--pm-acs-line-h2);
+    letter-spacing: var(--pm-acs-tracking-h2);
+    font-weight: var(--pm-acs-weight-bold);
+    color: var(--pm-acs-ink);
+    margin-bottom: 0.55rem;
+    overflow-wrap: anywhere;
+}
+.pm-acs :where(h3) {
+    font-size: var(--pm-acs-text-h3);
+    line-height: var(--pm-acs-line-h3);
+    letter-spacing: var(--pm-acs-tracking-h3);
+    font-weight: var(--pm-acs-weight-bold);
+    color: var(--pm-acs-ink);
+}
+.pm-acs :where(h4) {
+    font-size: var(--pm-acs-text-h4);
+    line-height: var(--pm-acs-line-body);
+    font-weight: var(--pm-acs-weight-bold);
+    color: var(--pm-acs-ink);
+}
+.pm-acs :where(p) {
+    color: var(--pm-acs-muted);
+    line-height: var(--pm-acs-line-body);
+}
+.pm-acs :where(small),
+.pm-acs .pm-acs-small {
+    font-size: var(--pm-acs-text-small);
+    line-height: var(--pm-acs-line-body);
+    color: var(--pm-acs-muted);
+}
+.pm-acs :where(a) {
+    color: inherit;
+    text-decoration: none;
+}
+.pm-acs :where(ul) {
+    margin: 1em 0;
+    padding-left: 40px;
+    list-style: disc;
+}
+.pm-acs :where(ol) {
+    margin: 1em 0;
+    padding-left: 40px;
+    list-style: decimal;
+}
+.pm-acs :where(b, strong, dt) {
+    font-weight: var(--pm-acs-weight-bold);
+}
+.pm-acs :where(button, input, select, textarea) {
+    font: inherit;
+    color: inherit;
+}
+.pm-acs :where(button, a, select) {
+    cursor: pointer;
+}
+.pm-acs :where(button) {
+    border: 0;
+    background: none;
+}
+.pm-acs :where(button, a, input, textarea, select, summary):focus-visible {
+    outline: var(--pm-acs-focus-ring);
+    outline-offset: 2px;
+}
+.pm-acs :where(input, textarea, select) {
+    border: 1px solid var(--pm-acs-field-border);
+    border-radius: var(--pm-acs-radius-control);
+    background: var(--pm-acs-surface);
+    padding: var(--pm-acs-field-pad);
+    min-width: 0;
+}
+.pm-acs :where(input[type='checkbox'], input[type='radio']) {
+    padding: 0;
+}
+.pm-acs :where(textarea) {
+    width: 100%;
+    resize: vertical;
+}
+.pm-acs :where(label) {
+    font-size: var(--pm-acs-text-control);
+    font-weight: var(--pm-acs-weight-bold);
+    display: grid;
+    gap: var(--pm-acs-label-gap);
+}
+.pm-acs :where(legend) {
+    padding: 0 2px;
+}
+.pm-acs :where(summary) {
+    cursor: pointer;
+}
+
+/* Buttons, links and tags. */
+.pm-acs .pm-acs-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--pm-acs-btn-gap);
+    padding: var(--pm-acs-btn-pad);
+    border: 0;
+    border-radius: var(--pm-acs-radius-control);
+    background: var(--pm-acs-violet);
+    color: var(--pm-acs-surface);
+    font-family: var(--pm-acs-font);
+    font-weight: var(--pm-acs-weight-bold);
+    font-size: var(--pm-acs-text-control);
+    line-height: var(--pm-acs-line-body);
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+}
+.pm-acs .pm-acs-btn:hover {
+    background: var(--pm-acs-violet-hover);
+}
+.pm-acs .pm-acs-btn--outline,
+.pm-acs .pm-acs-btn--outline:hover {
+    background: var(--pm-acs-surface);
+    color: var(--pm-acs-violet);
+    border: 1px solid var(--pm-acs-outline-border);
+}
+.pm-acs .pm-acs-btn:disabled,
+.pm-acs .pm-acs-btn[aria-disabled='true'] {
+    opacity: var(--pm-acs-disabled-opacity);
+    cursor: not-allowed;
+    transform: none;
+}
+.pm-acs .pm-acs-btn.is-active,
+.pm-acs .pm-acs-btn.is-active:hover {
+    background: var(--pm-acs-active-bg);
+    border-color: var(--pm-acs-active-border);
+    color: var(--pm-acs-active-text);
+    font-weight: var(--pm-acs-weight-bold);
+}
+.pm-acs .pm-acs-link {
+    color: var(--pm-acs-violet);
+    font-weight: var(--pm-acs-weight-bold);
+    font-size: var(--pm-acs-text-control);
+    text-decoration: none;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+}
+.pm-acs .pm-acs-tag {
+    display: inline-block;
+    padding: var(--pm-acs-tag-pad);
+    border-radius: var(--pm-acs-radius-pill);
+    font-size: var(--pm-acs-text-tag);
+    line-height: var(--pm-acs-line-body);
+    font-weight: var(--pm-acs-weight-bold);
+    background: var(--pm-acs-tag-bg);
+    color: var(--pm-acs-violet);
+    white-space: nowrap;
+}
+.pm-acs .pm-acs-tag--green {
+    background: var(--pm-acs-tag-green-bg);
+    color: var(--pm-acs-tag-green-text);
+}
+.pm-acs .pm-acs-tag--ink {
+    background: var(--pm-acs-tag-ink-bg);
+    color: var(--pm-acs-tag-ink-text);
+}
+
+/* Cards, hero and shared rows. */
+.pm-acs .pm-acs-card,
+.pm-acs .pm-acs-hero {
+    background: var(--pm-acs-surface);
+    border: 1px solid var(--pm-acs-card-border);
+    border-radius: var(--pm-acs-radius-card);
+    min-width: 0;
+}
+.pm-acs .pm-acs-card:hover,
+.pm-acs .pm-acs-hero:hover {
+    border-color: var(--pm-acs-card-border-hover);
+}
+.pm-acs .pm-acs-card {
+    margin-bottom: var(--pm-acs-card-margin);
+    padding: var(--pm-acs-card-pad);
+}
+.pm-acs .pm-acs-card > * + * {
+    margin-top: var(--pm-acs-card-gap);
+}
+.pm-acs .pm-acs-card h3 {
+    font-size: var(--pm-acs-text-h3);
+    margin: 0.45rem 0;
+}
+.pm-acs .pm-acs-hero {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--pm-acs-hero-gap);
+    margin-bottom: var(--pm-acs-hero-gap);
+    padding: var(--pm-acs-card-pad-static);
+    background: var(--pm-acs-hero-bg);
+}
+.pm-acs .pm-acs-stack {
+    display: grid;
+    gap: var(--pm-acs-stack-gap);
+}
+/* Every action row (filters, saves, generate/review/publish rows) sits on the right.
+   Tab-style controls (.pm-acs-stepbar, .pm-acs-nav) are separate and stay on the left. */
+.pm-acs .pm-acs-actions {
+    display: flex;
+    gap: var(--pm-acs-actions-gap);
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+}
+.pm-acs .pm-acs-actions .pm-acs-btn {
+    white-space: normal;
+    text-align: center;
+    min-height: var(--pm-acs-touch);
+}
+.pm-acs .pm-acs-actions .pm-acs-link {
+    padding: 9px 4px;
+}
+.pm-acs .pm-acs-notice {
+    border: 1px solid var(--pm-acs-notice-border);
+    background: var(--pm-acs-notice-bg);
+    padding: var(--pm-acs-notice-pad);
+    border-radius: var(--pm-acs-radius-control);
+    font-size: var(--pm-acs-text-control);
+    color: var(--pm-acs-notice-text);
+}
+.pm-acs .pm-acs-state {
+    padding: var(--pm-acs-state-pad);
+    border: 1px solid var(--pm-acs-state-border);
+    border-radius: var(--pm-acs-radius-state);
+    margin: var(--pm-acs-state-margin);
+}
+.pm-acs .pm-acs-state--success {
+    background: var(--pm-acs-success-bg);
+    color: var(--pm-acs-success-text);
+    border-color: var(--pm-acs-success-border);
+}
+.pm-acs .pm-acs-state--error {
+    background: var(--pm-acs-error-bg);
+    color: var(--pm-acs-error-text);
+    border-color: var(--pm-acs-error-border);
+}
+.pm-acs .pm-acs-state--warning {
+    background: var(--pm-acs-warning-bg);
+    color: var(--pm-acs-warning-text);
+    border-color: var(--pm-acs-warning-border);
+}
+.pm-acs .pm-acs-state--neutral {
+    background: var(--pm-acs-neutral-bg);
+    color: var(--pm-acs-neutral-text);
+    border-color: var(--pm-acs-state-border);
+}
+.pm-acs .pm-acs-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--pm-acs-field-gap);
+}
+.pm-acs .pm-acs-version {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 0.56rem;
+    background: var(--pm-acs-soft-bg);
+    border-radius: var(--pm-acs-radius-control);
+}
+.pm-acs .pm-acs-report p {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.pm-acs .pm-acs-report > div {
+    min-width: 0;
+}
+.pm-acs .pm-acs-nav {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+    margin: 12px 0 18px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--pm-acs-nav-border);
+}
+.pm-acs .pm-acs-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.65rem;
+}
+.pm-acs .pm-acs-course-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+}
+.pm-acs .pm-acs-course-row h3 {
+    overflow-wrap: anywhere;
+}
+/* The details take the free width; the action row always hugs the right edge, even after wrapping. */
+.pm-acs .pm-acs-course-row > div:first-child {
+    flex: 1 1 20rem;
+    min-width: 0;
+}
+.pm-acs .pm-acs-course-row > .pm-acs-actions {
+    margin-left: auto;
+}
+.pm-acs .pm-acs-rollup {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+    margin-top: 0.35rem;
+    line-height: var(--pm-acs-line-rollup);
+}
+.pm-acs .pm-acs-rollup span {
+    white-space: nowrap;
+}
+
+/* Forms. */
+.pm-acs .pm-acs-form input:not([type='checkbox']):not([type='radio']),
+.pm-acs .pm-acs-form select,
+.pm-acs .pm-acs-form textarea {
+    display: block;
+    width: 100%;
+    min-width: 0;
+}
+.pm-acs .pm-acs-form :is(input, select, textarea) {
+    font-size: var(--pm-acs-text-body);
+}
+.pm-acs .pm-acs-form fieldset {
+    min-width: 0;
+    border: 1px solid var(--pm-acs-fieldset-border);
+    border-radius: var(--pm-acs-radius-metric);
+    padding: 0.65rem;
+    display: grid;
+    gap: 0.6rem;
+}
+.pm-acs .pm-acs-check {
+    display: flex;
+    align-items: center;
+    gap: var(--pm-acs-check-gap);
+    font-weight: var(--pm-acs-weight-regular);
+}
+.pm-acs .pm-acs-check input {
+    width: auto;
+}
+.pm-acs .pm-acs-form label.pm-acs-check {
+    font-weight: var(--pm-acs-weight-check);
+}
+.pm-acs .pm-acs-form fieldset label.pm-acs-check input[type='radio'] {
+    display: inline-block;
+    width: auto;
+    flex: none;
+    margin: 0;
+}
+
+/* Lessons, editors and preview. */
+.pm-acs .pm-acs-lesson,
+.pm-acs .pm-acs-editor {
+    border: 1px solid var(--pm-acs-lesson-border);
+    border-radius: var(--pm-acs-radius-panel);
+    background: var(--pm-acs-lesson-bg);
+    min-width: 0;
+}
+.pm-acs .pm-acs-editor {
+    margin: 0.5rem 0;
+    padding: 0.6rem;
+}
+.pm-acs .pm-acs-editor[open] > summary {
+    margin-bottom: 0.8rem;
+}
+.pm-acs .pm-acs-editor li {
+    overflow-wrap: anywhere;
+}
+.pm-acs .pm-acs-lesson {
+    margin: 0.55rem 0;
+    overflow-wrap: anywhere;
+}
+.pm-acs .pm-acs-lesson > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.7rem;
+    cursor: pointer;
+    list-style: none;
+}
+.pm-acs .pm-acs-lesson > summary::-webkit-details-marker {
+    display: none;
+}
+.pm-acs .pm-acs-lesson > summary::after {
+    content: '+';
+    font-size: var(--pm-acs-text-lesson-icon);
+    color: var(--pm-acs-lesson-icon);
+}
+.pm-acs .pm-acs-lesson[open] > summary::after {
+    content: '\2212';
+}
+.pm-acs .pm-acs-lesson > summary > span:first-child {
+    flex: 1;
+    min-width: 0;
+}
+.pm-acs .pm-acs-lesson summary small {
+    display: block;
+    color: var(--pm-acs-lesson-meta);
+    font-size: var(--pm-acs-text-lesson-meta);
+}
+.pm-acs .pm-acs-lesson-body {
+    padding: 0.75rem;
+    background: var(--pm-acs-surface);
+    border-top: 1px solid var(--pm-acs-lesson-divider);
+}
+/* Editor, preview and action rows inside a lesson never touch each other. */
+.pm-acs .pm-acs-lesson-body > * + * {
+    margin-top: var(--pm-acs-card-gap);
+}
+.pm-acs .pm-acs-lesson-body > .pm-acs-editor {
+    margin: 0;
+}
+.pm-acs .pm-acs-lesson-body > .pm-acs-actions {
+    margin-top: 0.75rem;
+}
+/* Inline loading indicator for running generation jobs and pending submits. */
+.pm-acs .pm-acs-loading {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+.pm-acs .pm-acs-spinner {
+    width: 0.95em;
+    height: 0.95em;
+    flex: none;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    /* Shared rotate keyframes (pm-insights-experience.css), so this sheet keeps only scoped selectors. */
+    animation: pm-spin 0.75s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+    .pm-acs .pm-acs-spinner {
+        animation-duration: 2.4s;
+    }
+}
+.pm-acs .pm-acs-preview {
+    padding: 0.75rem;
+    background: var(--pm-acs-soft-bg);
+    border-radius: var(--pm-acs-radius-control);
+}
+.pm-acs .pm-acs-preview :is(h3, h4) {
+    margin: 0.75rem 0 0.35rem;
+}
+.pm-acs .pm-acs-preview p {
+    white-space: pre-line;
+}
+.pm-acs .pm-acs-preview + div {
+    margin-top: 0.65rem;
+}
+.pm-acs .pm-acs-field-error {
+    font-size: var(--pm-acs-text-small);
+    font-weight: var(--pm-acs-weight-regular);
+    color: var(--pm-acs-error-text);
+}
+.pm-acs .pm-acs-preview .pm-acs-kc {
+    margin: 0.55rem 0;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--pm-acs-lesson-divider);
+}
+.pm-acs .pm-acs-preview .pm-acs-kc > p:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+.pm-acs .pm-acs-preview .pm-acs-kc ol {
+    margin: 0.35rem 0;
+    list-style: upper-alpha;
+}
+.pm-acs .pm-acs-issues {
+    padding-left: 1.25rem;
+}
+.pm-acs .pm-acs-state > .pm-acs-issues {
+    margin: 0;
+}
+
+/* Create course. */
+/* Full content width, like All Courses and the other AI course pages. */
+.pm-acs .pm-acs-create-head {
+    display: grid;
+    gap: var(--pm-acs-stack-gap);
+    margin-bottom: var(--pm-acs-stack-gap);
+}
+.pm-acs .pm-acs-create [hidden] {
+    display: none !important;
+}
+.pm-acs .pm-acs-create fieldset {
+    padding: 0.8rem;
+    margin: 0;
+}
+.pm-acs .pm-acs-create .pm-acs-plan-row {
+    margin: 0.55rem 0;
+}
+.pm-acs .pm-acs-create fieldset label.pm-acs-check {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: var(--pm-acs-touch);
+}
+.pm-acs .pm-acs-brief-preview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 0.35rem 0.6rem;
+}
+.pm-acs .pm-acs-brief-preview dt {
+    font-weight: var(--pm-acs-weight-bold);
+}
+.pm-acs .pm-acs-brief-preview dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+/* Workspace step rail, step select and sticky footer. */
+.pm-acs .pm-acs-stepbar {
+    display: flex;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    margin: 0 0 0.85rem;
+}
+.pm-acs .pm-acs-stepbar .pm-acs-btn {
+    min-height: var(--pm-acs-touch);
+    padding: 0.44rem 0.56rem;
+}
+.pm-acs .pm-acs-stepbar .pm-acs-btn span {
+    display: inline-block;
+    font-weight: var(--pm-acs-weight-step);
+    margin-right: 0.1rem;
+}
+.pm-acs .pm-acs-stepselect {
+    display: none;
+}
+.pm-acs .pm-acs-actionsbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--pm-acs-fieldset-border);
+    border-radius: var(--pm-acs-radius-panel);
+    background: var(--pm-acs-surface);
+    position: sticky;
+    bottom: 0.4rem;
+    z-index: 3;
+}
+
+/* Analytics. */
+.pm-acs .pm-acs-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+    gap: 0.6rem;
+}
+.pm-acs .pm-acs-metric {
+    background: var(--pm-acs-metric-bg);
+    border: 1px solid var(--pm-acs-metric-border);
+    border-radius: var(--pm-acs-radius-metric);
+    padding: 0.7rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.pm-acs .pm-acs-metric > * {
+    display: block;
+}
+.pm-acs .pm-acs-metric b {
+    font-size: var(--pm-acs-text-metric);
+    line-height: var(--pm-acs-line-metric);
+    color: var(--pm-acs-metric-value);
+}
+.pm-acs .pm-acs-metric small {
+    line-height: var(--pm-acs-line-hint);
+    color: var(--pm-acs-metric-hint);
+}
+.pm-acs .pm-acs-funnel-row label {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    padding: 0.25rem 0;
+    color: var(--pm-acs-funnel-text);
+}
+.pm-acs .pm-acs-funnel-row progress {
+    flex: 0 0 100%;
+    height: 0.62rem;
+    accent-color: var(--pm-acs-progress);
+}
+.pm-acs .pm-acs-table {
+    overflow-x: auto;
+    max-width: 100%;
+    border: 1px solid var(--pm-acs-table-border);
+    border-radius: var(--pm-acs-radius-table);
+}
+.pm-acs .pm-acs-table table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 450px;
+}
+.pm-acs .pm-acs-table :is(th, td) {
+    text-align: left;
+    padding: 0.55rem;
+    border-bottom: 1px solid var(--pm-acs-table-line);
+    vertical-align: top;
+    font-size: var(--pm-acs-text-table);
+}
+.pm-acs .pm-acs-table thead {
+    background: var(--pm-acs-table-head);
+}
+/* The admin shell turns narrow tables into stacked cards; the prototype scrolls them instead. */
+.pm-admin .pm-admin-content .pm-acs .pm-acs-table table.pm-stack-table {
+    display: table;
+    width: 100% !important;
+    min-width: 450px !important;
+    border: 0;
+}
+.pm-admin .pm-admin-content .pm-acs .pm-acs-table table.pm-stack-table > thead {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    display: table-header-group;
+}
+.pm-admin .pm-admin-content .pm-acs .pm-acs-table table.pm-stack-table > tbody {
+    display: table-row-group;
+    padding: 0;
+}
+.pm-admin
+    .pm-admin-content
+    .pm-acs
+    .pm-acs-table
+    table.pm-stack-table
+    > tbody
+    > tr {
+    display: table-row;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+}
+.pm-admin
+    .pm-admin-content
+    .pm-acs
+    .pm-acs-table
+    table.pm-stack-table
+    > tbody
+    > tr
+    > :is(td, th) {
+    display: table-cell;
+    padding: 0.55rem;
+    border-bottom: 1px solid var(--pm-acs-table-line);
+}
+.pm-admin
+    .pm-admin-content
+    .pm-acs
+    .pm-acs-table
+    table.pm-stack-table
+    > tbody
+    > tr
+    > td[data-label]::before {
+    content: none;
+}
+
+/* Dialog and toast. Native showModal() uses the top layer, so no modal z-index is set. */
+.pm-acs .pm-acs-modal {
+    width: 100%;
+    max-width: min(620px, calc(100vw - 36px));
+    max-height: 90vh;
+    overflow: auto;
+    margin: auto;
+    border: 0;
+    background: var(--pm-acs-surface);
+    color: var(--pm-acs-ink);
+    border-radius: var(--pm-acs-radius-modal);
+    padding: var(--pm-acs-card-pad-static);
+    box-shadow: var(--pm-acs-shadow-modal);
+}
+.pm-acs .pm-acs-modal::backdrop {
+    background: var(--pm-acs-overlay);
+}
+.pm-acs .pm-acs-modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 18px;
+}
+.pm-acs .pm-acs-modal-head h3 {
+    font-size: var(--pm-acs-text-modal-title);
+    line-height: var(--pm-acs-line-h3);
+}
+.pm-acs .pm-acs-modal-close {
+    display: inline-grid;
+    place-items: center;
+    width: var(--pm-acs-touch);
+    height: var(--pm-acs-touch);
+    color: var(--pm-acs-ink);
+    border-radius: var(--pm-acs-radius-control);
+}
+.pm-acs .pm-acs-modal-close svg {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+.pm-acs .pm-acs-toast {
+    position: fixed;
+    bottom: 65px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: var(--pm-guide-floating-layer);
+    background: var(--pm-acs-ink);
+    color: var(--pm-acs-surface);
+    padding: 10px 18px;
+    border-radius: var(--pm-acs-radius-control);
+    box-shadow: var(--pm-acs-shadow-toast);
+    max-width: calc(100vw - 32px);
+}
+.pm-acs .pm-acs-toast.pm-acs-state--success,
+.pm-acs .pm-acs-toast.pm-acs-state--error,
+.pm-acs .pm-acs-toast.pm-acs-state--warning {
+    border: 1px solid;
+    margin: 0;
+    border-radius: var(--pm-acs-radius-control);
+}
+.pm-acs .pm-acs-toast.pm-acs-state--success {
+    background: var(--pm-acs-success-bg);
+    color: var(--pm-acs-success-text);
+    border-color: var(--pm-acs-success-border);
+}
+.pm-acs .pm-acs-toast.pm-acs-state--error {
+    background: var(--pm-acs-error-bg);
+    color: var(--pm-acs-error-text);
+    border-color: var(--pm-acs-error-border);
+}
+.pm-acs .pm-acs-toast.pm-acs-state--warning {
+    background: var(--pm-acs-warning-bg);
+    color: var(--pm-acs-warning-text);
+    border-color: var(--pm-acs-warning-border);
+}
+
+@media (max-width: 660px) {
+    .pm-acs .pm-acs-shortcuts {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .pm-acs .pm-acs-stepbar {
+        display: none;
+    }
+    .pm-acs .pm-acs-stepselect {
+        display: block;
+        margin: 0 0 0.8rem;
+        font-weight: var(--pm-acs-weight-bold);
+    }
+    .pm-acs .pm-acs-stepselect select {
+        display: block;
+        width: 100%;
+        margin-top: 0.35rem;
+    }
+    .pm-acs .pm-acs-actionsbar {
+        bottom: 0.25rem;
+    }
+    .pm-acs .pm-acs-actionsbar > p {
+        max-width: 50%;
+    }
+    .pm-acs .pm-acs-course-row > .pm-acs-actions .pm-acs-btn {
+        min-height: var(--pm-acs-touch);
+    }
+}
+@media (max-width: 520px) {
+    .pm-acs .pm-acs-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .pm-acs .pm-acs-hero {
+        align-items: flex-start;
+        flex-direction: column;
+        padding: var(--pm-acs-card-pad-phone);
+    }
+    .pm-acs .pm-acs-modal {
+        padding: 18px;
+    }
+}
+@media (max-width: 480px) {
+    .pm-acs .pm-acs-actions > :is(.pm-acs-btn) {
+        flex: 1 1 auto;
+        text-align: center;
+        white-space: normal;
+    }
+    .pm-acs .pm-acs-brief-preview {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .pm-acs .pm-acs-brief-preview dd {
+        margin: 0 0 0.5rem;
+    }
+}

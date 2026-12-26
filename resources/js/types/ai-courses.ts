@@ -1,0 +1,392 @@
+/** Admin AI course authoring. Shapes are the binding backend/frontend contract. */
+export type AcsStage =
+    | 'draft'
+    | 'outline'
+    | 'lessons'
+    | 'in_review'
+    | 'approved'
+    | 'published';
+export type AcsTier = 'Free' | 'Plus' | 'Premium';
+export type AcsLevel = 'Foundations' | 'Intermediate' | 'Advanced';
+export type AcsJobStatus =
+    | 'queued'
+    | 'running'
+    | 'completed'
+    | 'timed_out'
+    | 'blocked_by_limits'
+    | 'provider_paused'
+    | 'failed';
+
+export interface AcsPermissions {
+    canCreate: boolean;
+    canEdit: boolean;
+    canReview: boolean;
+    canPublish: boolean;
+    isAdminView: boolean;
+    publishEnabled: boolean;
+}
+
+export interface AcsBrief {
+    language: 'English' | 'Bangla';
+    mode: 'ai' | 'manual';
+    goals: string[];
+    minutes: number;
+    count: number;
+    prerequisites: string;
+    context: string;
+    tone: string;
+    references: string[];
+    constraints: string;
+    visual: string;
+}
+
+export type AcsKnowledgeCheckKind = 'question' | 'scenario';
+export type AcsDifficulty = 'Easy' | 'Moderate' | 'Hard';
+
+/** Contract round 2: one lesson knowledge check, modelled like the course question bank. */
+export interface AcsKnowledgeCheck {
+    kind: AcsKnowledgeCheckKind;
+    difficulty: AcsDifficulty;
+    /** A value from options.questionTypes (single_choice, multiple_choice, true_false, fill_blank, numeric, open_ended). */
+    questionType: string;
+    prompt: string;
+    scenarioText: string;
+    /** '' when unused by the question type; true_false uses A = True, B = False. */
+    options: { A: string; B: string; C: string; D: string };
+    /** Letter(s) for choice types ("A", "A,C"), accepted answers (one per line), a number or a sample answer. */
+    correctOption: string;
+    explanation: string;
+}
+
+export interface AcsGlossaryTerm {
+    term: string;
+    meaning: string;
+}
+
+export interface AcsQuestionAnswer {
+    question: string;
+    answer: string;
+}
+
+export interface AcsLessonContent {
+    module: string;
+    blocks: { title: string; text: string }[];
+    takeaways: string[];
+    prompt: string;
+    cue: { front: string; back: string };
+    quiz: {
+        q: string;
+        options: [string, string, string];
+        correct: 0 | 1 | 2;
+        why: string;
+    };
+    /** Contract round 2. Older drafts are presented with [] / null. */
+    knowledgeChecks: AcsKnowledgeCheck[];
+    glossary: AcsGlossaryTerm[];
+    scenario: AcsQuestionAnswer | null;
+    faq: AcsQuestionAnswer[];
+}
+
+export interface AcsLesson {
+    id: number;
+    position: number;
+    title: string;
+    module: string;
+    outcome: string;
+    minutes: number;
+    seed: 'ai' | 'manual';
+    content: AcsLessonContent | null;
+    starter: boolean;
+    reviewed: boolean;
+}
+
+export interface AcsJob {
+    id: number;
+    /** "AC-{id}" */
+    label: string;
+    step: 'outline' | 'lessons';
+    lessonId: number | null;
+    /** Lesson being generated now while the job is queued or running; null otherwise. */
+    currentLessonId: number | null;
+    /** Lesson title, 'Outline' or 'Lesson drafts'. */
+    name: string;
+    status: AcsJobStatus;
+    /** Queued | Running | Completed | Timed out | Blocked by limits | Provider paused | Failed */
+    statusLabel: string;
+    attempts: number;
+    estimateTokens: number;
+    actualTokens: number;
+    canRetry: boolean;
+    createdAt: string;
+    /** Why a finished job did not complete; null while queued, running or completed. */
+    reason: string | null;
+    /** Course generation settings link, set only when the job is provider_paused. */
+    setupHref: string | null;
+}
+
+export interface AcsQa {
+    passing: boolean;
+    current: boolean;
+    issues: { name: string; missing: string[] }[];
+    checkedAt: string;
+}
+
+export interface AcsRollup {
+    viewed: number;
+    enrolled: number;
+    progressing: number;
+    completed: number;
+    ratingAverage: number | null;
+    ratingCount: number;
+}
+
+export interface AcsDraftSummary {
+    id: number;
+    title: string;
+    stage: AcsStage;
+    stageLabel: string;
+    tier: AcsTier;
+    lessonCount: number;
+    reviewedCount: number;
+    step: number;
+    hasRelease: boolean;
+    rollup: AcsRollup | null;
+    latestJobIssue: boolean;
+    updatedAt: string;
+    /** Contract change: analytics link for the latest release; null when never published. */
+    analyticsHref?: string | null;
+}
+
+export interface AcsDraft extends AcsDraftSummary {
+    topic: string;
+    level: AcsLevel;
+    audience: string;
+    blurb: string;
+    brief: AcsBrief;
+    lessons: AcsLesson[];
+    qa: AcsQa | null;
+    latestJob: AcsJob | null;
+    briefComplete: boolean;
+    canSubmit: boolean;
+    canApprove: boolean;
+    submitBlockers: string[];
+    /** Catalogue category the course publishes under; null until one is chosen when the topic is not a category. */
+    category: string | null;
+    /** Admin page where course categories are managed. */
+    categoriesHref: string;
+}
+
+export interface AcsRelease {
+    id: number;
+    draftId: number;
+    revision: number;
+    title: string;
+    tier: AcsTier;
+    level: AcsLevel;
+    lessonCount: number;
+    archived: boolean;
+    publishedAt: string;
+    publishedBy: string | null;
+    learnerHref: string | null;
+    analyticsHref: string;
+}
+
+export interface AcsSettings {
+    maxLessons: number;
+    maxTokens: number;
+    retries: number;
+    /** 8 */
+    maxDrafts: number;
+    /** 12 */
+    maxReleases: number;
+}
+
+export interface AcsConnection {
+    status: 'Not tested' | 'Ready' | 'Needs attention' | 'Paused';
+    setupHref: string;
+}
+
+export type AcsConnectionStatus = AcsConnection['status'];
+
+/** Courses → AI settings: course generation configuration (contract round 2). */
+export interface AcsCourseGeneration {
+    enabled: boolean;
+    model: string;
+    models: AcsOption[];
+    gatewayEnabled: boolean;
+    providerConfigured: boolean;
+    connection: {
+        status: AcsConnectionStatus;
+        message: string | null;
+        testedAt: string | null;
+    };
+    maxLessons: number;
+    maxTokens: number;
+    retries: number;
+    timeoutSeconds: number;
+    aiSetupHref: string;
+}
+
+export interface AcsOption {
+    value: string;
+    label: string;
+}
+
+export interface AcsFormOptions {
+    topics: AcsOption[];
+    levels: AcsOption[];
+    tiers: AcsOption[];
+    languages: AcsOption[];
+    tones: AcsOption[];
+    visuals: AcsOption[];
+    /** Contract round 2: active public question types from course master data. */
+    questionTypes?: AcsOption[];
+    /** Easy / Moderate / Hard. */
+    difficulties?: AcsOption[];
+    /** question / scenario, intersected with master data. */
+    questionKinds?: AcsOption[];
+}
+
+/** A Course library course that was not made with AI course authoring. */
+export interface AcsBuiltInCourse {
+    id: number;
+    title: string;
+    isPublished: boolean;
+    accessTier: string;
+    level: string;
+    minutes: number;
+    rollup: AcsRollup;
+    /** Null while the course is unpublished. */
+    learnerHref: string | null;
+    analyticsHref: string | null;
+    /** Null when the viewer may not edit this course in the Course library. */
+    editHref: string | null;
+}
+
+export interface AcsOverviewLinks {
+    analytics: string | null;
+    challengeActivity: string | null;
+    newsActivity: string | null;
+    aiUsage: string | null;
+    testLab: string | null;
+}
+
+export interface AcsOverviewProps {
+    permissions: AcsPermissions;
+    lastDraft: AcsDraftSummary | null;
+    inReview: number;
+    approved: number;
+    issueCount: number;
+    latestIssueDraftId: number | null;
+    links: AcsOverviewLinks;
+}
+
+export interface AcsIndexProps {
+    permissions: AcsPermissions;
+    filter: string;
+    drafts: AcsDraftSummary[];
+    builtIn: AcsBuiltInCourse[];
+    archived: AcsRelease[];
+    draftCount: number;
+    settings: AcsSettings;
+}
+
+export interface AcsCreateProps {
+    permissions: AcsPermissions;
+    settings: AcsSettings;
+    draftCount: number;
+    options: AcsFormOptions;
+}
+
+export interface AcsReviewQueueProps {
+    permissions: AcsPermissions;
+    drafts: AcsDraftSummary[];
+}
+
+export interface AcsReleasesProps {
+    permissions: AcsPermissions;
+    releases: AcsRelease[];
+    max: number;
+}
+
+export type AcsStep = 1 | 2 | 3 | 4 | 5;
+
+export interface AcsWorkspaceProps {
+    permissions: AcsPermissions;
+    draft: AcsDraft;
+    step: AcsStep;
+    settings: AcsSettings;
+    connection: AcsConnection;
+    releases: AcsRelease[];
+    options: AcsFormOptions;
+}
+
+export type AcsAnalyticsTab = 'performance' | 'learners' | 'feedback';
+
+export interface AcsAnalyticsFilters {
+    course: string;
+    period: '7' | '30' | 'all';
+    source: 'platform';
+    scope: 'version' | 'family';
+    tab: AcsAnalyticsTab;
+}
+
+export interface AcsFunnel {
+    viewed: number;
+    enrolled: number;
+    started: number;
+    progressing: number;
+    completed: number;
+    viewToEnrolPct: number | null;
+}
+
+export interface AcsLessonProgress {
+    title: string;
+    started: number;
+    complete: number;
+}
+
+export interface AcsLearnerRow {
+    code: string;
+    status: string;
+    enrolledAt: string | null;
+    lessonsComplete: number;
+    lessonsTotal: number;
+    lastMilestone: string | null;
+}
+
+export interface AcsIssueReport {
+    key: string;
+    kind: string;
+    status: 'Open' | 'Resolved';
+    date: string;
+    lesson: string | null;
+    note: string;
+}
+
+export interface AcsFeedback {
+    ratingAverage: number | null;
+    ratingCount: number;
+    likes: number;
+    helpfulYes: number;
+    helpfulResponses: number;
+    notHelpful: number;
+    openIssues: number;
+    reports: AcsIssueReport[];
+}
+
+export interface AcsAnalyticsProps {
+    permissions: AcsPermissions;
+    filters: AcsAnalyticsFilters;
+    courses: AcsOption[];
+    funnel: AcsFunnel;
+    lessons: AcsLessonProgress[] | null;
+    learners: AcsLearnerRow[] | null;
+    feedback: AcsFeedback | null;
+    /** Contract change: data source options the backend supports (default: platform). */
+    sources?: AcsOption[];
+}
+
+export interface AcsGuideProps {
+    permissions: AcsPermissions;
+}

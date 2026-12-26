@@ -3,6 +3,13 @@
 namespace App\Domain\AI\Services;
 
 use App\Domain\AI\Support\AiFailure;
+use App\Domain\Careers\Services\CareerTrendArticleTemplate;
+use App\Domain\Interview\InterviewAiReview;
+use App\Domain\Learning\AiCourses\CourseKnowledgeChecks;
+use App\Domain\Newsletter\Services\NewsletterPresentation;
+use App\Domain\Newsletter\Services\NewsletterReferences;
+use App\Domain\Newsletter\Services\NewsletterTags;
+use App\Services\Learning\QuestionAnswers;
 use Illuminate\Support\Facades\DB;
 
 final class AiFeatureCatalog
@@ -13,6 +20,13 @@ final class AiFeatureCatalog
     public const TRANSLATION = 'content_translate';
 
     public const DAILY_REVIEW_SCHEMA_VERSION = 3;
+
+    /** Admin-only AI course authoring. Members can never request these operations. */
+    public const COURSE_OUTLINE = 'course_outline';
+
+    public const COURSE_LESSON = 'course_lesson_draft';
+
+    public const COURSE_AUTHORING = [self::COURSE_OUTLINE, self::COURSE_LESSON];
 
     public const FEATURES = [
         'pmp_explain' => ['family' => 'feature:pmp', 'min_plan' => 'plus', 'chat' => true],
@@ -31,6 +45,8 @@ final class AiFeatureCatalog
         'newsletter_scan' => ['family' => 'feature:editorial', 'min_plan' => 'staff', 'chat' => false],
         'newsletter_write' => ['family' => 'feature:editorial', 'min_plan' => 'staff', 'chat' => false],
         self::TRANSLATION => ['family' => 'feature:editorial', 'min_plan' => 'staff', 'chat' => false],
+        self::COURSE_OUTLINE => ['family' => 'feature:course_authoring', 'min_plan' => 'staff', 'chat' => false],
+        self::COURSE_LESSON => ['family' => 'feature:course_authoring', 'min_plan' => 'staff', 'chat' => false],
     ];
 
     /** Paid-member operations use the shared wallet, not additional feature caps. */
@@ -48,7 +64,10 @@ final class AiFeatureCatalog
     /** Meter every paid member operation; no legacy unmetered chat mode. */
     public static function requiresPositiveCredits(string $code): bool
     {
-        if ($code === 'resume_extract') return true;
+        if ($code === 'resume_extract') {
+            return true;
+        }
+
         return self::usesSharedCredits($code);
     }
 
@@ -69,13 +88,16 @@ final class AiFeatureCatalog
             throw new AiFailure('FEATURE_DISABLED', 503);
         }
         $provider = AiFeatureRouting::primaryProvider($code, $feature->model);
-        if ($code === 'trend_draft') $feature->model = app(TrendAiConnection::class)->model($provider, $feature->model);
+        if ($code === 'trend_draft') {
+            $feature->model = app(TrendAiConnection::class)->model($provider, $feature->model);
+        }
         if (! is_string($feature->model) || ! app(AiFeatureRouting::class)->compatible($code, $provider, $feature->model)) {
             throw new AiFailure('MODEL_NOT_ALLOWLISTED', 503);
         }
         if ($feature->max_output_tokens < 50 || $feature->max_output_tokens > 5000) {
             throw new AiFailure('INVALID_FEATURE_CONFIGURATION', 503);
         }
+
         return $feature;
     }
 
@@ -113,7 +135,7 @@ final class AiFeatureCatalog
                 'strengths' => $strings(), 'gaps' => $strings(), 'next_actions' => $strings(),
                 'disclaimer' => $str(),
             ]),
-            'interview_answer_review' => $object([...($version >= 3 ? ['has_substantive_answer' => ['type' => 'boolean']] : []), 'summary' => $str(), 'strengths' => $strings(), 'improvements' => $strings(), 'suggested_answer' => $str(), ...($version >= 2 ? ['criteria' => $object(array_fill_keys(array_keys(\App\Domain\Interview\InterviewAiReview::WEIGHTS), $object(['points' => ['type' => 'integer'], 'evidence' => $str()])))] : [])]),
+            'interview_answer_review' => $object([...($version >= 3 ? ['has_substantive_answer' => ['type' => 'boolean']] : []), 'summary' => $str(), 'strengths' => $strings(), 'improvements' => $strings(), 'suggested_answer' => $str(), ...($version >= 2 ? ['criteria' => $object(array_fill_keys(array_keys(InterviewAiReview::WEIGHTS), $object(['points' => ['type' => 'integer'], 'evidence' => $str()])))] : [])]),
             'resume_analyze' => $object(['score' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 100], 'strengths' => $strings(), 'improvements' => $strings(),
                 'role_alignment' => $str(), 'disclaimer' => $str()]),
             'resume_rewrite' => $object(['suggested_text' => $str(), 'reason' => $str()]),
@@ -123,8 +145,8 @@ final class AiFeatureCatalog
                 'rubric_criteria' => ['type' => 'array', 'items' => $object([
                     'key' => $str(), 'description' => $str(), 'max_points' => ['type' => 'integer'],
                 ])], ...($version >= 3 ? ['template_issues' => $strings()] : [])]),
-            'trend_draft' => $version >= 4 ? \App\Domain\Careers\Services\CareerTrendArticleTemplate::schema($version === 5) : $object(['title' => $str(), 'summary' => $str(),
-                'body_markdown' => $str(), 'source_urls' => $strings(), ...($version >= 3 ? ['quality' => $object(['accuracy'=>['type'=>'integer'], 'credibility'=>['type'=>'integer'], 'relevance'=>['type'=>'integer'], 'originality'=>['type'=>'integer'], 'usefulness'=>['type'=>'integer'], 'notes'=>$str()])] : [])]),
+            'trend_draft' => $version >= 4 ? CareerTrendArticleTemplate::schema($version === 5) : $object(['title' => $str(), 'summary' => $str(),
+                'body_markdown' => $str(), 'source_urls' => $strings(), ...($version >= 3 ? ['quality' => $object(['accuracy' => ['type' => 'integer'], 'credibility' => ['type' => 'integer'], 'relevance' => ['type' => 'integer'], 'originality' => ['type' => 'integer'], 'usefulness' => ['type' => 'integer'], 'notes' => $str()])] : [])]),
             'newsletter_scan' => $object(['ranked' => ['type' => 'array', 'items' => $object(['index' => ['type' => 'integer'], 'category' => $str(), 'entity' => $str(),
                 'similarity' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 100], 'breaking' => ['type' => 'boolean'], 'safe' => ['type' => 'boolean'],
                 'relevance' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 100]])]]),
@@ -134,12 +156,38 @@ final class AiFeatureCatalog
                 ...($version >= 3 ? ['reference_keys' => \App\Domain\Newsletter\Services\NewsletterReferences::schema()] : []),
                 ...($version >= 4 ? ['tags' => \App\Domain\Newsletter\Services\NewsletterTags::schema()] : [])]),
             self::TRANSLATION => $object(['translations' => ['type' => 'array', 'items' => $object(['id' => $str(), 'text' => $str()])]]),
+            self::COURSE_OUTLINE => $object(['lessons' => ['type' => 'array', 'items' => $object([
+                'title' => $str(), 'module' => $str(), 'outcome' => $str(), 'minutes' => ['type' => 'integer'],
+            ])]]),
+            self::COURSE_LESSON => $object(['module' => $str(),
+                'blocks' => ['type' => 'array', 'items' => $object(['title' => $str(), 'text' => $str()])],
+                'takeaways' => $strings(), 'prompt' => $str(),
+                'cue' => $object(['front' => $str(), 'back' => $str()]),
+                'quiz' => $object(['q' => $str(), 'options' => $strings(), 'correct' => ['type' => 'integer'], 'why' => $str()]),
+                // Version 2: knowledge checks in the course question bank format, glossary, practice scenario and FAQ.
+                ...($version >= 2 ? [
+                    'knowledge_checks' => ['type' => 'array', 'items' => $object([
+                        'kind' => ['type' => 'string', 'enum' => ['question', 'scenario']],
+                        'difficulty' => ['type' => 'string', 'enum' => ['Easy', 'Moderate', 'Hard']],
+                        'question_type' => ['type' => 'string', 'enum' => QuestionAnswers::TYPES],
+                        'prompt' => $str(), 'scenario_text' => $optionalText,
+                        'options' => $object(['A' => $optionalText, 'B' => $optionalText, 'C' => $optionalText, 'D' => $optionalText]),
+                        'correct_option' => $str(), 'explanation' => $str(),
+                    ])],
+                    'glossary' => ['type' => 'array', 'items' => $object(['term' => $str(), 'meaning' => $str()])],
+                    'scenario' => $object(['question' => $str(), 'answer' => $str()]),
+                    'faq' => ['type' => 'array', 'items' => $object(['question' => $str(), 'answer' => $str()])],
+                ] : []),
+            ]),
             default => throw new AiFailure('FEATURE_UNAVAILABLE', 404),
         };
     }
 
     public function validate(string $feature, array $result, ?array $rubric = null, int $version = 2, ?array $schema = null): array
     {
+        if ($feature === self::COURSE_LESSON && $version >= 2 && is_array($result['knowledge_checks'] ?? null) && array_is_list($result['knowledge_checks'])) {
+            $result['knowledge_checks'] = $this->courseChecks($result['knowledge_checks'], ($schema ?? $this->schema($feature, $version))['properties']['knowledge_checks']['items']);
+        }
         try {
             $this->validateShape($result, $schema ?? $this->schema($feature, $version));
         } catch (AiFailure $failure) {
@@ -161,15 +209,45 @@ final class AiFeatureCatalog
             }
             throw $failure;
         }
+        if ($feature === self::COURSE_OUTLINE && (count($result['lessons']) < 1 || count($result['lessons']) > 20)) {
+            throw new AiFailure('INVALID_AI_RESPONSE', 503, details: ['field' => 'lessons']);
+        }
+        if ($feature === self::COURSE_LESSON) {
+            $options = $result['quiz']['options'];
+            if (count($result['blocks']) < 1 || count($result['blocks']) > 12 || count($result['takeaways']) < 1 || count($result['takeaways']) > 8
+                || count($options) !== 3 || count(array_unique(array_map(fn (string $option) => mb_strtolower(trim($option)), $options))) !== 3
+                || $result['quiz']['correct'] < 0 || $result['quiz']['correct'] > 2) {
+                throw new AiFailure('INVALID_AI_RESPONSE', 503, details: ['field' => 'quiz']);
+            }
+            if ($version >= 2) {
+                // Checks that break the course question bank rules for their type are dropped; the lesson fails only when none remain.
+                $result['knowledge_checks'] = array_slice(CourseKnowledgeChecks::valid($result['knowledge_checks']), 0, 5);
+                if ($result['knowledge_checks'] === []) {
+                    throw new AiFailure('INVALID_AI_RESPONSE', 503, details: ['field' => 'knowledge_checks']);
+                }
+                foreach (['glossary' => 8, 'faq' => 5] as $field => $max) {
+                    if ($result[$field] === []) {
+                        throw new AiFailure('INVALID_AI_RESPONSE', 503, details: ['field' => $field]);
+                    }
+                    $result[$field] = array_slice($result[$field], 0, $max);
+                }
+            }
+        }
         if ($feature === 'interview_answer_review') {
             foreach (['strengths', 'improvements'] as $field) {
                 if (count($result[$field]) < ($field === 'strengths' && $version >= 2 ? 0 : 1) || count($result[$field]) > 5 || array_filter($result[$field], fn ($item) => mb_strlen($item) > 500)) {
                     throw new AiFailure('INVALID_AI_RESPONSE', 503);
                 }
             }
-            if (mb_strlen($result['summary']) > 1500 || mb_strlen($result['suggested_answer']) > 4000) throw new AiFailure('INVALID_AI_RESPONSE', 503);
-            if ($version >= 3) $result = \App\Domain\Interview\InterviewAiReview::enforceSubstance($result);
-            if ($version >= 2) $result['score'] = \App\Domain\Interview\InterviewAiReview::score($result['criteria']);
+            if (mb_strlen($result['summary']) > 1500 || mb_strlen($result['suggested_answer']) > 4000) {
+                throw new AiFailure('INVALID_AI_RESPONSE', 503);
+            }
+            if ($version >= 3) {
+                $result = InterviewAiReview::enforceSubstance($result);
+            }
+            if ($version >= 2) {
+                $result['score'] = InterviewAiReview::score($result['criteria']);
+            }
         }
         if ($feature === 'scenario_generate') {
             $criteria = $result['rubric_criteria'];
@@ -180,11 +258,17 @@ final class AiFeatureCatalog
                 || array_sum(array_column($criteria, 'max_points')) !== 10) {
                 throw $invalid('INVALID_ASSESSMENT_CRITERIA');
             }
-            if (count($result['known_facts']) < 2 || count($result['known_facts']) > 8) throw $invalid('INVALID_KEY_FACTS');
-            if (count($result['topics']) < 1 || count($result['topics']) > 5) throw $invalid('INVALID_TAGS');
+            if (count($result['known_facts']) < 2 || count($result['known_facts']) > 8) {
+                throw $invalid('INVALID_KEY_FACTS');
+            }
+            if (count($result['topics']) < 1 || count($result['topics']) > 5) {
+                throw $invalid('INVALID_TAGS');
+            }
             foreach (['title' => [180, 'INVALID_TITLE'], 'summary' => [1500, 'INVALID_TAKEAWAY'],
                 'situation' => [6000, 'INVALID_SCENARIO'], 'learner_prompt' => [1500, 'INVALID_DECISION_QUESTION']] as $field => [$max, $code]) {
-                if (mb_strlen($result[$field]) > $max) throw $invalid($code);
+                if (mb_strlen($result[$field]) > $max) {
+                    throw $invalid($code);
+                }
             }
             foreach ($criteria as $criterion) {
                 if (! preg_match('/^[a-z][a-z0-9_]{0,59}$/', $criterion['key'])
@@ -231,7 +315,40 @@ final class AiFeatureCatalog
             }
             $result['total_score'] = $sum; // Deterministic Laravel sum; never model-authored score.
         }
+
         return $result;
+    }
+
+    /**
+     * Unused answer slots may come back as "" instead of null, and one malformed check must not discard the
+     * whole lesson: keep only the checks that match the item schema. Bank rules are applied after this.
+     *
+     * @param  list<mixed>  $checks
+     * @param  array<string, mixed>  $item
+     * @return list<mixed>
+     */
+    private function courseChecks(array $checks, array $item): array
+    {
+        $kept = [];
+        foreach (array_slice($checks, 0, 40) as $check) {
+            if (is_array($check)) {
+                if (is_string($check['scenario_text'] ?? null) && trim($check['scenario_text']) === '') {
+                    $check['scenario_text'] = null;
+                }
+                foreach (is_array($check['options'] ?? null) ? $check['options'] : [] as $letter => $option) {
+                    if (is_string($option) && trim($option) === '') {
+                        $check['options'][$letter] = null;
+                    }
+                }
+            }
+            try {
+                $this->validateShape($check, $item, 2, 'knowledge_checks');
+                $kept[] = $check;
+            } catch (AiFailure) {
+            }
+        }
+
+        return $kept;
     }
 
     private function validateShape(mixed $value, array $schema, int $depth = 0, string $field = ''): void
@@ -243,6 +360,7 @@ final class AiFeatureCatalog
             foreach ($schema['anyOf'] as $branch) {
                 try {
                     $this->validateShape($value, $branch, $depth + 1, $field);
+
                     return;
                 } catch (AiFailure) {
                 }
@@ -258,6 +376,7 @@ final class AiFeatureCatalog
             foreach ($nonNull as $candidate) {
                 try {
                     $this->validateShape($value, [...$schema, 'type' => $candidate], $depth, $field);
+
                     return;
                 } catch (AiFailure) {
                 }

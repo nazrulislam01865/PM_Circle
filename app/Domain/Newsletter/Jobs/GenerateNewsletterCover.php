@@ -4,8 +4,8 @@ namespace App\Domain\Newsletter\Jobs;
 
 use App\Domain\AI\Services\AiDirectUsage;
 use App\Domain\AI\Services\AiRuntimeSettings;
-use App\Domain\AI\Services\EditorialImageConnection;
 use App\Domain\AI\Services\EditorialCoverFingerprint;
+use App\Domain\AI\Services\EditorialImageConnection;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\AI\Support\AiHttp;
 use App\Domain\Newsletter\Services\NewsletterAi;
@@ -64,7 +64,9 @@ final class GenerateNewsletterCover implements ShouldQueue
             }
             $row = NewsletterReview::draft((clone $issue)->first());
             // Style and content come from the saved issue, including any waiting editor revision.
-            $prompt = NewsletterCoverPrompt::build($row, $this->issueId, self::STYLES[$row->hero_style], $size);
+            // A 'varied' issue resolves to a concrete style keyed by issue id, so retries stay stable.
+            $style = NewsletterSettings::heroStyleFor($row->hero_style, $this->issueId);
+            $prompt = NewsletterCoverPrompt::build($row, $this->issueId, self::STYLES[$style], $size);
             [$endpoint, $payload] = EditorialImageConnection::request($model, $prompt, $size);
             $request = $meter->begin(NewsletterAi::WRITE, $model, $price, (float) config('pm-ai.daily_cover_budget_hold_usd'), $account, subjectType: 'newsletter_image', subjectId: $this->issueId);
             (clone $issue)->update(['cover_request_id' => $request]);

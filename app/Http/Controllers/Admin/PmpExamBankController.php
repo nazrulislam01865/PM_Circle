@@ -234,6 +234,42 @@ final class PmpExamBankController extends Controller
         return back()->with('status', $data['is_active'] ? 'Question activated.' : 'Question deactivated. Existing attempts are preserved.');
     }
 
+    public function bulkDestroy(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['integer'],
+        ]);
+        $ids = array_values(array_unique(array_map('intval', $data['ids'])));
+        $deleted = 0;
+        $protected = 0;
+        DB::transaction(function () use ($ids, $request, &$deleted, &$protected): void {
+            $rows = DB::table('pmp_exam_questions')->whereIn('id', $ids)
+                ->lockForUpdate()->get(['id', 'is_active', 'review_status']);
+            $canPublish = \App\Support\Admin\StaffAccess::allows($request->user(), 'pmp_bank.publish');
+            foreach ($rows as $row) {
+                // Questions used by an attempt must stay so existing results remain scoreable.
+                if (DB::table('pmp_exam_attempts')->whereJsonContains('question_ids', $row->id)->exists()) {
+                    $protected++;
+                    continue;
+                }
+                // Removing a live or approved question is a publish-level change.
+                if (($row->is_active || $row->review_status === 'Approved') && ! $canPublish) {
+                    $protected++;
+                    continue;
+                }
+                DB::table('pmp_exam_questions')->where('id', $row->id)->delete();
+                $deleted++;
+            }
+        });
+        $message = "{$deleted} questions deleted.";
+        if ($protected > 0) {
+            $message .= " {$protected} were kept because they are used in attempts or need publish permission.";
+        }
+
+        return back()->with('status', $message);
+    }
+
     /** Publish only questions that have already passed review; never publish drafts. */
     public function activateApproved(): RedirectResponse
     {

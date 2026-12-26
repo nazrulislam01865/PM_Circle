@@ -266,7 +266,7 @@ export function GrowthNewsDiscussion({
                         total={c.likes_count}
                         canInteract={Boolean(user) && !user?.is_admin}
                         onJoin={() => guard(() => {})}
-                        showReply={!reply}
+                        showReply
                         replying={replyTo === c.id}
                         onReply={() => guard(() => setReplyTo(replyTo === c.id ? null : c.id))}
                     />
@@ -284,7 +284,6 @@ export function GrowthNewsDiscussion({
                         replyToCommentId={c.id}
                         onCancel={() => setReplyTo(null)}
                         allowMedia={false}
-                        allowAnonymous
                         minLength={1}
                         onSubmitText={(body, mentions, anonymous) => submitText(body, mentions, anonymous, root, c.id)}
                     />
@@ -309,7 +308,6 @@ export function GrowthNewsDiscussion({
                         canInteract
                         onJoin={insightLogin}
                         allowMedia={false}
-                        allowAnonymous
                         minLength={1}
                         placeholder="Add a comment…"
                         onSubmitText={(body, mentions, anonymous) => submitText(body, mentions, anonymous)}

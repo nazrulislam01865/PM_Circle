@@ -458,6 +458,11 @@ export function QualityStep({
                     onChange={(hero_style) => update({ hero_style })}
                     options={[
                         {
+                            value: 'varied',
+                            title: 'Varied (recommended)',
+                            detail: 'Rotates the styles below so covers differ',
+                        },
+                        {
                             value: 'monochrome',
                             title: 'Editorial monochrome + cyan',
                             detail: 'Executive BBC/CNN mood',

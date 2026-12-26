@@ -2,8 +2,8 @@
 
 namespace App\Support\Admin;
 
-use App\Models\User;
 use App\Models\AdminRole;
+use App\Models\User;
 
 final class StaffAccess
 {
@@ -22,12 +22,16 @@ final class StaffAccess
         if (! self::active($user) || self::unrestricted($user)) {
             return [];
         }
+
         return $user->adminRole?->permissions ?? [];
     }
 
     public static function allows(?User $user, string $permission): bool
     {
-        if (self::unrestricted($user)) return true;
+        if (self::unrestricted($user)) {
+            return true;
+        }
+
         return in_array($permission, self::permissions($user), true);
     }
 
@@ -54,7 +58,9 @@ final class StaffAccess
         $rows = [];
         foreach ($modules as $key => $module) {
             // Hidden, not revoked: a role's saved Insights grants stay in its record.
-            if ($key === 'insights' && ! config('insights.enabled')) continue;
+            if ($key === 'insights' && ! config('insights.enabled')) {
+                continue;
+            }
             $rowKey = $membership[$key] ?? $key;
             $group = $groups[$rowKey] ?? null;
             if (! isset($rows[$rowKey])) {
@@ -70,6 +76,7 @@ final class StaffAccess
                 $rows[$rowKey]['grants'][$action][] = $key.'.'.$action;
             }
         }
+
         return $rows;
     }
 
@@ -77,8 +84,11 @@ final class StaffAccess
     {
         $keys = [];
         foreach (self::modules() as $module => $definition) {
-            foreach ($definition['actions'] as $action) $keys[] = $module.'.'.$action;
+            foreach ($definition['actions'] as $action) {
+                $keys[] = $module.'.'.$action;
+            }
         }
+
         return $keys;
     }
 
@@ -114,7 +124,9 @@ final class StaffAccess
     {
         $links = [];
         foreach (self::modules() as $key => $module) {
-            if ($key === 'insights' && ! config('insights.enabled')) continue;
+            if ($key === 'insights' && ! config('insights.enabled')) {
+                continue;
+            }
             if ($module['href'] && self::allows($user, $key.'.view')) {
                 $links[] = ['title' => $module['label'], 'href' => $module['href'], 'group' => $module['group']];
             }
@@ -123,30 +135,67 @@ final class StaffAccess
             $links[] = ['title' => 'Membership overview', 'href' => '/admin/membership-overview', 'group' => 'Billing'];
             $links[] = ['title' => 'Plans & pricing', 'href' => '/admin/membership-validity?view=plans', 'group' => 'Billing'];
         }
-        if (self::allows($user, 'courses.upload') && self::allows($user, 'courses.create')) $links[] = ['title' => 'Bulk import', 'href' => '/admin/learning/courses/import', 'group' => 'Learning'];
-        if (self::allows($user, 'courses.manage')) foreach (['/admin/learning/courses/catalog-settings' => 'Browse Courses settings', '/admin/ai/course-assistant-settings' => 'Course AI settings'] as $href => $title) $links[] = ['title' => $title, 'href' => $href, 'group' => 'Learning'];
-        if (self::allows($user, 'pmp_bank.manage')) foreach (['/admin/exam-simulator/pmp' => 'PMP public page', '/admin/ai/pmp-settings' => 'PMP AI settings'] as $href => $title) $links[] = ['title' => $title, 'href' => $href, 'group' => 'Learning'];
-        if (self::allows($user, 'visibility.view')) $links[] = ['title' => 'Module control', 'href' => '/admin/module-control', 'group' => 'Website'];
-        if (self::allows($user, 'legal.view')) $links[] = ['title' => 'Privacy policy', 'href' => '/admin/legal/privacy', 'group' => 'Website'];
+        if (self::allows($user, 'courses.view')) {
+            foreach (['/admin/learning/ai-courses/all' => ['All Courses', 'courses.view'], '/admin/learning/ai-courses/create' => ['Create Course', 'courses.create'],
+                '/admin/learning/ai-courses/review' => ['Review Queue', 'courses.view'], '/admin/learning/ai-courses/releases' => ['Published & Versions', 'courses.view'],
+                '/admin/learning/ai-courses/analytics' => ['Course Analytics', 'courses.view']] as $href => [$title, $permission]) {
+                if (self::allows($user, $permission)) {
+                    $links[] = ['title' => $title, 'href' => $href, 'group' => 'Learning'];
+                }
+            }
+        }
+        if (self::allows($user, 'courses.upload') && self::allows($user, 'courses.create')) {
+            $links[] = ['title' => 'Bulk import', 'href' => '/admin/learning/courses/import', 'group' => 'Learning'];
+        }
+        if (self::allows($user, 'courses.manage')) {
+            foreach (['/admin/learning/courses/catalog-settings' => 'Browse Courses settings', '/admin/ai/course-assistant-settings' => 'Course AI settings'] as $href => $title) {
+                $links[] = ['title' => $title, 'href' => $href, 'group' => 'Learning'];
+            }
+        }
+        if (self::allows($user, 'pmp_bank.manage')) {
+            foreach (['/admin/exam-simulator/pmp' => 'PMP public page', '/admin/ai/pmp-settings' => 'PMP AI settings'] as $href => $title) {
+                $links[] = ['title' => $title, 'href' => $href, 'group' => 'Learning'];
+            }
+        }
+        if (self::allows($user, 'visibility.view')) {
+            $links[] = ['title' => 'Module control', 'href' => '/admin/module-control', 'group' => 'Website'];
+        }
+        if (self::allows($user, 'legal.view')) {
+            $links[] = ['title' => 'Privacy policy', 'href' => '/admin/legal/privacy', 'group' => 'Website'];
+        }
         if (self::allows($user, 'public_pages.view')) {
             foreach (PublicPageContent::editorPages() as $page) {
-                if (in_array($page, ['about', 'trends'], true) || ($page === 'insights' && !config('insights.enabled'))) continue;
+                if (in_array($page, ['about', 'trends'], true) || ($page === 'insights' && ! config('insights.enabled'))) {
+                    continue;
+                }
                 $title = PublicPageContent::SECTION_PAGES[$page]['title'] ?? ucfirst(str_replace('-', ' ', $page));
                 $links[] = ['title' => $title, 'href' => '/admin/public-pages/'.$page, 'group' => 'Website'];
             }
         }
-        if (config('insights.enabled') && self::allows($user, 'insights.view')) foreach (['/admin/ai/insights' => 'Insights setup', '/admin/insight-reports/subscribers' => 'Insights subscribers', '/admin/insight-reports/comment-reports' => 'Reported insight comments'] as $href => $title) $links[] = ['title' => $title, 'href' => $href, 'group' => 'Editorial'];
+        if (config('insights.enabled') && self::allows($user, 'insights.view')) {
+            foreach (['/admin/ai/insights' => 'Insights setup', '/admin/insight-reports/subscribers' => 'Insights subscribers', '/admin/insight-reports/comment-reports' => 'Reported insight comments'] as $href => $title) {
+                $links[] = ['title' => $title, 'href' => $href, 'group' => 'Editorial'];
+            }
+        }
         if (self::allows($user, 'ai_usage.view') && (self::allows($user, 'ai_usage.manage') || self::allows($user, 'ai_usage.assign')
             || (self::allows($user, 'ai_credits.view') && self::allows($user, 'ai_credits.assign')))) {
             $links[] = ['title' => 'AI request allowances', 'href' => '/admin/ai/usage-management?tab=requests', 'group' => 'AI'];
         }
-        if (self::allows($user, 'ai_workspace.view')) foreach (['providers','keys','models','features','budget','usage','health','audit','resume-assistant','interview-assistant'] as $section) $links[] = ['title' => 'AI '.ucfirst(str_replace('-', ' ', $section)), 'href' => '/admin/ai/workspace/'.$section, 'group' => 'AI'];
+        if (self::allows($user, 'ai_workspace.view')) {
+            foreach (['providers', 'keys', 'models', 'features', 'budget', 'usage', 'health', 'audit', 'resume-assistant', 'interview-assistant'] as $section) {
+                $links[] = ['title' => 'AI '.ucfirst(str_replace('-', ' ', $section)), 'href' => '/admin/ai/workspace/'.$section, 'group' => 'AI'];
+            }
+        }
+
         return $links;
     }
 
     public static function shared(?User $user): ?array
     {
-        if (! self::active($user)) return null;
+        if (! self::active($user)) {
+            return null;
+        }
+
         return [
             'unrestricted' => self::unrestricted($user),
             'level' => self::level($user),

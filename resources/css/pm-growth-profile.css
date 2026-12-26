@@ -126,8 +126,11 @@ html[data-pm-brand="growth"] .growth-ui .growth-profile--owner .tabs a.active {
 
 .growth-ui .pm-photo-panel { position: relative; overflow: hidden; border: 1px solid var(--gx-line-e9e6ef); border-radius: .875rem; }
 .growth-ui .pm-photo-cover { height: 7.5rem; display: grid; place-items: center; background: linear-gradient(120deg, var(--gx-bg-e9e3fb), var(--gx-bg-d9f7ee)); }
-.growth-ui .pm-photo-cover img { width: 100%; height: 100%; object-fit: cover; }
-.growth-ui .pm-photo-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem 1.5rem; padding: 1rem 1.25rem 1.25rem; }
+/* Stretch the image into the clamped grid cell. Without grid-area + stretch, place-items:center
+   leaves the image at its own aspect height, which creates a percentage-height cycle that lets the
+   cover grow past 7.5rem on wide viewports and the body content then renders on top of it. */
+.growth-ui .pm-photo-cover img { grid-area: 1 / 1; align-self: stretch; justify-self: stretch; width: 100%; height: 100%; object-fit: cover; }
+.growth-ui .pm-photo-body { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 1rem 1.5rem; padding: 1rem 1.25rem 1.25rem; }
 .growth-ui .pm-photo-body .avatar.big { grid-row: span 2; margin-top: -3.5rem; border-color: var(--gx-bg-ffffff); overflow: hidden; }
 .growth-ui .pm-photo-control { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: .375rem; min-width: 0; }
 .growth-ui .pm-photo-control > b { font-size: var(--pmw-type-control); }

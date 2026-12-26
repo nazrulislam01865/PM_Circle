@@ -31,7 +31,7 @@ export type NewsletterSettings = {
     references: boolean;
     visuals: 'always' | 'when_data' | 'off';
     hero: boolean;
-    hero_style: 'monochrome' | 'minimal' | 'abstract';
+    hero_style: 'varied' | 'monochrome' | 'minimal' | 'abstract';
     cover_fallback: boolean;
     max_retries: number;
     monthly_cap: number;
@@ -131,7 +131,7 @@ export type Source = {
     live?: boolean;
     checked_at?: string;
 };
-export type Reference = { key: string; label: string; publisher: string };
+export type Reference = { key: string; label: string; publisher: string; url: string };
 export type PageLayout = 'standard' | 'feature' | 'briefing' | 'guide';
 export type PageBlock =
     | 'summary'

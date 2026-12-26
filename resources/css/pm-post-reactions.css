@@ -15,6 +15,31 @@
     color: var(--muted);
     font: var(--regular) var(--text-sm)/var(--line-sm) var(--font-ui);
 }
+/* Loading/error notice for a lazily loaded interaction (e.g. the reaction roster dialog),
+   centered over the page so it never appears inside — or shifts — the post reaction row. */
+.pm-deferred-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--s4);
+    background: color-mix(in srgb, var(--ink, #1a1a2e) 28%, transparent);
+}
+.pm-deferred-overlay .pm-post-action-notice,
+.pm-deferred-overlay .pm-post-action-error {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s3);
+    max-width: 22rem;
+    padding: var(--s3) var(--s4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .18);
+    white-space: normal;
+}
 .pm-post-reaction-summary {
     display: inline-flex;
     align-items: center;

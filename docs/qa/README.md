@@ -9,5 +9,7 @@
 7. [Risk register and open decisions](06_RISK_REGISTER_AND_OPEN_DECISIONS.md)
 8. [Full 462-task catalogue](07_FULL_TASK_CATALOG.md)
 9. [13 module-specific QA plans](modules/README.md)
+10. [Daily Challenge manual browser checklist](browser-checks/daily-challenge-browser-check.md)
+11. [Daily Challenge backend gap report](DAILY_CHALLENGE_BACKEND_GAPS.md)
 
 **Execution rule:** complete the read-only preflight first, then work one module/batch at a time. Phase-2 production checks require explicit go/no-go approval. Never send secrets or real member data to Claude Code.

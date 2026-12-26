@@ -1,5 +1,0 @@
-
-> types:check
-> tsc --noEmit
-
-npm_types_check rc=0 35s

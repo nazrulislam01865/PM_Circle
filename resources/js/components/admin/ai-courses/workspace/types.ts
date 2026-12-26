@@ -1,0 +1,25 @@
+import type {
+    AcsConnection,
+    AcsDraft,
+    AcsFormOptions,
+    AcsPermissions,
+    AcsRelease,
+    AcsSettings,
+} from '@/types/ai-courses';
+
+/** Props shared by the five workspace step panels. */
+export interface WorkspaceStepProps {
+    draft: AcsDraft;
+    permissions: AcsPermissions;
+    settings: AcsSettings;
+    connection: AcsConnection;
+    releases: AcsRelease[];
+    options: AcsFormOptions;
+    /** Warning shown in editors when a save would reset a review or approval; null when it would not. */
+    resetWarning: string | null;
+    /** True while a generation job is queued or running. */
+    jobActive: boolean;
+}
+
+/** Inertia options for in-place workspace actions. */
+export const stay = { preserveScroll: true, preserveState: true } as const;

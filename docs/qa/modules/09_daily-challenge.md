@@ -1,913 +1,239 @@
-# 09. Daily Challenge
+# 09. Daily Challenge — QA plan and acceptance map
 
 **Tracker module:** Daily Challenge  
-**Task count:** 39 (P0: 39; P1: 0; P2: 0)  
-**Tracker owner(s):** Nazrul  
-**Execution phases:** 1. Pre-release: 39
+**Task IDs:** DC-001–DC-039 (39 total)  
+**Tracker priority / phase:** P0 / Phase 1 pre-release for all 39 rows  
+**Tracker owner:** Nazrul  
+**Approval decision:** Aminul (DC-039 archive evaluation policy)  
+**Plan status:** Prepared from the supplied repository archive; execution results remain `Not Run`.
+
+> Preserve every tracker ID, owner, priority, phase and acceptance statement. This document expands the test procedure; it does not mark any row Pass. The tracker catalogue is the source of truth for acceptance wording. The earlier version of this module file contained several copied/misaligned acceptance lines and a stale UTC-midnight warning; use this updated plan instead.
 
-## Business logic and expected system behavior
+## 1. Scope and expected user journey
 
-A published `Scenario` can be assigned a `daily_slot`, status and expiry; the public read model chooses the correct Dhaka-date challenge and groups archived scenarios by their daily slot/publication date. Members submit `ScenarioResponse` answers and discussion responses; private answers and AI assessment fields have privacy protections. `daily_challenge_review` is a Free-eligible AI feature with a database-configured per-user daily cap. AI admission is transactional and uses an idempotency key; failed/cancelled requests are excluded from the daily-cap count, while queued/running reservations prevent concurrent overuse. AI evaluation provider availability is not required for the published challenge itself to remain readable.
+The Daily Challenge workflow has two related but separate paths:
 
-## QA scope and release boundary
+1. **Editorial lifecycle:** an authorized admin configures topic/difficulty/template settings, generates a draft, reviews/edits it, assigns a publication date, and publishes it. Published content is displayed on the correct Dhaka calendar date and remains readable in the archive.
+2. **Member participation and optional AI assessment:** a member submits an answer. The answer is persisted independently of AI availability or quota. When automatic review is enabled, the server queues a review request through `AiGateway`; an approved rubric is used to validate the returned assessment, and private score/feedback is shown only to the permitted author.
 
-All 39 tasks are P0 pre-release. Validate challenge content and answer submission even while provider AI is unavailable. The release policy says one successful evaluation per authenticated user per Asia/Dhaka calendar day; failed provider jobs do not consume the durable allowance. The policy decision on whether archived challenges can be evaluated is pending Aminul confirmation.
+The AI evaluation allowance is a server-side control. Hiding or disabling a UI element is not sufficient: a direct request must not bypass admission. Failed/cancelled evaluations should not consume the durable successful-response allowance; queued/running/unknown requests must reserve capacity until a terminal state is known.
 
-## Code locations to inspect
+## 2. Business rules to verify
 
-- `app/Models/Scenario.php`
-- `app/Models/ScenarioResponse.php`
-- `app/Http/Controllers/Scenario/ScenarioController.php`
-- `app/Http/Controllers/Admin/DailyChallenge/DailyChallengeController.php`
-- `app/Http/Controllers/Admin/DailyChallenge/WorkspaceController.php`
-- `app/Domain/DailyChallenge/Services/DailyChallengeSettings.php`
-- `app/Domain/DailyChallenge/Services/GrowthChallengeRead.php`
-- `app/Domain/DailyChallenge/Services/WorkspaceRules.php`
-- `app/Domain/AI/Services/AiGateway.php`
-- `app/Domain/AI/Services/AiExecutionService.php`
-- `app/Domain/AI/Services/AiExecutionRetry.php`
-- `app/Domain/AI/Jobs/ExecuteAiRequest.php`
-- `database/migrations/2026_11_17_010000_add_daily_challenge_ai_settings.php`
+- All business-day calculations for challenge display and member review allowance use `Asia/Dhaka`, not the machine/browser timezone.
+- Challenge answer submission and AI evaluation are independent. A member who has exhausted the evaluation allowance can still submit a permitted answer; only the AI assessment is withheld.
+- One top-level answer per member per challenge is currently enforced. Use a second published challenge when checking whether the member can participate after using the AI quota.
+- The member's answer is private by default. AI score/feedback/error state must not leak to another member, guest, or anonymous discussion viewer.
+- AI output must match the published rubric and total score must remain within 0–10. Malformed or out-of-range output must not be shown as a valid assessment.
+- Duplicate queue delivery / retries must not create duplicate provider calls for one admitted request. A deliberately recovered terminal failure is a separate, audited recovery attempt.
+- Provider outage or disabled review must not make a published challenge unreadable and must not discard a saved answer.
+- **Open product rule:** confirm whether the one-per-Dhaka-day rule applies to every plan or only the Free audience. The current migration explicitly seeds the Free audience with one daily review; other plans may use the legacy configured value or an individual override.
+- **Approval rule:** whether archived/closed Daily Challenges may still be evaluated must be confirmed by Aminul. The current subject resolver accepts both `published` and `closed` daily-slot scenarios; this is current implementation behavior, not approval evidence.
 
-## Existing automated tests to inspect first
+## 3. Relevant architecture and source map
 
-- `tests/Feature/AI/DailyChallengeAiTest.php`
-- `tests/Feature/AI/DailyChallengeRecoveryTest.php`
-- `tests/Feature/AI/DailyChallengeWorkspaceSettingsTest.php`
-- `tests/Feature/AI/DailyChallengeReleaseScheduleTest.php`
-- `tests/Feature/Community/GrowthChallengePrivacyTest.php`
-- `tests/Feature/Community/ScenarioDiscussionReplyTest.php`
-- `tests/Feature/Admin/DailyChallengeDeletionTest.php`
+### Member-facing routes
 
-## Module-specific execution notes
+| Route name | Current route shape | Purpose |
+|---|---|---|
+| `scenarios.index` | `GET /daily-challenge` | Public/member challenge index and archive |
+| `scenarios.show` | `GET /scenarios/{scenario:slug}` | Challenge detail and response form |
+| `scenarios.draft` | `PUT /scenarios/{scenario}/response-draft` | Private answer draft save |
+| `scenarios.responses` | `POST /scenarios/{scenario}/responses` | Persist a member answer; may enqueue review |
 
-Known discrepancy: `AiGateway.php` counts `created_at >= now('UTC')->startOfDay()` and the migration default for `max_reviews_per_user_daily` is 10, while the launch plan requires a cap of 1 on an Asia/Dhaka calendar day. Verify the published value is 1 and explicitly test the Dhaka midnight boundary. Do not mark DC-016/017/020/025-032 as passed solely from the existing generic cap test. The archive eligibility task stays Blocked until the named decision owner approves the rule.
+The member routes are mounted through the application route group. Derive their actual browser URLs from named routes and `App\Support\ApplicationPath`; when the launch gate is active, the application may be mounted below `/home`.
+
+### Admin routes
+
+| Route name | Current route shape | Purpose |
+|---|---|---|
+| `admin.ai.daily-challenge.workspace` | `GET /admin/ai/daily-challenge/workspace` | Admin workspace, draft queue, published list, settings and history |
+| `admin.ai.daily-challenge.workspace.settings` | `PUT /admin/ai/daily-challenge/workspace/settings` | Save schedule/content/template/assessment/AI/review settings |
+| `admin.ai.daily-challenge.workspace.create` | `POST /admin/ai/daily-challenge/workspace/drafts` | Create manual/test generation draft |
+| `admin.ai.daily-challenge.workspace.edit` | `PUT /admin/ai/daily-challenge/workspace/drafts/{draft}` | Edit draft |
+| `admin.ai.daily-challenge.workspace.retry` | `POST /admin/ai/daily-challenge/workspace/drafts/{draft}/retry` | Retry an eligible failed draft |
+| `admin.ai.daily-challenge.workspace.release` | `POST /admin/ai/daily-challenge/workspace/drafts/{draft}/release` | Release/assign publication |
+| `admin.ai.daily-challenge.workspace.approve` | `POST /admin/ai/daily-challenge/workspace/drafts/{draft}/approve` | Approve draft |
+
+Admin access is guarded by `AiAdminAccess` and the `ai.manage_editorial` permission. Do not test with an ordinary member account and do not bypass these guards.
+
+### AI request routes
+
+| Route name | Purpose |
+|---|---|
+| `ai.requests.store` (`POST /ai/requests`) | Generic member AI endpoint. The request validator intentionally excludes `daily_challenge_review`; Daily Challenge review is submitted by the server-side review job. |
+| `ai.requests.show` (`GET /ai/requests/{uuid}`) | Member-owned request status/result lookup. |
 
-## Task-by-task QA checklist
+Use `php artisan route:list --name=daily-challenge` and `php artisan route:list --name=ai.requests` after safe preflight if a route name or mounted path needs live confirmation.
 
-For each row, preserve the tracker ID and wording. The procedure below is a QA plan, not a statement that the task is already implemented. Before marking Pass, Claude Code must identify the actual route/controller/component/test that proves the behavior in this archive. If a P1/P2 task is future implementation work, keep it Deferred/Not Ready until the phase is authorized and the feature exists.
-
-### DC-001 — Review challenge topic settings
-
-- **Work type:** Admin  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Configured topics match approved scope
-
-**QA procedure**
-1. Inspect the current route/controller/service/configuration and the existing automated tests before running a new check.
-2. Compare the live implementation and resolved test/staging configuration with the tracker acceptance statement; note exact route names, source locations and feature flags.
-3. Exercise one safe positive case and one relevant negative/unauthorized case in the isolated test or staging environment.
-4. Attach a concise sanitized evidence record and mark Pass only when the acceptance statement is demonstrated; otherwise log the gap as Fail or Blocked.
-
-**Acceptance criteria:** Configured topics match approved scope
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-002 — Review difficulty settings
-
-- **Work type:** Admin  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Difficulty values are valid
-
-**QA procedure**
-1. Inspect the current route/controller/service/configuration and the existing automated tests before running a new check.
-2. Compare the live implementation and resolved test/staging configuration with the tracker acceptance statement; note exact route names, source locations and feature flags.
-3. Exercise one safe positive case and one relevant negative/unauthorized case in the isolated test or staging environment.
-4. Attach a concise sanitized evidence record and mark Pass only when the acceptance statement is demonstrated; otherwise log the gap as Fail or Blocked.
-
-**Acceptance criteria:** Difficulty values are valid
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-003 — Review scenario configuration
-
-- **Work type:** Admin  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Generated scenario follows approved format
-
-**QA procedure**
-1. Inspect the current route/controller/service/configuration and the existing automated tests before running a new check.
-2. Compare the live implementation and resolved test/staging configuration with the tracker acceptance statement; note exact route names, source locations and feature flags.
-3. Exercise one safe positive case and one relevant negative/unauthorized case in the isolated test or staging environment.
-4. Attach a concise sanitized evidence record and mark Pass only when the acceptance statement is demonstrated; otherwise log the gap as Fail or Blocked.
-
-**Acceptance criteria:** Generated scenario follows approved format
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-004 — Test challenge generation preview
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Admin sees generated draft
-
-**QA procedure**
-1. Inspect the current route/controller/service/configuration and the existing automated tests before running a new check.
-2. Compare the live implementation and resolved test/staging configuration with the tracker acceptance statement; note exact route names, source locations and feature flags.
-3. Exercise one safe positive case and one relevant negative/unauthorized case in the isolated test or staging environment.
-4. Attach a concise sanitized evidence record and mark Pass only when the acceptance statement is demonstrated; otherwise log the gap as Fail or Blocked.
-
-**Acceptance criteria:** Admin sees generated draft
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-005 — Test challenge editing
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Modified draft saves
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Modified draft saves
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-006 — Test challenge publication
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Published challenge appears on selected date
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Published challenge appears on selected date
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-007 — Test challenge archive
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Archived item is available as approved
-
-**QA procedure**
-1. Read the exact target ID list and its approval record. If any ID, relationship or approval is missing, stop and mark Blocked.
-2. Use a read-only preview/count query in staging and inspect dependent records before mutation.
-3. Apply the approved operation only to the listed IDs in staging; preserve a rollback path and record before/after counts.
-4. Verify unrelated/genuine records remain accessible and the removed/archived item is absent from public/member routes and search results as applicable.
-
-**Acceptance criteria:** Archived item is available as approved
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-008 — Test failed challenge generation retry
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Retry creates at most one valid draft
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Retry creates at most one valid draft
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-009 — Test today's challenge view
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Correct Dhaka-date challenge appears
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Correct Dhaka-date challenge appears
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-010 — Test challenge archive view
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Past approved challenges are displayed
-
-**QA procedure**
-1. Read the exact target ID list and its approval record. If any ID, relationship or approval is missing, stop and mark Blocked.
-2. Use a read-only preview/count query in staging and inspect dependent records before mutation.
-3. Apply the approved operation only to the listed IDs in staging; preserve a rollback path and record before/after counts.
-4. Verify unrelated/genuine records remain accessible and the removed/archived item is absent from public/member routes and search results as applicable.
-
-**Acceptance criteria:** Past approved challenges are displayed
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-011 — Test challenge answer submission
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Answer is saved to correct challenge
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Answer is saved to correct challenge
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-012 — Test empty answer validation
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Empty answer is rejected
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Empty answer is rejected
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-013 — Test answer submission loading state
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Submit action shows pending state
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Submit action shows pending state
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-014 — Test mobile challenge layout
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Question and answer field fit phone
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Question and answer field fit phone
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-015 — Create daily evaluation usage record
-
-- **Work type:** Backend  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** User and Dhaka date are recorded
-
-**QA procedure**
-1. Inspect the current route/controller/service/configuration and the existing automated tests before running a new check.
-2. Compare the live implementation and resolved test/staging configuration with the tracker acceptance statement; note exact route names, source locations and feature flags.
-3. Exercise one safe positive case and one relevant negative/unauthorized case in the isolated test or staging environment.
-4. Attach a concise sanitized evidence record and mark Pass only when the acceptance statement is demonstrated; otherwise log the gap as Fail or Blocked.
-
-**Acceptance criteria:** User and Dhaka date are recorded
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-016 — Enforce one successful evaluation per day
-
-- **Work type:** Backend  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Second evaluation cannot start
-
-**QA procedure**
-1. First determine whether the item is an implemented feature or a future development task. For P1/P2 work not yet authorized, mark Not Ready/Deferred; do not implement it during this QA pass.
-2. For implemented work, exercise the main happy path with synthetic data and verify the saved server-side state after refresh/reload.
-3. Exercise invalid input, unauthorized access, duplicate submission, retry/timeout or boundary conditions that apply to the feature.
-4. Verify the exact tracker acceptance statement, attach test output/screenshot or a sanitized record, and log any defect separately.
-
-**Acceptance criteria:** Second evaluation cannot start
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-017 — Reserve daily quota atomically
-
-- **Work type:** Backend  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Concurrent requests cannot exceed quota
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Concurrent requests cannot exceed quota
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-018 — Release reservation on provider failure
-
-- **Work type:** Backend  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Failed evaluation does not consume quota
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Failed evaluation does not consume quota
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-019 — Return stored result for duplicate retry
-
-- **Work type:** Backend  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Retry makes no duplicate model call
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Retry makes no duplicate model call
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-020 — Reset eligibility at Dhaka midnight
-
-- **Work type:** Backend  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Next calendar day permits evaluation
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Next calendar day permits evaluation
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-021 — Show available evaluation count
-
-- **Work type:** Frontend  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Eligible member sees one evaluation available
-
-**QA procedure**
-1. First determine whether the item is an implemented feature or a future development task. For P1/P2 work not yet authorized, mark Not Ready/Deferred; do not implement it during this QA pass.
-2. For implemented work, exercise the main happy path with synthetic data and verify the saved server-side state after refresh/reload.
-3. Exercise invalid input, unauthorized access, duplicate submission, retry/timeout or boundary conditions that apply to the feature.
-4. Verify the exact tracker acceptance statement, attach test output/screenshot or a sanitized record, and log any defect separately.
-
-**Acceptance criteria:** Eligible member sees one evaluation available
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-022 — Show evaluation limit reached message
-
-- **Work type:** Frontend  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Used member sees clear daily limit text
-
-**QA procedure**
-1. First determine whether the item is an implemented feature or a future development task. For P1/P2 work not yet authorized, mark Not Ready/Deferred; do not implement it during this QA pass.
-2. For implemented work, exercise the main happy path with synthetic data and verify the saved server-side state after refresh/reload.
-3. Exercise invalid input, unauthorized access, duplicate submission, retry/timeout or boundary conditions that apply to the feature.
-4. Verify the exact tracker acceptance statement, attach test output/screenshot or a sanitized record, and log any defect separately.
-
-**Acceptance criteria:** Used member sees clear daily limit text
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-023 — Display evaluation score
-
-- **Work type:** Frontend  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Score is visible on correct answer
-
-**QA procedure**
-1. First determine whether the item is an implemented feature or a future development task. For P1/P2 work not yet authorized, mark Not Ready/Deferred; do not implement it during this QA pass.
-2. For implemented work, exercise the main happy path with synthetic data and verify the saved server-side state after refresh/reload.
-3. Exercise invalid input, unauthorized access, duplicate submission, retry/timeout or boundary conditions that apply to the feature.
-4. Verify the exact tracker acceptance statement, attach test output/screenshot or a sanitized record, and log any defect separately.
-
-**Acceptance criteria:** Score is visible on correct answer
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-024 — Display evaluation feedback
-
-- **Work type:** Frontend  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Feedback is readable
-
-**QA procedure**
-1. First determine whether the item is an implemented feature or a future development task. For P1/P2 work not yet authorized, mark Not Ready/Deferred; do not implement it during this QA pass.
-2. For implemented work, exercise the main happy path with synthetic data and verify the saved server-side state after refresh/reload.
-3. Exercise invalid input, unauthorized access, duplicate submission, retry/timeout or boundary conditions that apply to the feature.
-4. Verify the exact tracker acceptance statement, attach test output/screenshot or a sanitized record, and log any defect separately.
-
-**Acceptance criteria:** Feedback is readable
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-025 — Test first evaluation request
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** One valid answer receives evaluation
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** One valid answer receives evaluation
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-026 — Test second evaluation request
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Second successful evaluation is denied
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Second successful evaluation is denied
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-027 — Test concurrent evaluation requests
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** At most one successful call occurs
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** At most one successful call occurs
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-028 — Test duplicate request retry
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Stored result is returned
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Stored result is returned
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-029 — Test failed evaluation retry
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Failure does not consume valid quota
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Failure does not consume valid quota
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-030 — Test two separate user accounts
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Each user receives independent quota
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Each user receives independent quota
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-031 — Test next-day evaluation
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** New Dhaka calendar day resets eligibility
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** New Dhaka calendar day resets eligibility
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-032 — Test direct API quota bypass
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Server denies extra call
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Server denies extra call
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-033 — Test participation after quota used
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Answers remain possible under suggested policy
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Answers remain possible under suggested policy
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-034 — Test evaluation rubric
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Sample answer follows approved criteria
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Sample answer follows approved criteria
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-035 — Test evaluation score bounds
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Score stays within 0–10
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Score stays within 0–10
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-036 — Test invalid evaluation response
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Malformed output is not displayed
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Malformed output is not displayed
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-037 — Test evaluation timeout
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Failure is recoverable
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Failure is recoverable
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-038 — Test provider outage
-
-- **Work type:** QA  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Published challenge remains readable
-
-**QA procedure**
-1. Inspect the relevant current implementation and existing tests.
-2. Run the check in an isolated environment with synthetic accounts/data.
-3. Verify the exact tracker acceptance criterion and at least one relevant negative case.
-4. Attach sanitized evidence and record Pass, Fail, Blocked, Deferred or approved N/A.
-
-**Acceptance criteria:** Published challenge remains readable
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-### DC-039 — Confirm archive evaluation eligibility
-
-- **Work type:** Approval  
-- **Priority / phase:** P0 / 1. Pre-release  
-- **Owner:** Nazrul  
-- **Tracker status at upload:** Open  
-- **Target date:** 2026-12-25  
-- **What this check must prove:** Aminul confirms whether past challenges qualify
-
-**QA procedure**
-1. Read the exact target ID list and its approval record. If any ID, relationship or approval is missing, stop and mark Blocked.
-2. Use a read-only preview/count query in staging and inspect dependent records before mutation.
-3. Apply the approved operation only to the listed IDs in staging; preserve a rollback path and record before/after counts.
-4. Verify unrelated/genuine records remain accessible and the removed/archived item is absent from public/member routes and search results as applicable.
-
-**Acceptance criteria:** Aminul confirms whether past challenges qualify
-
-**Evidence to attach:** test name/command and result; route or UI location; synthetic persona/data identifier; sanitized screenshot/API assertion/log excerpt; and any relevant PR/commit or issue reference. Do not attach secrets, real personal data, production dumps or private CV content.
-
-**Result:** `Not Run` (change only after execution)  
-**Defect / blocker:** `[none yet / issue ID / blocker reason]`
-
-## Module exit criteria
-
-- Every task in this module has a recorded result and evidence, or an explicit Blocked/Deferred/approved N/A reason.
-- Every P0 phase-1 failure has an owner and a safe corrective action; unresolved release-blocking failures are not waived by Claude Code.
-- No phase-2 production check is executed before explicit go/no-go approval.
-- Evidence links and current status are copied back to the source workbook without changing tracker IDs or acceptance wording.
+### Code locations
+
+- Member: `app/Http/Controllers/Scenario/ScenarioController.php`
+- Admin: `app/Http/Controllers/Admin/DailyChallenge/DailyChallengeController.php`
+- Admin workspace: `app/Http/Controllers/Admin/DailyChallenge/WorkspaceController.php`
+- Settings/rules: `app/Domain/DailyChallenge/Services/DailyChallengeSettings.php`, `WorkspaceRules.php`, `DailyChallengeGenerationBrief.php`, `GenerationTemplate.php`
+- Member read model: `app/Domain/DailyChallenge/Services/GrowthChallengeRead.php`
+- Review job: `app/Domain/DailyChallenge/Jobs/QueueDailyChallengeReview.php`
+- AI admission: `app/Domain/AI/Services/AiGateway.php`, `AiMemberPeriodLimits.php`, `AiSubjectContext.php`
+- AI execution/result validation: `app/Domain/AI/Services/AiExecutionService.php`, `AiFeatureCatalog.php`, `app/Domain/AI/Jobs/ExecuteAiRequest.php`
+- Models: `app/Models/Scenario.php`, `ScenarioResponse.php`
+- UI: `resources/js/pages/admin/DailyChallenge.tsx`, `resources/js/pages/scenarios/Index.tsx`, `resources/js/pages/scenarios/Show.tsx`, `resources/js/components/scenarios/GrowthChallengeResponse.tsx`
+- Styles: `resources/css/pm-daily-challenge-admin.css`, `resources/css/pm-growth-challenge.css`
+
+### Persistence map
+
+| Table | Purpose | QA fields/relationship |
+|---|---|---|
+| `scenarios` | Published challenge | `daily_slot`, `status`, `published_at`, `expires_at`, content fields |
+| `scenario_responses` | Member answer/discussion | `user_id`, `scenario_id`, `parent_id`, `body`, `ai_review_status`, `ai_score`, `ai_feedback` |
+| `ai_requests` | Durable AI request/admission/receipt | `user_id`, `feature_code`, `client_key`, `subject_type`, `subject_id`, `status`, `created_at`, `result_encrypted`, `error_code` |
+| `ai_member_period_limits` | Daily/weekly/monthly allowance policy, not a usage ledger | `audience`, `user_id`, `feature`, `period`, `responses`, `output_tokens` |
+| `daily_challenge_settings` | Editorial/review workspace settings | `auto_review`, `max_reviews_per_user_daily`, schedule and workspace settings |
+| `scenario_rubric_versions` | Versioned approved scoring rubric | `scenario_id`, `version`, `criteria_json`, `max_score`, approval fields |
+| `scenario_ai_reviews` | Persisted validated assessment record | `response_id`, rubric version, revision and score data |
+
+## 4. Quota design: source-backed expectations
+
+The current code has a newer allowance mechanism that must be tested instead of relying on the old UTC-only note:
+
+1. `AiMemberPeriodLimits::window('day')` creates a window from local `Asia/Dhaka` midnight to the next local midnight, then converts the two bounds to UTC for the DB query.
+2. `AiGateway::admit()` checks the idempotency key, locks the member row inside a DB transaction, rechecks the idempotency key, applies `AiMemberPeriodLimits::admit()`, and inserts the accepted `ai_requests` row in that transaction. The queued/running request is therefore the reservation.
+3. The 2026-12-24 migration creates `ai_member_period_limits` and seeds the Free-audience `daily_challenge_review` policy with `period=day`, `responses=1` when the legacy setting still had its default value of 10. Existing non-default legacy values are preserved.
+4. `AiMemberPeriodLimits::admit()` counts accepted/in-flight requests and excludes `failed` and `cancelled`; completed requests count as used. `provider_status_unknown` remains reserved because the provider outcome is unresolved.
+5. `AiRequestController`'s generic `StartAiRequestRequest` excludes `daily_challenge_review`, so the public generic AI request endpoint is not an authorized way to invoke this review feature. `QueueDailyChallengeReview` calls the gateway from the server after the answer is saved.
+6. The queue job uses a stable per-response idempotency namespace. A duplicate delivery with an existing non-terminal request returns without creating another provider operation. An audited recovery after a terminal failure intentionally creates a new recovery key.
+
+**Important limitation:** `ai_requests` records `user_id` and UTC `created_at`; the Dhaka calendar date is derived from the time-window query. There is no separate persisted `usage_date` column or daily-usage ledger in the inspected schema. DC-015 therefore passes only if the owner accepts derived Dhaka-date accounting as satisfying “User and Dhaka date are recorded.” If a separately persisted local date is mandatory, log a backend gap instead of assuming it exists.
+
+**Concurrency caution:** The row-lock strategy is visible in code, but the default PHPUnit configuration uses SQLite `:memory:`. SQLite does not prove the production DB's row-lock serialization under truly concurrent requests. An integration test against the actual deployed DB engine or an approved staging concurrency test is required before DC-017/DC-027 can be Pass.
+
+## 5. Test personas and data fixtures
+
+Use only dedicated synthetic personas:
+
+- `qa-admin`: active admin with `ai.manage_editorial` and required quota-management permissions.
+- `qa-free-a`: verified/onboarded Free member who owns challenge responses and receives one Free daily review.
+- `qa-free-b`: a second independent Free member used to prove per-member isolation.
+- `qa-paid-sandbox`: optional non-live paid test persona used only after confirming intended paid-plan quota policy.
+- `qa-guest`: unauthenticated browser.
+
+Fixture requirements:
+
+- One current published daily-slot challenge with a valid, published 10-point rubric.
+- One past published/closed daily-slot challenge for archive checks and DC-039 (do not evaluate it until Aminul decides).
+- One eligible failed draft and one normal draft for retry/edit checks.
+- Distinct synthetic answer text; do not copy real member content.
+- AI provider HTTP fakes or an approved provider sandbox. Never use production provider credentials for QA.
+
+## 6. Automated test inventory and commands
+
+Run only after confirming repository root, clean/understood Git status, supported PHP, and PHPUnit isolation. Inspect `composer.json`, `phpunit.xml` and shell environment first. The default PHPUnit config uses in-memory SQLite, array cache/session/mail and synchronous queue; it does not prove production DB concurrency.
+
+Focused suites:
+
+```bash
+php artisan test tests/Feature/AI/DailyChallengeAiTest.php
+php artisan test tests/Feature/AI/DailyChallengeRecoveryTest.php
+php artisan test tests/Feature/AI/DailyChallengeWorkspaceSettingsTest.php
+php artisan test tests/Feature/AI/DailyChallengeReleaseScheduleTest.php
+php artisan test tests/Feature/AI/DailyChallengeGenerationGuidanceTest.php
+php artisan test tests/Feature/AI/DailyChallengeModerationProviderTest.php
+php artisan test tests/Feature/Admin/DailyChallengeFullPageReviewTest.php
+php artisan test tests/Feature/Admin/DailyChallengePublicContentTest.php
+php artisan test tests/Feature/Community/GrowthChallengePrivacyTest.php
+php artisan test tests/Feature/Community/ScenarioDiscussionReplyTest.php
+php artisan test tests/Feature/AI/MemberPeriodAllowanceTest.php
+```
+
+Relevant standalone source-contract checks (not included in PHPUnit's testsuite):
+
+```bash
+node --test tests/Regression/dailyChallengeTestSubmission.test.mjs
+node --test tests/Regression/dailyChallengeAssessmentAndDiscussion.test.mjs
+node --test tests/Regression/dailyChallengeReleaseSchedule.test.mjs
+node --test tests/Regression/memberDailyChallengePresentation.test.mjs
+node --test tests/Regression/dailyChallengeWorkspaceTemplate.test.mjs
+node --test tests/Regression/dailyChallengeTemplateCompliance.test.mjs
+node --test tests/Regression/dailyChallengeAutomaticGeneration.test.mjs
+```
+
+Run a single narrow test before any suite-wide command. If PHP/Node versions are unsupported or the database cannot be proven isolated, stop and record Blocked. Do not run migrations/seeders with an unverified non-PHPUnit DB.
+
+## 7. Task-by-task QA matrix
+
+The table below preserves the tracker wording for every task and adds a concrete proof target. Every result starts as `Not Run` until the command/browser/API result is reviewed.
+
+| ID | Task title (exact tracker wording) | Type | Exact tracker acceptance check | Concrete verification / evidence target |
+|---|---|---|---|
+| DC-001 | Review challenge topic settings | Admin | Configured topics match approved scope | Inspect saved topic/keyword settings, active master-data values and `WorkspaceRules::topics()` output; submit invalid/empty values and confirm server validation. Evidence: settings before/after + DB assertion. |
+| DC-002 | Review difficulty settings | Admin | Difficulty values are valid | Verify only Beginner/Intermediate/Advanced generation levels are used and configured percentages total 100; invalid totals are rejected. Evidence: settings validation test + saved settings. |
+| DC-003 | Review scenario configuration | Admin | Generated scenario follows approved format | Verify required title/summary/situation/question/facts/tags/takeaway and approved 10-point rubric schema; reject invalid generated payload. Evidence: generation/template test + sanitized draft snapshot. |
+| DC-004 | Test challenge generation preview | QA | Admin sees generated draft | Generate using test mode or provider fake; confirm one draft appears in the correct admin list with status and content. Evidence: browser screenshot + draft row/test assertion. |
+| DC-005 | Test challenge editing | QA | Modified draft saves | Edit a valid draft, save, reload, and verify changed fields persist without changing unrelated fields. Evidence: before/after sanitized payload + focused test. |
+| DC-006 | Test challenge publication | QA | Published challenge appears on selected date | Assign an eligible Dhaka date/time, publish in isolated test/staging, and verify the same `daily_slot` and member-facing calendar slot. Evidence: DB assertion + member screenshot. |
+| DC-007 | Test challenge archive | QA | Archived item is available as approved | Open an approved past challenge in archive, verify status/date/content and direct detail URL; don't infer AI-evaluation eligibility from archive visibility. Evidence: archive screenshot + scenario state. |
+| DC-008 | Test failed challenge generation retry | QA | Retry creates at most one valid draft | Force a retryable failure using a fake; retry once and repeat delivery; assert no duplicate active draft/provider request for the slot. Evidence: request/draft counts + fake call count. |
+| DC-009 | Test today's challenge view | QA | Correct Dhaka-date challenge appears | Freeze time immediately before/after Dhaka midnight; confirm the current-day slot changes at local midnight, not UTC midnight/browser timezone. Evidence: frozen-clock test and browser date/slot. |
+| DC-010 | Test challenge archive view | QA | Past approved challenges are displayed | Confirm archive shows past `published`/`closed` approved daily slots, sorted/grouped by expected Dhaka publication date; ensure drafts/failed rows are absent. Evidence: fixtures + archive screenshot. |
+| DC-011 | Test challenge answer submission | QA | Answer is saved to correct challenge | Submit a synthetic response on a chosen challenge; assert response `scenario_id`, `user_id`, `parent_id=null` and body. Evidence: response row assertion. |
+| DC-012 | Test empty answer validation | QA | Empty answer is rejected | Submit empty/whitespace and one-character bodies directly to the endpoint; confirm server-side validation rejects and no response row is created. Evidence: 422/validation assertion + DB missing. |
+| DC-013 | Test answer submission loading state | QA | Submit action shows pending state | Browser: submit a valid answer on throttled test connection; assert submit button disabled/busy indication appears until completion and does not double-submit. Evidence: short screen recording or screenshots + DOM state. |
+| DC-014 | Test mobile challenge layout | QA | Question and answer field fit phone | Test 390×844 and 360×800; inspect horizontal overflow, readable prompt, textarea, submit control, keyboard/scroll behavior. Evidence: full-page mobile screenshots. |
+| DC-015 | Create daily evaluation usage record | Backend | User and Dhaka date are recorded | Assert an accepted `ai_requests` row stores `user_id`, `feature_code=daily_challenge_review`, subject response and UTC `created_at` inside the exact Dhaka window. Confirm whether derived local date satisfies the product requirement; otherwise raise gap for explicit date/ledger. Evidence: isolated DB query + frozen-clock assertion. |
+| DC-016 | Enforce one successful evaluation per day | Backend | Second evaluation cannot start | Use Free member A, admit one review, then attempt a new response review on another eligible challenge within same Dhaka day; second admission must be denied without second provider call. Evidence: request count, safe error and fake call count. |
+| DC-017 | Reserve daily quota atomically | Backend | Concurrent requests cannot exceed quota | Run simultaneous admissions for the same member on the production DB engine using independent connections; exactly one reservation succeeds. SQLite-only tests are insufficient evidence. Evidence: integration test output + final request count. |
+| DC-018 | Release reservation on provider failure | Backend | Failed evaluation does not consume quota | Simulate provider/admission failure that transitions request to `failed`; assert answer remains saved, failed request excluded from count, and a new eligible evaluation may be admitted. `provider_status_unknown` is not the same as failed and must stay reserved. Evidence: status transitions + subsequent admission assertion. |
+| DC-019 | Return stored result for duplicate retry | Backend | Retry makes no duplicate model call | Deliver same review job/request twice with same stable idempotency key; assert one logical AI request and one model call, with the same receipt/status returned. Evidence: DB count + provider fake count. |
+| DC-020 | Reset eligibility at Dhaka midnight | Backend | Next calendar day permits evaluation | Freeze at Dhaka 23:59:59 and 00:00:00; one day's request blocks within that day but the next day's new window admits. Test both sides of UTC date boundary. Evidence: exact UTC/local timestamps + assertions. |
+| DC-021 | Show available evaluation count | Frontend | Eligible member sees one evaluation available | Inspect page props and member screen for remaining/available count; verify eligible member sees `1` or clear availability state. Current source appears not to pass a count prop—see backend gap report. Evidence: Inertia props + screenshot. |
+| DC-022 | Show evaluation limit reached message | Frontend | Used member sees clear daily limit text | After quota is consumed, reload and verify member sees clear “daily evaluation limit reached” copy and cannot be misled by a generic provider-failure message. Current source appears to show only generic review status—see gap report. Evidence: Inertia props + screenshot. |
+| DC-023 | Display evaluation score | Frontend | Score is visible on correct answer | Complete a fake review and verify author sees exact score out of 10 on own answer; another member/guest cannot see it. Evidence: owner and non-owner browser/API assertions. |
+| DC-024 | Display evaluation feedback | Frontend | Feedback is readable | Verify criterion feedback, strengths/gaps/next actions and disclaimer render legibly without HTML injection or leaking private feedback to others. Evidence: screenshot + privacy assertions. |
+| DC-025 | Test first evaluation request | QA | One valid answer receives evaluation | With review enabled and fake provider, submit valid answer and assert one queued request becomes completed with score/feedback. Evidence: browser state + request/response rows. |
+| DC-026 | Test second evaluation request | QA | Second successful evaluation is denied | Repeat on a second eligible challenge on same Dhaka day; confirm no second successful evaluation and show a clear limit state. Link result to DC-016/DC-022. |
+| DC-027 | Test concurrent evaluation requests | QA | At most one successful call occurs | Concurrently submit/admit two independent responses for one member; assert at most one provider operation/reservation succeeds. Use production-engine integration/staging, not one browser tab alone. |
+| DC-028 | Test duplicate request retry | QA | Stored result is returned | Repeat same request key or duplicate queue delivery after completion; assert the same request/result is returned and no new model call is sent. |
+| DC-029 | Test failed evaluation retry | QA | Failure does not consume valid quota | Cause a terminal fake provider failure, retry under the supported recovery flow, and assert prior failed request remains in history while a new attempt can be admitted without double-running the original. Evidence includes audit record. |
+| DC-030 | Test two separate user accounts | QA | Each user receives independent quota | Use qa-free-a and qa-free-b: consume A's allowance; verify B still has one available and can receive one review. Verify no cross-user result/row access. |
+| DC-031 | Test next-day evaluation | QA | New Dhaka calendar day resets eligibility | Repeat DC-020 through the end-to-end `AiGateway` path, not only the standalone window helper; verify next local day permits the new request. |
+| DC-032 | Test direct API quota bypass | QA | Server denies extra call | POST a synthetic generic `/ai/requests` payload with `feature=daily_challenge_review`; expect request validation denial and zero AI request/provider calls. Also confirm review can only be submitted through the permitted server-side answer/job path. |
+| DC-033 | Test participation after quota used | QA | Answers remain possible under suggested policy | Exhaust review quota on challenge A, then submit a normal answer to a separate published challenge B; response persists although no AI evaluation is admitted. |
+| DC-034 | Test evaluation rubric | QA | Sample answer follows approved criteria | Evaluate synthetic sample answers with varied quality; check rubric criteria are scenario-specific, pinned to published version and feedback is grounded in supplied answer evidence. Evidence: rubric fixture + validated JSON/result. |
+| DC-035 | Test evaluation score bounds | QA | Score stays within 0–10 | Test 0, 10, negative, >10, and mismatched rubric totals; only integer scores whose criteria sum to the approved 10-point rubric are accepted. |
+| DC-036 | Test invalid evaluation response | QA | Malformed output is not displayed | Return malformed JSON, missing fields, unknown criterion keys, unsupported values or rubric-version mismatch from fake provider; verify failed state and no invalid assessment UI/data. |
+| DC-037 | Test evaluation timeout | QA | Failure is recoverable | Simulate timeout with no confirmed provider outcome; verify bounded timeout, safe failed/unknown state, answer retained, no blind duplicate retry, and documented recovery path. Evidence: job/request status + logs sanitized. |
+| DC-038 | Test provider outage | QA | Published challenge remains readable | Disable/fake provider outage after challenge publication; verify index, detail, archive and saved responses remain readable and no generation/review request is triggered by GET. |
+| DC-039 | Confirm archive evaluation eligibility | Approval | Aminul confirms whether past challenges qualify | Keep `Blocked` until Aminul records yes/no with date and policy. Current `AiSubjectContext` accepts `published` and `closed` daily-slot challenges. If approved no, create a separate implementation gap; if yes, add approval evidence and test. |
+
+## 8. Recommended execution waves
+
+1. **Read-only preflight and source discovery:** all tasks, no writes. Validate route names, flags, effective settings and current tests.
+2. **Editorial workflow:** DC-001–DC-008. Use AI fakes/test mode and synthetic dates.
+3. **Member reader and answer flow:** DC-009–DC-014, DC-023–DC-024, DC-033, DC-038. Browser testing on desktop and mobile viewport.
+4. **Quota/backend controls:** DC-015–DC-020 and DC-025–DC-032, DC-034–DC-037. Tests first, then approved real-DB concurrency staging verification.
+5. **Approval:** DC-039 only after Aminul's explicit decision.
+
+Do not batch all 39 into one blind Claude Code run. Review each wave's evidence and defect list before continuing.
+
+## 9. Evidence and result rules
+
+For every task record:
+
+- Task ID and exact tracker acceptance wording.
+- Commit/branch and environment (`PHPUnit SQLite`, dedicated staging DB engine, or browser-only).
+- Synthetic persona and fixture IDs only.
+- Test command / route name / viewport / test timestamp, including Dhaka local time and UTC equivalent for boundary tests.
+- Expected vs actual result, exit code and relevant assertion/provider-fake count.
+- Sanitized screenshot, API assertion, DB assertion or log excerpt.
+- Status: `Pass`, `Fail`, `Blocked`, `Deferred`, or `N/A approved`. `Not Run` remains until execution. N/A needs Aminul's written approval.
+
+Never attach secrets, raw tokens, real members' content, production dumps or private responses. If a test needs real provider calls, production writes or non-synthetic data, stop and request explicit authorization.
+
+## 10. Module exit criteria
+
+- All 39 tracker rows have an evidence-backed result or a precise Blocked/Deferred reason.
+- DC-021/DC-022 quota status UI gap is implemented and verified or explicitly disabled/accepted by Aminul; a generic provider failure message is not a substitute for a quota state.
+- DC-017/DC-027 have proven same-member concurrent behavior on the target DB engine.
+- The cap scope (Free-only vs all member plans) is documented and test fixtures match the approved rule.
+- DC-039 has an explicit Aminul decision.
+- Every unresolved P0 blocker has an owner and retest condition; Claude Code does not make the release decision.

@@ -378,7 +378,7 @@ final class NewsletterPipeline
             if (! $hasChart) {
                 $problems[] = $plan['kind'] === 'news' && $plan['sources']
                     ? 'Add one small inline SVG chart of the real figures in the sources.'
-                    : 'Add one small inline SVG diagram of the steps or structure the article describes: one <rect> per step in a single row or column, each with one <text> label of one to four words placed inside its box, joined by lines, with no numbers.';
+                    : 'Add one small inline SVG visual that fits this article: a step flow for a sequence, a two-by-two or labelled matrix for trade-offs, or a framework map of how the parts connect -- labelled boxes, lines and arrows with short <text> labels of one to four words and no numbers.';
             }
         }
 

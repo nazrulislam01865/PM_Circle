@@ -148,6 +148,32 @@ final class InterviewCatalogController extends Controller
         return back()->with('status', 'Interview question deleted. Existing sessions are unchanged.');
     }
 
+    public function bulkDeleteQuestions(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['integer'],
+        ]);
+        $ids = array_values(array_unique(array_map('intval', $data['ids'])));
+        $deleted = DB::table('interview_questions')->whereIn('id', $ids)->delete();
+
+        return back()->with('status', "{$deleted} interview questions deleted. Existing sessions are unchanged.");
+    }
+
+    public function bulkMoveQuestions(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['integer'],
+            'set_id' => ['required', 'integer', 'exists:interview_question_sets,id'],
+        ]);
+        $ids = array_values(array_unique(array_map('intval', $data['ids'])));
+        $moved = DB::table('interview_questions')->whereIn('id', $ids)
+            ->update(['set_id' => (int) $data['set_id'], 'updated_at' => now()]);
+
+        return back()->with('status', "{$moved} interview questions moved to the selected set.");
+    }
+
     public function import(ImportInterviewQuestionsRequest $request, InterviewQuestionImporter $importer): RedirectResponse
     {
         $count = $importer->import((int) $request->validated('set_id'), $request->file('file'));

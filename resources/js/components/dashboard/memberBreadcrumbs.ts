@@ -49,7 +49,7 @@ export function memberBreadcrumbs(url: string, props: Record<string, unknown> = 
         const detail = { label: title, href: `/learning/courses/${course[1]}` };
         if (course[2] === 'lessons') return props.canRead === true ? [myLearning, current(title)] : trail(learn, myLearning, detail, current(text(field(props.lesson, 'title'), 'Lesson')));
         if (course[2] === 'practice') return trail(learn, browse, detail, current(course[3] ? 'Practice result' : 'Course practice'));
-        return trail(learn, browse, detail);
+        return trail(learn, parsed.searchParams.get('from') === 'my-learning' ? myLearning : browse, detail);
     }
     if (learning === '/learning/skills-check') return trail(learn, current('Skills check'));
     if (learning === '/learning/starting-point-result') return trail(learn, current('Starting point recommendation'));

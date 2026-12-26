@@ -284,9 +284,18 @@
 .pm-pmp-bank-table { border-collapse: collapse; width: 100%; text-align: left; font-size: var(--text-ui, .875rem); }
 .pm-pmp-bank-table th, .pm-pmp-bank-table td { border-bottom: 1px solid var(--border, var(--pm-tone-dce4ee)); padding: var(--s3, .75rem); text-align: left; vertical-align: middle; }
 .pm-pmp-bank-table th { background: var(--canvas, var(--pm-tone-f4f7fa)); white-space: nowrap; }
-.pm-pmp-bank-table td:first-child { min-width: 17rem; max-width: 30rem; }
+.pm-pmp-bank-table td:nth-child(2) { min-width: 17rem; max-width: 30rem; }
 .pm-pmp-bank-table td small { display: block; color: var(--muted, var(--pm-tone-4c5d74)); line-height: var(--line-sm, 1.25rem); overflow-wrap: anywhere; }
-.pm-pmp-bank-table td:first-child small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.pm-pmp-bank-table td:nth-child(2) small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.pm-pmp-bank-table :is(th, td).pm-pmp-bank-select-col { width: 2.5rem; min-width: 2.5rem; padding-inline: var(--s2, .5rem); text-align: center; }
+.pm-pmp-bank-table .pm-pmp-bank-select-col input { width: 1.1rem; height: 1.1rem; accent-color: var(--blue); }
+.pm-pmp-bank-table tr.is-selected td { background: color-mix(in srgb, var(--blue) 7%, transparent); }
+.pm-pmp-bank-bulkbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3, .75rem); margin-bottom: var(--s3, .75rem); }
+.pm-pmp-bank-bulk-selectall { display: flex; align-items: center; gap: var(--s2, .5rem); font-weight: var(--semibold); font-size: var(--text-ui); }
+.pm-pmp-bank-bulk-selectall input { width: 1.1rem; height: 1.1rem; accent-color: var(--blue); }
+.pm-pmp-bank-bulkactions { display: flex; flex-wrap: wrap; gap: var(--s2, .5rem); margin-left: auto; }
+.pm-admin-button-danger { color: var(--red); border-color: var(--red); }
+.pm-admin-button-danger:hover:not([disabled]) { background: var(--red); color: var(--pm-on-solid, #fff); }
 .pm-pmp-bank-row-actions { display: flex; gap: var(--s2, .5rem); }
 .pm-pmp-bank-status { border-radius: var(--radius-pill, 999px); padding: var(--s1, .25rem) var(--s2, .5rem); background: var(--track, var(--pm-tone-e8eef5)); }
 .pm-pmp-bank-status.is-active { background: var(--green-soft, var(--pm-tone-e9f6ef)); color: var(--green, var(--pm-tone-187448)); }
@@ -1178,4 +1187,9 @@
     .pm-admin .pm-admin-content .pm-admin-overview-event > .pm-admin-overview-event-detail { flex: 1 1 calc(100% - 4rem); }
     .pm-admin .pm-admin-content .pm-interview-admin-record { flex-wrap: wrap; }
     .pm-admin .pm-admin-content .pm-interview-admin-record > .pm-interview-admin-record-text { flex: 1 1 100%; min-width: 0; }
+}
+
+/* Desktop sidebar: the brand stays pinned while the menu list scrolls beneath it. */
+@media (min-width: 58.0625rem) {
+    .pm-admin-sidebar > .pm-admin-brand { position: sticky; top: calc(-1 * var(--s3)); z-index: 2; background: var(--surface); }
 }

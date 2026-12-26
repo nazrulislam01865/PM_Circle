@@ -1,0 +1,174 @@
+<?php
+
+namespace App\Domain\Learning\AiCourses;
+
+use App\Models\AiCourseDraft;
+use App\Models\AiCourseJob;
+use App\Models\AiCourseLesson;
+use App\Models\AiCourseRelease;
+use App\Models\AiCourseSettings;
+use App\Models\LearningCourse;
+use Illuminate\Support\Facades\DB;
+
+/** Emits the exact TypeScript shapes in resources/js/types/ai-courses.ts (camelCase keys). */
+final class AiCoursePresenter
+{
+    public function __construct(private readonly CourseAnalyticsQuery $analytics) {}
+
+    /** @return array<string, int> */
+    public function settings(): array
+    {
+        $settings = AiCourseSettings::current();
+
+        return ['maxLessons' => $settings->max_lessons, 'maxTokens' => $settings->max_tokens, 'retries' => $settings->retries, 'maxDrafts' => AiCourseOptions::MAX_DRAFTS, 'maxReleases' => AiCourseOptions::MAX_RELEASES];
+    }
+
+    /** @return array<string, mixed> */
+    public function summary(AiCourseDraft $draft): array
+    {
+        $lessons = $draft->lessons()->get(['id', 'reviewed_at']);
+        $job = CourseGenerationService::latestJob($draft);
+        $latestRelease = $draft->releases()->orderByDesc('revision')->value('id');
+        $hasRelease = $latestRelease !== null;
+        $course = $hasRelease && $draft->learning_course_id ? LearningCourse::withTrashed()->find($draft->learning_course_id) : null;
+
+        return [
+            'id' => $draft->id, 'title' => $draft->title, 'stage' => $draft->stage, 'stageLabel' => AiCourseOptions::stageLabel($draft->stage),
+            'tier' => $draft->tier, 'lessonCount' => $lessons->count(), 'reviewedCount' => $lessons->whereNotNull('reviewed_at')->count(),
+            'step' => $draft->step ?: 1, 'hasRelease' => $hasRelease, 'rollup' => $course ? $this->analytics->rollup($course) : null,
+            'latestJobIssue' => $job !== null && $job->status !== 'completed' && ! in_array($job->status, ['queued', 'running'], true),
+            'updatedAt' => $draft->updated_at?->toIso8601String() ?? '',
+            'analyticsHref' => $hasRelease ? route('admin.ai-courses.analytics', ['course' => 'release:'.$latestRelease], false) : null,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function draft(AiCourseDraft $draft): array
+    {
+        $lessons = $draft->lessons()->get();
+        $job = CourseGenerationService::latestJob($draft);
+        $qa = is_array($draft->qa) ? $draft->qa : null;
+        $blockers = CourseReviewWorkflow::submitBlockers($draft);
+        $brief = $draft->brief ?? [];
+
+        return [
+            ...$this->summary($draft),
+            'topic' => $draft->topic, 'level' => $draft->level, 'audience' => $draft->audience, 'blurb' => $draft->blurb,
+            'brief' => [
+                'language' => $brief['language'] ?? 'English', 'mode' => $brief['mode'] ?? 'ai', 'goals' => $brief['goals'] ?? [],
+                'minutes' => (int) ($brief['minutes'] ?? 7), 'count' => (int) ($brief['count'] ?? 0),
+                'prerequisites' => $brief['prerequisites'] ?? '', 'context' => $brief['context'] ?? '', 'tone' => $brief['tone'] ?? AiCourseOptions::TONES[0],
+                'references' => $brief['references'] ?? [], 'constraints' => $brief['constraints'] ?? '', 'visual' => $brief['visual'] ?? AiCourseOptions::VISUALS[0],
+            ],
+            'lessons' => $lessons->map(fn (AiCourseLesson $lesson): array => $this->lesson($lesson))->values()->all(),
+            'qa' => $qa ? ['passing' => (bool) ($qa['passing'] ?? false), 'current' => CourseStructureCheck::current($draft), 'issues' => $qa['issues'] ?? [], 'checkedAt' => (string) ($qa['checked_at'] ?? '')] : null,
+            'latestJob' => $job ? $this->job($job) : null,
+            'briefComplete' => CourseBriefService::complete($draft),
+            'canSubmit' => in_array($draft->stage, ['draft', 'outline', 'lessons'], true) && $blockers === [],
+            'canApprove' => CourseReviewWorkflow::canApprove($draft),
+            'submitBlockers' => $blockers,
+            // Catalogue category used on publish; null when the free-text topic is not an active course category and none was chosen.
+            'category' => CoursePublisher::category($draft),
+            'categoriesHref' => route('admin.master-data.index', [], false),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function lesson(AiCourseLesson $lesson): array
+    {
+        $content = $lesson->content;
+
+        return [
+            'id' => $lesson->id, 'position' => $lesson->position, 'title' => $lesson->title, 'module' => $lesson->module,
+            'outcome' => $lesson->outcome, 'minutes' => $lesson->minutes, 'seed' => $lesson->seed === 'ai' ? 'ai' : 'manual',
+            'content' => $content === null ? null : [
+                'module' => (string) ($content['module'] ?? $lesson->module),
+                'blocks' => array_values(array_map(fn (array $block): array => ['title' => (string) ($block['title'] ?? ''), 'text' => (string) ($block['text'] ?? '')], $content['blocks'] ?? [])),
+                'takeaways' => array_values($content['takeaways'] ?? []),
+                'prompt' => (string) ($content['prompt'] ?? ''),
+                'cue' => ['front' => (string) ($content['cue']['front'] ?? ''), 'back' => (string) ($content['cue']['back'] ?? '')],
+                'quiz' => ['q' => (string) ($content['quiz']['q'] ?? ''), 'options' => array_values(array_pad(array_slice($content['quiz']['options'] ?? [], 0, 3), 3, '')),
+                    'correct' => (int) ($content['quiz']['correct'] ?? 0), 'why' => (string) ($content['quiz']['why'] ?? '')],
+                ...self::richContent($content),
+            ],
+            'starter' => $lesson->starter !== null, 'reviewed' => $lesson->reviewed_at !== null,
+        ];
+    }
+
+    /**
+     * Knowledge checks, glossary, scenario and FAQ in camelCase. Drafts saved before these existed get []/null.
+     *
+     * @param  array<string, mixed>  $content
+     * @return array<string, mixed>
+     */
+    public static function richContent(array $content): array
+    {
+        $pairs = fn (mixed $rows, string $a, string $b): array => array_values(array_map(fn (mixed $row): array => [$a => (string) ($row[$a] ?? ''), $b => (string) ($row[$b] ?? '')], array_filter(is_array($rows) ? $rows : [], 'is_array')));
+        $scenario = $content['scenario'] ?? null;
+
+        return [
+            'knowledgeChecks' => array_map(fn (array $check): array => [
+                'kind' => $check['kind'], 'difficulty' => $check['difficulty'], 'questionType' => $check['question_type'], 'prompt' => $check['prompt'],
+                'scenarioText' => $check['scenario_text'], 'options' => $check['options'], 'correctOption' => $check['correct_option'], 'explanation' => $check['explanation'],
+            ], CourseKnowledgeChecks::stored($content)),
+            'glossary' => $pairs($content['glossary'] ?? [], 'term', 'meaning'),
+            'scenario' => is_array($scenario) ? ['question' => (string) ($scenario['question'] ?? ''), 'answer' => (string) ($scenario['answer'] ?? '')] : null,
+            'faq' => $pairs($content['faq'] ?? [], 'question', 'answer'),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function job(AiCourseJob $job): array
+    {
+        $lessonTitle = $job->lesson_id ? AiCourseLesson::query()->whereKey($job->lesson_id)->value('title') : null;
+
+        return [
+            'id' => $job->id, 'label' => 'AC-'.$job->id, 'step' => $job->step, 'lessonId' => $job->lesson_id,
+            // The lesson being generated now; a queued single-lesson job already names its lesson.
+            'currentLessonId' => in_array($job->status, ['queued', 'running'], true) ? ($job->current_lesson_id ?? $job->lesson_id) : null,
+            'name' => $lessonTitle ?? ($job->step === 'outline' ? 'Outline' : 'Lesson drafts'),
+            'status' => $job->status, 'statusLabel' => AiCourseJob::STATUSES[$job->status] ?? $job->status,
+            'attempts' => $job->attempts, 'estimateTokens' => $job->estimate_tokens, 'actualTokens' => $job->actual_tokens,
+            'canRetry' => CourseGenerationService::canRetry($job), 'createdAt' => $job->created_at?->toIso8601String() ?? '',
+            'reason' => self::jobReason($job),
+            'setupHref' => $job->status === 'provider_paused' ? CourseAiSettings::SETUP_HREF : null,
+        ];
+    }
+
+    /** Why a finished job did not complete, in admin wording; null while it is queued, running or completed. */
+    public static function jobReason(AiCourseJob $job): ?string
+    {
+        if (in_array($job->status, ['queued', 'running', 'completed'], true)) {
+            return null;
+        }
+
+        return CourseAiSettings::message((string) ($job->error_code ?: ($job->status === 'timed_out' ? 'PROVIDER_TIMEOUT' : 'PROVIDER_UNAVAILABLE')));
+    }
+
+    /** @return array<string, mixed> */
+    public function release(AiCourseRelease $release): array
+    {
+        $course = $release->learning_course_id ? LearningCourse::query()->find($release->learning_course_id, ['id', 'slug', 'is_published']) : null;
+
+        return [
+            'id' => $release->id, 'draftId' => $release->draft_id, 'revision' => $release->revision, 'title' => $release->title,
+            'tier' => $release->tier, 'level' => $release->level, 'lessonCount' => $release->lesson_count,
+            'archived' => $release->archived_at !== null, 'publishedAt' => $release->created_at?->toIso8601String() ?? '',
+            'publishedBy' => $release->published_by ? DB::table('users')->where('id', $release->published_by)->value('name') : null,
+            'learnerHref' => $release->archived_at === null && $course?->is_published ? route('learning.courses.show', $course->slug, false) : null,
+            'analyticsHref' => route('admin.ai-courses.analytics', ['course' => 'release:'.$release->id], false),
+        ];
+    }
+
+    /**
+     * AI connection for both course features: the configuration and connection test on Courses → AI settings.
+     *
+     * @return array{status: string, setupHref: string, message: string|null}
+     */
+    public function connection(): array
+    {
+        $connection = app(CourseAiSettings::class)->connection();
+
+        return ['status' => $connection['status'], 'setupHref' => CourseAiSettings::SETUP_HREF, 'message' => $connection['message']];
+    }
+}

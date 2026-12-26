@@ -64,6 +64,46 @@ export default function InterviewCatalog({ options, sets, questions, settings, f
     }, [editing]);
     const [search, setSearch] = useState(filters.search);
     const [setFilter, setSetFilter] = useState(String(filters.set || ''));
+    const [selected, setSelected] = useState<Set<number>>(new Set());
+    const [moveSet, setMoveSet] = useState('');
+    const [bulkBusy, setBulkBusy] = useState(false);
+    const [bulkError, setBulkError] = useState('');
+    // Drop any stale selection when the question list changes (filter or page navigation).
+    useEffect(() => { setSelected(new Set()); setBulkError(''); }, [questions]);
+    const pageIds = questions.data.map(item => item.id);
+    const allSelected = pageIds.length > 0 && pageIds.every(id => selected.has(id));
+    const toggleOne = (id: number) => setSelected(previous => {
+        const next = new Set(previous);
+        if (next.has(id)) next.delete(id); else next.add(id);
+        return next;
+    });
+    const toggleAll = () => setSelected(previous => {
+        const next = new Set(previous);
+        if (pageIds.every(id => next.has(id))) pageIds.forEach(id => next.delete(id));
+        else pageIds.forEach(id => next.add(id));
+        return next;
+    });
+    const bulkDelete = () => {
+        if (!selected.size || bulkBusy) return;
+        if (!window.confirm(`Delete ${selected.size} selected question${selected.size === 1 ? '' : 's'}? Existing interview sessions keep their original questions.`)) return;
+        setBulkBusy(true); setBulkError('');
+        router.post(applicationUrl(`${base}/questions/bulk-delete`), { ids: [...selected] }, {
+            preserveScroll: true, preserveState: true,
+            onSuccess: () => setSelected(new Set()),
+            onError: issues => setBulkError(Object.values(issues).join(' ') || 'Unable to delete the selected questions.'),
+            onFinish: () => setBulkBusy(false),
+        });
+    };
+    const bulkMove = () => {
+        if (!selected.size || !moveSet || bulkBusy) return;
+        setBulkBusy(true); setBulkError('');
+        router.post(applicationUrl(`${base}/questions/bulk-move`), { ids: [...selected], set_id: Number(moveSet) }, {
+            preserveScroll: true, preserveState: true,
+            onSuccess: () => { setSelected(new Set()); setMoveSet(''); },
+            onError: issues => setBulkError(Object.values(issues).join(' ') || 'Unable to move the selected questions.'),
+            onFinish: () => setBulkBusy(false),
+        });
+    };
     const active = (group: string) => options.filter(option => option.group === group && option.is_active);
     const labelFor = (group: string, value: string) => options.find(option => option.group === group && option.key === value)?.label ?? value;
     const change = (key: string, value: FormData[string]) => setForm(previous => ({ ...previous, [key]: value }));
@@ -162,7 +202,17 @@ export default function InterviewCatalog({ options, sets, questions, settings, f
         {tab === 'questions' && <section className="pm-admin-panel">
             <div className="pm-interview-admin-title"><div><h2>Question bank</h2><p>Questions from published sets are selected for new practice sessions. Previously started interviews are unchanged.</p></div><div className="pm-interview-admin-header-actions"><button type="button" disabled={!sets.length} className="pm-admin-button" onClick={() => { setImportErrors({}); setImportFile(null); setImportSet(String(sets.find(item => String(item.id) === setFilter)?.id ?? sets[0]?.id ?? '')); setImportOpen(true); }}><UploadCloud size={17}/> Import questions</button><button type="button" disabled={!sets.length || !active('type').length} className="pm-admin-button pm-admin-button-primary" onClick={() => startCreate('question')}><Plus size={17}/> Add question</button></div></div>
             <form className="pm-interview-admin-filters" onSubmit={filter} role="search"><label className="pm-admin-field"><span>Search questions</span><input value={search} onChange={event => setSearch(event.target.value)} type="search" placeholder="Search question text"/></label><AdminChoice id="interview-filter-set" label="Question set" value={setFilter} onChange={setSetFilter} placeholder="All sets" clearable options={sets.map(item => ({ value: String(item.id), label: item.title }))}/><button type="submit" className="pm-admin-button"><Search size={17}/> Filter</button></form>
-            <div className="pm-interview-admin-record-list">{questions.data.map(item => <article className="pm-interview-admin-record" key={item.id}><div className="pm-interview-admin-record-text"><small>{item.set_title} · {labelFor('type', item.type)}{item.difficulty ? ` · ${labelFor('difficulty', item.difficulty)}` : ''}{item.topic ? ` · ${item.topic}` : ''}</small><h3>{item.text}</h3></div><span className={`pm-interview-admin-status ${item.is_active ? 'is-active' : ''}`}>{item.is_active ? 'Active' : 'Hidden'}</span><button type="button" className="pm-admin-button" onClick={() => startEdit('question', item)}><Pencil size={15}/> Edit</button><button type="button" className="pm-admin-button pm-interview-admin-delete" onClick={() => confirmDelete('question', item.id, item.text)}><Trash2 size={15}/> Delete</button></article>)}
+            {questions.data.length > 0 && <div className="pm-interview-admin-bulkbar">
+                <label className="pm-interview-admin-bulk-selectall"><input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all questions on this page"/><span>{selected.size > 0 ? `${selected.size} selected` : 'Select all on page'}</span></label>
+                {selected.size > 0 && <div className="pm-interview-admin-bulkactions">
+                    <AdminChoice id="interview-bulk-set" label="Move to set" value={moveSet} onChange={setMoveSet} placeholder="Choose a set" options={sets.map(item => ({ value: String(item.id), label: item.title }))}/>
+                    <button type="button" className="pm-admin-button pm-admin-button-primary" disabled={!moveSet || bulkBusy} onClick={bulkMove}><Layers3 size={15}/> Move</button>
+                    <button type="button" className="pm-admin-button pm-interview-admin-delete" disabled={bulkBusy} onClick={bulkDelete}><Trash2 size={15}/> Delete selected</button>
+                    <button type="button" className="pm-admin-button" disabled={bulkBusy} onClick={() => setSelected(new Set())}><X size={15}/> Clear</button>
+                </div>}
+            </div>}
+            {bulkError && <p className="pm-interview-admin-error" role="alert">{bulkError}</p>}
+            <div className="pm-interview-admin-record-list">{questions.data.map(item => <article className={`pm-interview-admin-record${selected.has(item.id) ? ' is-selected' : ''}`} key={item.id}><label className="pm-interview-admin-record-select"><input type="checkbox" checked={selected.has(item.id)} onChange={() => toggleOne(item.id)} aria-label={`Select question: ${item.text}`}/></label><div className="pm-interview-admin-record-text"><small>{item.set_title} · {labelFor('type', item.type)}{item.difficulty ? ` · ${labelFor('difficulty', item.difficulty)}` : ''}{item.topic ? ` · ${item.topic}` : ''}</small><h3>{item.text}</h3></div><span className={`pm-interview-admin-status ${item.is_active ? 'is-active' : ''}`}>{item.is_active ? 'Active' : 'Hidden'}</span><button type="button" className="pm-admin-button" onClick={() => startEdit('question', item)}><Pencil size={15}/> Edit</button><button type="button" className="pm-admin-button pm-interview-admin-delete" onClick={() => confirmDelete('question', item.id, item.text)}><Trash2 size={15}/> Delete</button></article>)}
                 {questions.data.length === 0 && <p className="pm-interview-admin-muted">No questions match these filters.</p>}</div>
             <div className="pm-interview-admin-pagination"><span>{questions.from ?? 0}–{questions.to ?? 0} of {questions.total}</span><AdjacentPagination previous={questions.prev_page_url} next={questions.next_page_url} label="Interview question pages"/></div>
         </section>}

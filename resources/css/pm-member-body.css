@@ -333,7 +333,7 @@
 }
 /* The member shell already owns the responsive horizontal gutter. Do not apply
    the public reader's second max-width or padding on the signed-in detail page. */
-.pm-app.pm-member-sidebar-layout .pm-member-growth-content > .pm-member-page-surface.gc-reader {
+.pm-app.pm-member-sidebar-layout .pm-member-growth-content > .pm-member-page-surface:is(.gc-reader, .growth-news) {
     width: 100%;
     max-width: 100%;
     margin-inline: 0;

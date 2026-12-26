@@ -491,3 +491,54 @@
 .pm-public-practice-option{border:1px solid var(--pm-guide-line);border-radius:var(--radius-control);padding:var(--s3);overflow-wrap:anywhere}
 .pm-public-practice-option.is-correct{border-color:var(--pm-guide-green)}
 .pm-public-practice-option.is-correct>strong{color:var(--pm-guide-green)}
+
+/* Lesson reader: outline on the right, main content first. */
+@media (min-width: 861px) {
+    .pm-course-reference .co-reader.is-outline-right { grid-template-columns: minmax(0,2fr) minmax(185px,.74fr); }
+    .pm-course-reference .co-reader.is-outline-right > aside { order: 2; }
+    .pm-course-reference .co-reader.is-outline-right > .co-flow { max-width: none; }
+}
+
+/* Knowledge check options: control beside its label. */
+.pm-lesson-workspace .pm-lesson-question .pm-course-lesson-options label { display: flex; flex-direction: row; align-items: center; gap: var(--s3); text-align: start; cursor: pointer; transition: border-color .15s, background-color .15s; }
+.pm-lesson-workspace .pm-lesson-question .pm-course-lesson-options label:hover { border-color: var(--pm-guide-blue); }
+.pm-lesson-workspace .pm-lesson-question .pm-course-lesson-options input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0; }
+.pm-lesson-workspace .pm-lesson-question .pm-course-lesson-options span { flex: 1 1 auto; min-width: 0; }
+.pm-lesson-workspace .pm-lesson-question-nav .pm-guide-button { gap: var(--s1); }
+
+/* Lesson finish bar. */
+.pm-lesson-finish { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s3); border: 1px solid var(--pm-guide-line); border-radius: var(--radius-control); background: var(--pm-guide-pale); }
+.pm-lesson-finish p { margin: 0; }
+.pm-lesson-finish-status { display: flex; align-items: center; gap: var(--s1); color: var(--pm-guide-ink); font-weight: var(--pm-guide-weight-control); }
+.pm-lesson-finish.is-ready { border-color: var(--pm-guide-blue); }
+.pm-lesson-finish.is-done { border-color: var(--pm-guide-green); background: var(--pm-guide-green-bg); }
+.pm-lesson-finish.is-done .pm-lesson-finish-status { color: var(--pm-guide-green); }
+.pm-lesson-finish .pm-guide-button { gap: var(--s1); }
+
+/* Ask AI about a reading section. */
+.pm-lesson-workspace .pm-lesson-ai-reading-actions { display: grid; gap: var(--s2); margin-block-start: var(--s4); padding: var(--s3); border: 1px solid var(--pm-guide-line); border-radius: var(--radius-control); background: var(--pm-guide-pale); color: inherit; }
+.pm-lesson-ai-reading-actions h3 { display: flex; align-items: center; gap: var(--s1); margin: 0; color: var(--pm-guide-ink); font: var(--pm-guide-weight-control) var(--pm-guide-text-body)/var(--pm-guide-line-control) var(--pm-guide-font); }
+.pm-lesson-ai-reading-actions h3 svg { color: var(--pm-guide-blue); }
+.pm-lesson-ai-reading-actions > p { margin: 0; }
+.pm-lesson-workspace .pm-lesson-ai-reading-actions > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--s2); margin: 0; }
+.pm-lesson-ai-chip { display: flex; align-items: center; gap: var(--s2); min-height: var(--pm-guide-button-height); padding: var(--s2) var(--s3); border: 1px solid var(--pm-guide-hover-border); border-radius: var(--radius-control); background: var(--pm-guide-white); color: var(--pm-guide-blue); font: var(--pm-guide-weight-control) var(--pm-guide-text-meta)/var(--pm-guide-line-control) var(--pm-guide-font); text-align: start; cursor: pointer; }
+.pm-lesson-ai-chip:hover { border-color: var(--pm-guide-blue); }
+.pm-lesson-ai-chip:focus-visible { outline: 3px solid var(--pm-guide-focus); outline-offset: 2px; }
+.pm-lesson-ai-chip-index { display: grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem; border-radius: var(--radius-pill); background: var(--pm-guide-pale); font-size: var(--pm-guide-text-meta); }
+.pm-lesson-continue { justify-self: start; margin-block-start: var(--s3); }
+
+/* Practice scenario answer form. */
+.pm-lesson-practice-feedback .pm-lesson-form { gap: var(--s2); }
+.pm-lesson-practice-feedback .pm-lesson-form textarea { min-height: 8rem; resize: vertical; }
+.pm-lesson-practice-feedback .pm-lesson-form .pm-guide-button { justify-self: end; }
+
+/* AI Assistant composer. */
+.pm-lesson-workspace .pm-lesson-ai-form { align-items: center; }
+.pm-lesson-workspace .pm-lesson-ai-form .pm-guide-button { min-width: 5.5rem; padding-inline: var(--s4); }
+
+/* Cue cards: long text scrolls inside the card instead of spilling out. */
+.pm-lesson-cue-side { overflow: hidden; grid-template-rows: auto minmax(0,1fr) auto; }
+.pm-lesson-cue-side .pm-lesson-cue-text { align-self: stretch; min-height: 0; overflow-y: auto; overflow-wrap: anywhere; }
+
+/* Sidebar card titles keep their compact size inside the workspace shell. */
+html .pm-course-reference .pm-lesson-workspace .co-reader > aside :is(.co-outline > h2, .pm-course-workspace-panel > h3) { margin: 0; font: var(--bold) var(--pmw-type-body)/1.4 var(--pm-guide-font); letter-spacing: normal; }

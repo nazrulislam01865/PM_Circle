@@ -21,7 +21,9 @@ test('all admin groups retain expansion state and active route opens its group',
         assert.ok(layout.includes(`useState(() => ${flag} || adminSidebarState.groups.${group})`));
         assert.ok(layout.includes(`if (${flag}) ${setter}(true)`));
     }
-    assert.match(layout, /adminSidebarState\.groups = \{ daily: dailyOpen, workspace: workspaceOpen, home: homeOpen, master: masterOpen, navigation: navOpen, pmp: pmpOpen, achievements: achievementsOpen, learning: learningOpen \}/);
+    assert.match(layout, /adminSidebarState\.groups = \{ daily: dailyOpen, workspace: workspaceOpen, home: homeOpen, master: masterOpen, navigation: navOpen, pmp: pmpOpen, achievements: achievementsOpen, learning: learningOpen, settings: settingsOpen \}/);
+    // The AI course pages (overview, inventory, workspace, analytics, guide) keep the Courses group open.
+    assert.match(layout, /const isLearning = isCourseLibrary \|\| isBulkUpload \|\| isCourseAi \|\| isAiCourses;/);
     assert.match(layout, /!window\.matchMedia\(adminDrawerMedia\)\.matches/g);
     assert.match(layout, /onClick=\{\(\) => setMobileOpen\(false\)\}/);
 });

@@ -148,8 +148,8 @@ export function LessonReading({lesson,annotations,busy,onAnnotation,error,active
                 </form>
             </DialogContent>
         </Dialog>
-        {onAskAi&&!!lesson.reading_sections?.length&&<details className="pm-lesson-ai-reading-actions"><summary>Ask AI about a reading section</summary><div>{lesson.reading_sections.map((part,index)=><button key={index} type="button" className="pm-guide-button is-outline" onClick={()=>onAskAi({text:'Explain this reading section',context:{focus:'reading',reading_section:index+1},label:plainFormattedText(part.heading)})}><Sparkles size={15}/>{plainFormattedText(part.heading)}</button>)}</div></details>}
+        {onAskAi&&!!lesson.reading_sections?.length&&<section className="pm-lesson-ai-reading-actions" aria-labelledby="lesson-ask-ai-title"><h3 id="lesson-ask-ai-title"><Sparkles size={16} aria-hidden="true"/>Ask AI to explain a section</h3><p className="pm-learn-v3-meta">Pick a section and the AI Assistant explains it in plain words.</p><div>{lesson.reading_sections.map((part,index)=><button key={index} type="button" className="pm-lesson-ai-chip" onClick={()=>onAskAi({text:'Explain this reading section',context:{focus:'reading',reading_section:index+1},label:plainFormattedText(part.heading)})}><span className="pm-lesson-ai-chip-index">{index+1}</span><span>{plainFormattedText(part.heading)}</span></button>)}</div></section>}
 
-        {onContinue&&<button className="btn outline" type="button" onClick={onContinue}>Continue to practice</button>}
+        {onContinue&&<button className="pm-guide-button pm-lesson-continue" type="button" onClick={onContinue}>Continue to practice</button>}
     </section></CourseWorkspacePanel>;
 }

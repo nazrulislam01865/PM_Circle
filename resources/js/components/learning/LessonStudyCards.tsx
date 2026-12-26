@@ -1,6 +1,6 @@
 import { applicationUrl } from '@/lib/application-url';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, RotateCcw } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, RotateCcw } from 'lucide-react';
 import { Link } from '@inertiajs/react';
 import { CourseWorkspacePanel } from './CourseWorkspace';
 import { QuestionScenario } from './QuestionScenario';
@@ -107,15 +107,20 @@ export function KnowledgeCheck({questions,feedback,choices,select,check,reset,co
     const [index,setIndex]=useState(0);
     const question=questions[index];
     const answer=question?feedback[question.id]:null;
-    const allChecked=questions.every(q=>Boolean(feedback[q.id]));
+    const checkedCount=questions.filter(q=>Boolean(feedback[q.id])).length;
+    const allChecked=checkedCount===questions.length;
     const hasAnswers=questions.some(q=>Boolean(choices[q.id]||feedback[q.id]));
     const resetChecks=async()=>{if(await reset())setIndex(0);};
     return <CourseWorkspacePanel className="pm-lesson-section"><div className="pm-lesson-between"><h2 id="lesson-check">Knowledge check</h2>{questions.length>0&&<button type="button" className="pm-guide-button is-outline" disabled={busy!==null||!hasAnswers} onClick={()=>void resetChecks()}><RotateCcw size={16} aria-hidden="true"/>{busy==='reset-checks'?'Resetting…':'Reset'}</button>}</div>
-        {question?<><QuestionScenario key={question.id} text={question.scenarioText} videoUrl={question.scenarioVideoUrl}/><fieldset className="pm-lesson-question" disabled={busy!==null||Boolean(answer)}><legend>{question.prompt}</legend><p className="pm-learn-v3-meta">{questionTypeLabel(question.questionType)}</p><QuestionAnswerInput id={question.id} type={question.questionType} options={question.options} value={choices[question.id]??''} onChange={option=>select(question.id,option)}/></fieldset>
+        {question?<><QuestionScenario key={question.id} text={question.scenarioText} videoUrl={question.scenarioVideoUrl}/><fieldset className="pm-lesson-question" disabled={busy!==null||Boolean(answer)}><legend>{question.prompt}</legend><p className="pm-learn-v3-meta">Question {index+1} of {questions.length} · {questionTypeLabel(question.questionType)}{question.questionType==='multiple_choice'?' — select all that apply':''}</p><QuestionAnswerInput id={question.id} type={question.questionType} options={question.options} value={choices[question.id]??''} onChange={option=>select(question.id,option)}/></fieldset>
         <button className="pm-guide-button pm-lesson-end" type="button" disabled={busy!==null||!choices[question.id]?.trim()||Boolean(answer)} onClick={()=>check(question)}>{busy==='check'?'Checking…':'Check answer'}</button>
         {answer&&<div className={`pm-course-lesson-feedback ${answer.correct===null?'':answer.correct?'is-correct':'is-incorrect'}`} role="status"><strong>{answer.correct===null?'Sample answer (self-review)':answer.correct?'Correct answer':'Incorrect — correct answer:'} {(answer.correct===null||!answer.correct)&&answerLabel(question.questionType,question.options,answer.correctOption)}</strong>{needsGeneralExplanation(answer.correctOption,answer.optionExplanations)&&answer.explanation&&<p>{answer.explanation}</p>}{needsGeneralExplanation(answer.correctOption,answer.optionExplanations)&&answer.correct===false&&answer.correctExplanation&&answer.correctExplanation!==answer.explanation&&<p><strong>Why the correct answer is right: </strong>{answer.correctExplanation}</p>}<OptionExplanations options={question.options} correct={answer.correctOption} explanations={answer.optionExplanations}/></div>}
+        {answer&&index<questions.length-1&&<button type="button" className="pm-guide-button is-outline pm-lesson-end" onClick={()=>setIndex(questions.findIndex((q,i)=>i>index&&!feedback[q.id])>-1?questions.findIndex((q,i)=>i>index&&!feedback[q.id]):index+1)}>Next question<ArrowRight size={14}/></button>}
         <div className="pm-lesson-question-nav"><button type="button" className="pm-guide-button is-outline" disabled={index===0} onClick={()=>setIndex(index-1)}><ArrowLeft size={14}/>Previous</button><div className="pm-lesson-question-numbers">{questions.map((q,i)=><button type="button" key={q.id} className={`pm-guide-button is-outline${feedback[q.id]?' is-checked':''}`} aria-current={i===index?'step':undefined} aria-label={`Question ${i+1}${feedback[q.id]?', checked':''}`} onClick={()=>setIndex(i)}>{i+1}</button>)}</div><button type="button" className="pm-guide-button is-outline" disabled={index===questions.length-1} onClick={()=>setIndex(index+1)}>Next<ArrowRight size={14}/></button></div></>:<p className="pm-learn-v3-meta">No knowledge questions are published for this lesson.</p>}
-        {completed?<Link href={applicationUrl(nextHref)} className="pm-guide-button pm-lesson-end">{nextLabel}<ArrowRight size={16}/></Link>:<><button type="button" className="pm-guide-button pm-lesson-end" disabled={!allChecked||busy!==null} onClick={complete}>{busy==='complete'?'Saving…':'Mark lesson complete'}</button>{!allChecked&&<p className="pm-learn-v3-meta">Check your answer to all {questions.length} questions to complete the lesson.</p>}</>}
+        <div className={`pm-lesson-finish${completed?' is-done':allChecked?' is-ready':''}`}>
+            {completed?<><p className="pm-lesson-finish-status"><Check size={18} aria-hidden="true"/>Lesson completed</p><Link href={applicationUrl(nextHref)} className="pm-guide-button">{nextLabel}<ArrowRight size={16}/></Link></>
+            :<><div><p className="pm-lesson-finish-status">{allChecked?'All questions checked — you can finish this lesson.':`${checkedCount} of ${questions.length} questions checked`}</p>{!allChecked&&<p className="pm-learn-v3-meta">Check every answer to finish the lesson.</p>}</div><button type="button" className="pm-guide-button" disabled={!allChecked||busy!==null} onClick={complete}>{busy==='complete'?'Saving…':<><Check size={16} aria-hidden="true"/>Complete lesson</>}</button></>}
+        </div>
         {error&&<p className="pm-course-lesson-error" role="alert">{error}</p>}
     </CourseWorkspacePanel>;
 }

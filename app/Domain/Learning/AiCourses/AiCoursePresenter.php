@@ -2,12 +2,14 @@
 
 namespace App\Domain\Learning\AiCourses;
 
+use App\Domain\AI\Services\AiAdminAccess;
 use App\Models\AiCourseDraft;
 use App\Models\AiCourseJob;
 use App\Models\AiCourseLesson;
 use App\Models\AiCourseRelease;
 use App\Models\AiCourseSettings;
 use App\Models\LearningCourse;
+use App\Support\Admin\StaffAccess;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -60,9 +62,12 @@ final class AiCoursePresenter
                 'minutes' => (int) ($brief['minutes'] ?? 7), 'count' => (int) ($brief['count'] ?? 0),
                 'prerequisites' => $brief['prerequisites'] ?? '', 'context' => $brief['context'] ?? '', 'tone' => $brief['tone'] ?? AiCourseOptions::TONES[0],
                 'references' => $brief['references'] ?? [], 'constraints' => $brief['constraints'] ?? '', 'visual' => $brief['visual'] ?? AiCourseOptions::VISUALS[0],
+                'tags' => CourseDetails::tags($brief['tags'] ?? []),
             ],
+            'details' => $this->details($draft, $lessons),
             'lessons' => $lessons->map(fn (AiCourseLesson $lesson): array => $this->lesson($lesson))->values()->all(),
             'qa' => $qa ? ['passing' => (bool) ($qa['passing'] ?? false), 'current' => $current, 'issues' => $qa['issues'] ?? [], 'checkedAt' => (string) ($qa['checked_at'] ?? '')] : null,
+            'cover' => $this->cover($draft, $lessons),
             'latestJob' => $job ? $this->job($job) : null,
             'briefComplete' => CourseBriefService::complete($draft),
             'canSubmit' => in_array($draft->stage, ['draft', 'outline', 'lessons'], true) && $blockers === [],
@@ -72,6 +77,63 @@ final class AiCoursePresenter
             'category' => CoursePublisher::category($draft),
             'categoriesHref' => route('admin.master-data.index', [], false),
         ];
+    }
+
+    /** Course page text for the course library, with what is still blank. @return array<string, mixed> */
+    private function details(AiCourseDraft $draft, Collection $lessons): array
+    {
+        $saved = CourseDetails::stored($draft);
+
+        return [
+            'overview' => $saved['overview'], 'note' => $saved['note'], 'faq' => $saved['faq'],
+            'modules' => array_map(fn (string $module): array => ['module' => $module, 'summary' => $saved['modules'][$module] ?? ''], CourseDetails::modules($lessons)),
+            'missing' => CourseDetails::missing($draft, $lessons),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function cover(AiCourseDraft $draft, Collection $lessons): array
+    {
+        $state = CourseCoverWorkflow::state($draft);
+        $version = $state === 'ready' ? CourseCoverAsset::version($draft) : null;
+        $user = request()->user();
+        $enabled = (bool) AiCourseSettings::current()->cover_enabled;
+
+        return [
+            'status' => $state,
+            'enabled' => $enabled,
+            'required' => CourseCoverWorkflow::required($draft),
+            'version' => $version,
+            'prompt' => (string) ($draft->brief['cover_prompt'] ?? ''),
+            'removeUrl' => route('admin.ai-courses.cover.remove', $draft->id, false),
+            'canRemove' => CourseAccess::canEdit($user, $draft) && (CourseCoverWorkflow::required($draft) || $draft->cover_image_path !== null)
+                && in_array($draft->stage, ['draft', 'outline', 'lessons', 'in_review'], true) && ! in_array($state, ['queued', 'running', 'unknown'], true),
+            'previewUrl' => $version === null ? null : route('admin.ai-courses.cover.preview', ['draft' => $draft->id, 'v' => $version], false),
+            'generateUrl' => route('admin.ai-courses.cover.generate', $draft->id, false),
+            'canGenerate' => $enabled && StaffAccess::allows($user, 'courses.create') && CourseAccess::canEdit($user, $draft)
+                && in_array($draft->stage, ['draft', 'outline', 'lessons', 'in_review'], true) && CourseStage::progress($draft, $lessons, 3)['maxStep'] >= 3,
+            'setupHref' => $user && StaffAccess::allows($user, 'courses.manage') && StaffAccess::allows($user, 'ai_workspace.manage')
+                && app(AiAdminAccess::class)->allows($user, 'ai.manage_features') ? route('admin.ai.course-assistant-settings.index', [], false).'#course-cover' : null,
+            'error' => match ($state) {
+                'stale' => 'The cover no longer matches this course or its saved file is missing. Generate a fresh cover.',
+                'unknown' => 'The provider outcome is unconfirmed. Check the AI request before requesting another image.',
+                'failed' => self::coverFailure((string) $draft->cover_error_code),
+                default => null,
+            },
+        ];
+    }
+
+    /** Provider error bodies and saved credentials must never become screen props. */
+    private static function coverFailure(string $code): string
+    {
+        if (str_contains($code, 'BUDGET') || str_contains($code, 'QUOTA') || str_contains($code, 'COST')) {
+            return 'The image budget or provider quota was reached. Check the limits in Course AI Setup.';
+        }
+        if (str_contains($code, 'MODEL') || str_contains($code, 'CREDENTIAL') || str_contains($code, 'CONFIGURED') || str_contains($code, 'DISABLED')) {
+            return 'Check the selected image model, connection and enable switch in Course AI Setup.';
+        }
+
+        return 'Cover generation did not finish. Check Course AI Setup before trying again.';
     }
 
     /** @return array<string, mixed> */
@@ -91,6 +153,8 @@ final class AiCoursePresenter
                 'quiz' => ['q' => (string) ($content['quiz']['q'] ?? ''), 'options' => array_values(array_pad(array_slice($content['quiz']['options'] ?? [], 0, 3), 3, '')),
                     'correct' => (int) ($content['quiz']['correct'] ?? 0), 'why' => (string) ($content['quiz']['why'] ?? '')],
                 ...self::richContent($content),
+                'readingHeading' => (string) ($content['reading_heading'] ?? ''), 'example' => (string) ($content['example'] ?? ''),
+                'whenToApply' => (string) ($content['when_to_apply'] ?? ''),
             ],
             'starter' => $lesson->starter !== null, 'reviewed' => $lesson->reviewed_at !== null,
         ];
@@ -111,6 +175,8 @@ final class AiCoursePresenter
             'knowledgeChecks' => array_map(fn (array $check): array => [
                 'kind' => $check['kind'], 'difficulty' => $check['difficulty'], 'questionType' => $check['question_type'], 'prompt' => $check['prompt'],
                 'scenarioText' => $check['scenario_text'], 'options' => $check['options'], 'correctOption' => $check['correct_option'], 'explanation' => $check['explanation'],
+                ...(isset($check['option_explanations']) ? ['optionExplanations' => $check['option_explanations']] : []),
+                ...(isset($check['revisit_section_order']) ? ['revisitSectionOrder' => $check['revisit_section_order']] : []),
             ], CourseKnowledgeChecks::stored($content)),
             'glossary' => $pairs($content['glossary'] ?? [], 'term', 'meaning'),
             'scenario' => is_array($scenario) ? ['question' => (string) ($scenario['question'] ?? ''), 'answer' => (string) ($scenario['answer'] ?? '')] : null,
@@ -127,13 +193,40 @@ final class AiCoursePresenter
             'id' => $job->id, 'label' => 'AC-'.$job->id, 'step' => $job->step, 'lessonId' => $job->lesson_id,
             // The lesson being generated now; a queued single-lesson job already names its lesson.
             'currentLessonId' => in_array($job->status, ['queued', 'running'], true) ? ($job->current_lesson_id ?? $job->lesson_id) : null,
-            'name' => $lessonTitle ?? ($job->step === 'outline' ? 'Outline' : 'Lesson drafts'),
+            'name' => $lessonTitle ?? match ($job->step) { 'outline' => 'Outline', 'details' => 'Course page details', default => 'Lesson drafts' },
             'status' => $job->status, 'statusLabel' => AiCourseJob::STATUSES[$job->status] ?? $job->status,
             'attempts' => $job->attempts, 'estimateTokens' => $job->estimate_tokens, 'actualTokens' => $job->actual_tokens,
             'canRetry' => CourseGenerationService::canRetry($job), 'createdAt' => $job->created_at?->toIso8601String() ?? '',
             'reason' => self::jobReason($job),
+            'progress' => self::progress($job),
             'setupHref' => $job->status === 'provider_paused' ? CourseAiSettings::SETUP_HREF : null,
         ];
+    }
+
+    /**
+     * Real progress of a queued or running job: finished steps out of all steps. `elapsed` is how long the current
+     * step has been running, so the screen can move the bar gently between two finished steps.
+     *
+     * @return array{done: int, total: int, elapsed: int, current: string|null}|null
+     */
+    public static function progress(AiCourseJob $job): ?array
+    {
+        if (! in_array($job->status, ['queued', 'running'], true)) {
+            return null;
+        }
+        $done = 0;
+        $total = 1;
+        $current = null;
+        if ($job->step === 'lessons') {
+            $current = ($id = $job->current_lesson_id ?? $job->lesson_id) ? AiCourseLesson::query()->whereKey($id)->value('title') : null;
+            if ($job->lesson_id === null) {
+                $lessons = AiCourseLesson::query()->where('draft_id', $job->draft_id)->where('seed', 'ai')->get(['id', 'content']);
+                $done = $lessons->whereNotNull('content')->count();
+                $total = max(1, $lessons->count());
+            }
+        }
+
+        return ['done' => min($done, $total), 'total' => $total, 'elapsed' => $job->status === 'running' ? (int) max(0, $job->updated_at?->diffInSeconds(now()) ?? 0) : 0, 'current' => $current];
     }
 
     /** Why a finished job did not complete, in admin wording; null while it is queued, running or completed. */

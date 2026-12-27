@@ -50,15 +50,15 @@ final class PostCheckMedia
         }
         $name = basename($url);
         $source = 'post-check-images/'.$name;
-        $destinationDisk = $post->visibility === 'members' ? 'local' : 'public';
-        $destination = ($post->visibility === 'members' ? 'post-images-private/' : 'post-images/').$name;
+        $destinationDisk = Post::hasPrivateMedia($post->visibility) ? 'local' : 'public';
+        $destination = (Post::hasPrivateMedia($post->visibility) ? 'post-images-private/' : 'post-images/').$name;
         if (! Storage::disk('local')->exists($source)) {
             throw new RuntimeException('POST_CHECK_IMAGE_MISSING');
         }
         if (! Storage::disk($destinationDisk)->put($destination, Storage::disk('local')->get($source))) {
             throw new RuntimeException('POST_CHECK_IMAGE_PUBLISH_FAILED');
         }
-        $post->image_path = $post->visibility === 'members'
+        $post->image_path = Post::hasPrivateMedia($post->visibility)
             ? '/posts/'.$post->id.'/media/'.$name : '/post-media/'.$name;
         // Delete the staged copy only after the record has been successfully saved by the caller.
     }
@@ -69,8 +69,8 @@ final class PostCheckMedia
             Storage::disk('local')->delete('post-check-images/'.basename($oldUrl));
             // Callers invoke cleanup only after the approved record has committed.
             // The passed Post instance may still have its pre-approval status.
-            $disk = $post->visibility === 'members' ? 'local' : 'public';
-            $folder = $post->visibility === 'members' ? 'post-images-private/' : 'post-images/';
+            $disk = Post::hasPrivateMedia($post->visibility) ? 'local' : 'public';
+            $folder = Post::hasPrivateMedia($post->visibility) ? 'post-images-private/' : 'post-images/';
             app(CommunityImageVariants::class)->queue($disk, $folder.basename($oldUrl));
         }
     }

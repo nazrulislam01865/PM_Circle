@@ -23,20 +23,24 @@ export function PostReactionSummary({ postId, total, counts, onRefresh }: {
     const trigger = useRef<HTMLButtonElement>(null);
     const close = () => { setOpen(false); requestAnimationFrame(() => trigger.current?.focus()); };
     const options = useReactionOptions(true);
-    const displayed = options.filter(option => (counts[option.type] ?? 0) > 0)
+    // Clap has its own button and count, so this number beside Like covers the other reactions only.
+    const shown = total - (counts.clap ?? 0);
+    const displayed = options.filter(option => option.type !== 'clap' && (counts[option.type] ?? 0) > 0)
         .sort((a, b) => (counts[b.type] ?? 0) - (counts[a.type] ?? 0))
         .slice(0, 3);
 
-    if (total < 1) return null;
+    if (shown < 1) return null;
+    // A lone thumb next to the Like button would only repeat its icon.
+    const onlyLikes = displayed.length === 1 && displayed[0].type === 'like';
 
     return <>
         <button ref={trigger} data-feed-pin={open || undefined} type="button" className="pm-post-reaction-summary" onClick={() => setOpen(true)}
             onPointerEnter={preloadReactionDialog} onFocus={preloadReactionDialog} onPointerDown={preloadReactionDialog}
-            aria-label={`View ${total} ${total === 1 ? 'reaction' : 'reactions'} and members`}>
-            <span className="pm-post-reaction-stack" aria-hidden="true">
+            aria-label={`View ${shown} ${shown === 1 ? 'reaction' : 'reactions'} and members`}>
+            {!onlyLikes && <span className="pm-post-reaction-stack" aria-hidden="true">
                 {displayed.map(({ type }) => <ReactionMark key={type} type={type}/>)}
-            </span>
-            <span className="pm-post-reaction-total">{total}</span>
+            </span>}
+            <span className="pm-post-reaction-total">{shown}</span>
         </button>
         {open && <DeferredInteraction label="reactions" onClose={close} overlay><PostReactionDialog postId={postId} initialTotal={total} initialCounts={counts}
             onClose={close} onRefresh={onRefresh}/></DeferredInteraction>}

@@ -12,7 +12,7 @@ import type { PostSecondaryActions } from './usePostSecondaryActions';
 const EMPTY_REACTION_COUNTS: ReactionCounts = {};
 
 /** A single interaction contract for homepage, dashboard and public community posts. */
-export function PostEngagementActions({ postId, initial, total, version, breakdown = EMPTY_REACTION_COUNTS, comments, canInteract, onJoin, showSave = false, secondary, inlineComments = true, onReactionChange, onCommentAdded }: {
+export function PostEngagementActions({ postId, initial, total, version, breakdown = EMPTY_REACTION_COUNTS, comments, canInteract, onJoin, showSave = false, secondary, inlineComments = true, shareable = true, onReactionChange, onCommentAdded }: {
     postId: number;
     initial?: ReactionType | null;
     total: number;
@@ -24,6 +24,8 @@ export function PostEngagementActions({ postId, initial, total, version, breakdo
     showSave?: boolean;
     secondary: PostSecondaryActions;
     inlineComments?: boolean;
+    /** False for posts nobody else can open. */
+    shareable?: boolean;
     onReactionChange?: (reaction: ReactionType | null, count: number, counts: ReactionCounts, version?: number | null) => void;
     onCommentAdded?: (count?: number) => void;
 }) {
@@ -75,7 +77,7 @@ export function PostEngagementActions({ postId, initial, total, version, breakdo
         {showSave && <button type="button" className="pm-home-action pm-post-save-action" aria-pressed={secondary.saved} onClick={() => { void secondary.toggleSave(); }} disabled={secondary.saveBusy}>
             <Bookmark size={19} fill={secondary.saved ? 'currentColor' : 'none'} aria-hidden="true" /> <span className="pm-action-label">{secondary.saved ? 'Saved' : 'Save'}</span>
         </button>}
-        <button type="button" className="pm-home-action pm-post-share-action" onClick={() => { void secondary.share(); }}><Share2 size={19} aria-hidden="true"/><span className="pm-action-label">{secondary.copied ? 'Copied' : 'Share'}</span></button>
+        {shareable && <button type="button" className="pm-home-action pm-post-share-action" onClick={() => { void secondary.share(); }}><Share2 size={19} aria-hidden="true"/><span className="pm-action-label">{secondary.copied ? 'Copied' : 'Share'}</span></button>}
         {(secondary.saveError || secondary.error) && <span className="pm-post-secondary-error" role="alert">{secondary.saveError || secondary.error}</span>}
         {secondary.copied && <span className="pm-post-copy-status" role="status">Link copied.</span>}
     </EngagementActionBar>

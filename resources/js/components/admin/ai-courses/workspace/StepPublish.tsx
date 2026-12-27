@@ -12,6 +12,7 @@ import {
     AcsTag,
 } from '../AcsPrimitives';
 import { acsPaths, acsUrl } from '../routes';
+import { coverBlocksRelease } from './cover-state';
 import type { WorkspaceStepProps } from './types';
 
 /** Step 5: publish an approved version, reopen the draft, or discard it; then the release history. */
@@ -41,8 +42,9 @@ export function StepPublish({
     const latest = releases.find(
         (release) => !release.archived && release.learnerHref,
     );
+    const coverBlocked = coverBlocksRelease(draft.cover);
     const publishBlocked =
-        !permissions.canPublish || full || busy || category === '';
+        !permissions.canPublish || full || busy || category === '' || coverBlocked;
 
     return (
         <>
@@ -116,6 +118,9 @@ export function StepPublish({
                         </p>
                     </div>
                 )}
+                {coverBlocked && draft.stage !== 'published' && (
+                    <AcsState tone="warning" role="status">Publishing needs a ready cover for this course version.</AcsState>
+                )}
                 {publishError && (
                     <AcsState tone="warning" role="alert">{publishError}</AcsState>
                 )}
@@ -159,7 +164,7 @@ export function StepPublish({
                                         )
                                     }
                                 >
-                                    Reopen draft
+                                    {draft.cover && draft.cover.status === 'missing' ? 'Reopen to add a cover' : 'Reopen draft'}
                                 </AcsButton>
                             )}
                         {permissions.isAdminView && permissions.canEdit && (

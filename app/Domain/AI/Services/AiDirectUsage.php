@@ -46,7 +46,7 @@ final class AiDirectUsage
                 'model_price_snapshot' => json_encode($price, JSON_THROW_ON_ERROR), 'lease_until' => now()->addMinutes(3),
                 'created_at' => now(), 'updated_at' => now(),
             ]);
-            $this->budget->reserveAmount($id, $feature, $estimate);
+            $this->budget->reserveAmount($id, $feature, $estimate, editorialImage: in_array($subjectType, ['course_image', 'course_image_test'], true));
             $this->budget->reserveCredential($id, $credential);
             if ($memberId !== null && $hold > 0) app(AiCreditService::class)->reserve($memberId, $id, $hold);
             if ($runId && in_array($runTable, ['post_check_runs', 'comment_check_runs'], true)) {
@@ -110,7 +110,7 @@ final class AiDirectUsage
                 $charge = $errorCode === null ? ResumeCreditPricing::settle(['input_tokens' => $input, 'output_tokens' => $output], (int) $price['member_credit_rate'], (int) $row->estimated_hold) : 0;
                 app(AiCreditService::class)->finish((int) $row->user_id, $id, $charge);
             }
-            if ($row->credential_ref && $row->subject_type !== 'workspace_credential_test') DB::afterCommit(fn () => app(AiCredentialHealth::class)->success($row->credential_ref));
+            if ($row->credential_ref && ! in_array($row->subject_type, ['workspace_credential_test', 'course_image_test'], true)) DB::afterCommit(fn () => app(AiCredentialHealth::class)->success($row->credential_ref));
             DB::table('ai_requests')->where('id', $id)->update(['model_price_snapshot'=>json_encode($price, JSON_THROW_ON_ERROR), 'final_charge' => $charge, 'status' => $errorCode === null ? 'completed' : 'failed', 'error_code' => $errorCode, 'input_tokens' => (int) $input, 'cached_tokens' => (int) $cached, 'output_tokens' => (int) $output, 'cost_usd' => $cost, 'completed_at' => now(), 'lease_until' => null, 'updated_at' => now()]);
         }, 3);
     }

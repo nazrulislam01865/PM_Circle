@@ -1,4 +1,5 @@
 import {
+    AcsCheck,
     AcsFields,
     AcsFieldset,
     AcsInput,
@@ -19,6 +20,7 @@ import {
     AcsLink,
     AcsNotice,
 } from '@/components/admin/ai-courses/AcsPrimitives';
+import { AcsTagInput } from '@/components/admin/ai-courses/AcsTagInput';
 import { useAcsToast } from '@/components/admin/ai-courses/AcsToast';
 import { acsPaths, acsUrl } from '@/components/admin/ai-courses/routes';
 import { useForm } from '@inertiajs/react';
@@ -46,6 +48,24 @@ const blankRow = (): PlanRow => ({
     minutes: '7',
 });
 
+/** Entries are kept for this browser tab, so leaving (for example to set up AI) does not lose them. */
+const SAVED = 'pm-acs-course-brief';
+function savedEntries<T>(blank: T): T {
+    try {
+        const stored = window.sessionStorage.getItem(SAVED);
+        return stored ? { ...blank, ...(JSON.parse(stored) as Partial<T>) } : blank;
+    } catch {
+        return blank;
+    }
+}
+const forgetEntries = () => {
+    try {
+        window.sessionStorage.removeItem(SAVED);
+    } catch {
+        // Storage can be unavailable; there is then nothing to forget.
+    }
+};
+
 /** Create the brief form: the error copy matches the prototype's toasts. */
 function BriefForm({
     limit,
@@ -63,7 +83,7 @@ function BriefForm({
     const languages = acsOptions(options.languages, acsLanguages);
     const tones = acsOptions(options.tones, acsTones);
     const visuals = acsOptions(options.visuals, acsVisuals);
-    const form = useForm({
+    const [blank] = useState(() => ({
         title: '',
         topic: '',
         audience: '',
@@ -78,12 +98,35 @@ function BriefForm({
         visual: visuals[0]?.value ?? '',
         references: '',
         constraints: '',
+        tags: [] as string[],
+        cover_auto: false,
+        cover_prompt: '',
         mode: 'ai' as 'ai' | 'manual',
         count: String(Math.min(4, limit)),
         minutes: '7',
         rows: [blankRow()] as PlanRow[],
+    }));
+    const [initial] = useState(() => {
+        const entries = savedEntries(blank);
+        rowSeq = Math.max(rowSeq, ...entries.rows.map((row) => row.uid));
+        return entries;
     });
+    const [restored, setRestored] = useState(initial !== blank);
+    const form = useForm(initial);
     const d = form.data;
+    useEffect(() => {
+        if (JSON.stringify(d) === JSON.stringify(blank)) return forgetEntries();
+        try {
+            window.sessionStorage.setItem(SAVED, JSON.stringify(d));
+        } catch {
+            // Without storage the form still works; it just is not remembered.
+        }
+    }, [d, blank]);
+    const startOver = () => {
+        forgetEntries();
+        setRestored(false);
+        form.setData(blank);
+    };
     const manual = d.mode === 'manual';
     const text = (
         key:
@@ -101,6 +144,7 @@ function BriefForm({
             | 'visual'
             | 'references'
             | 'constraints'
+            | 'cover_prompt'
             | 'count'
             | 'minutes',
     ) => ({
@@ -228,12 +272,15 @@ function BriefForm({
             visual: d.visual,
             references: references.join('\n'),
             constraints: t(d.constraints),
+            tags: d.tags,
+            cover_auto: d.cover_auto,
+            cover_prompt: d.cover_auto ? t(d.cover_prompt) : '',
             mode: d.mode,
             count,
             minutes,
             lessons,
         }));
-        form.post(acsUrl.store());
+        form.post(acsUrl.store(), { onSuccess: forgetEntries });
     }
 
     return (
@@ -241,6 +288,14 @@ function BriefForm({
             className="pm-acs-stack pm-acs-form pm-acs-create"
             onSubmit={submit}
         >
+            {restored && (
+                <AcsNotice>
+                    Your earlier entries are back.{' '}
+                    <AcsButton variant="outline" onClick={startOver}>
+                        Start over
+                    </AcsButton>
+                </AcsNotice>
+            )}
             <AcsCard title="1. Course information">
                 <AcsFields>
                     <AcsInput
@@ -296,6 +351,14 @@ function BriefForm({
                     placeholder="What will people gain, and why is it useful?"
                     {...text('blurb')}
                 />
+                <AcsTagInput
+                    label="Suggested tags (optional)"
+                    hint="Press Enter or comma after each tag. They help people find the course. Leave it empty and AI suggests tags for you."
+                    value={d.tags}
+                    suggestions={options.tags}
+                    error={form.errors.tags}
+                    onChange={(tags) => form.setData('tags', tags)}
+                />
             </AcsCard>
             <AcsCard title="2. Learning brief">
                 <AcsTextarea
@@ -350,9 +413,10 @@ function BriefForm({
                     {...text('constraints')}
                 />
                 <p className="pm-acs-small">
-                    Lesson format: reading, key takeaways, practice, cue card
-                    and a quiz with an explained answer. Visual aids are a brief
-                    for the author and reviewer, not generated assets.
+                    Web addresses you add here become clickable references for
+                    learners. Each lesson includes formatted reading, key
+                    takeaways, an example, practice, cue cards and questions
+                    with explained answers.
                 </p>
             </AcsCard>
             <AcsCard title="3. Lesson plan">
@@ -506,6 +570,39 @@ function BriefForm({
                         timings. It does not replace your outline.
                     </p>
                 </AcsFieldset>
+            </AcsCard>
+            <AcsCard title="4. Cover image (optional)">
+                <AcsCheck
+                    name="coverAuto"
+                    checked={d.cover_auto}
+                    onChange={(event) =>
+                        form.setData('cover_auto', event.target.checked)
+                    }
+                >
+                    Generate a cover image automatically
+                </AcsCheck>
+                {d.cover_auto ? (
+                    <>
+                        <AcsTextarea
+                            label="Describe the cover you want (optional)"
+                            name="coverPrompt"
+                            maxLength={600}
+                            placeholder="E.g. A small team around a warehouse map, flat illustration, calm blue tones"
+                            {...text('cover_prompt')}
+                        />
+                        <p className="pm-acs-small">
+                            {d.cover_prompt.length}/600. Leave it empty to let
+                            AI choose from the course information. The cover is
+                            made once the lesson plan is ready.
+                        </p>
+                    </>
+                ) : (
+                    <p className="pm-acs-small">
+                        No image is made unless you ask for one. You can
+                        generate a cover later in the course workspace, or
+                        publish without it.
+                    </p>
+                )}
             </AcsCard>
             <AcsActions>
                 <AcsLink href={acsPaths.index} variant="outline">

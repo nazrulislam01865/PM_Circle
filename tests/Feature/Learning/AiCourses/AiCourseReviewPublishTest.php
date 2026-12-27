@@ -217,7 +217,7 @@ final class AiCourseReviewPublishTest extends TestCase
             ->where('canRead', true)->has('questions', 1)->where('questions.0.questionType', 'single_choice')->where('lesson.glossary.0.term', 'Risk')
             ->where('lesson.practice_scenario.question', 'A supplier is late. What do you record?')->missing('lesson.practice_scenario.answer'));
         $this->actingAs($admin);
-        $this->assertSame([['title' => 'Core', 'topics' => ['Planned lesson 1', 'Planned lesson 2']]], $course->outline);
+        $this->assertSame([['title' => 'Core', 'topics' => ['Planned lesson 1', 'Planned lesson 2'], 'summary' => 'Outcome 1. Outcome 2.']], $course->outline);
         $v1 = AiCourseRelease::query()->sole();
         $this->assertSame([1, null, 2], [$v1->revision, $v1->archived_at, $v1->lesson_count]);
         $this->assertTrue(DB::table('activity_audit_events')->where('event', 'ai_course_published')->where('subject_id', $v1->id)->exists());

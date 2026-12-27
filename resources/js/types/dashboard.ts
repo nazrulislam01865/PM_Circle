@@ -3,6 +3,7 @@ import type { ProfileRewardData } from '@/types/reward';
 export type DashboardPlan = string;
 export type MemberFeatureAccess = { examSimulator: boolean; pmp: boolean; resume: boolean; resumeAi?: boolean; interview?: boolean; events?: boolean; achievements?: boolean; activity?: boolean; insights?: boolean; resumeMinimum: string; examSample?: boolean; examBrowse?: boolean; courseBrowse?: boolean; courseTiers?: ('free' | 'plus' | 'pro')[]; learningProgress?: boolean; certificate?: boolean; daily?: boolean; profile?: boolean; community?: boolean; trends?: boolean; account?: boolean; help?: boolean; interviewResults?: boolean };
 export type DashboardTab = 'all' | 'following' | 'mine' | 'saved' | 'hidden' | 'private';
+export type FeedFilterValues = { topic: string; tag: string; sort: string; search: string };
 export type DashboardPost = {
     tags?: string[] | null; aiGenerated?: boolean; viewerFollows?: boolean; commentsClosed?: boolean;
     id: number; title: string | null; body: string; image_path?: string | null; topic: string;
@@ -27,6 +28,7 @@ export type DashboardData = {
     postChecks: import('@/components/community/PostCheckCard').PostCheckFeedData;
     posts: DashboardPost[]; feedTab: DashboardTab;
     feedScopeCounts: import('@/components/community/FeedScopeTabs').FeedScopeCounts;
+    feedFilters?: FeedFilterValues;
     feedPage: { next_cursor: string | null; previous_cursor?: string | null; has_more: boolean };
     virtualFeedEnabled: boolean;
     boundedFeedEnabled?: boolean;
@@ -36,7 +38,7 @@ export type DashboardData = {
 /** Minimal authenticated chrome props for feature pages. */
 export type DashboardShellData = Pick<DashboardData, "plan" | "planName" | "isDemo" | "member"> & { featureAccess?: MemberFeatureAccess };
 
-export type DashboardFeedData = Pick<DashboardData, 'posts' | 'feedPage' | 'feedTab'>;
+export type DashboardFeedData = Pick<DashboardData, 'posts' | 'feedPage' | 'feedTab' | 'feedFilters'>;
 export type DashboardStatistics = Pick<DashboardData, 'learning' | 'overview'>;
 export type DashboardIdentity = Omit<DashboardData, keyof DashboardFeedData | keyof DashboardStatistics | 'planUsage' | 'postChecks' | 'feedScopeCounts'>;
 export type DashboardFeedProps = DashboardIdentity & DashboardFeedData & Pick<DashboardData, 'postChecks' | 'feedScopeCounts'>;

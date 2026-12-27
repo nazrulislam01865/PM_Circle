@@ -50,6 +50,7 @@ final class CourseAiSettings
             'models' => array_map(fn (string $value): array => ['value' => $value, 'label' => $value], $this->models()),
             'gatewayEnabled' => (bool) config('pm-ai.enabled'), 'providerConfigured' => $this->providerConfigured($model),
             'connection' => $this->connection(requireEnabled: false),
+            'cover' => app(CourseCoverSettings::class)->props($settings),
             'maxLessons' => $settings->max_lessons, 'maxTokens' => $settings->max_tokens, 'retries' => $settings->retries,
             'timeoutSeconds' => (int) config('pm-ai.course_authoring_timeout_seconds', 50), 'aiSetupHref' => self::AI_SETUP_HREF,
         ];
@@ -150,7 +151,9 @@ final class CourseAiSettings
                 return $this->ai->call($stage, $context, null)['tokens'];
             } finally { $lock->release(); }
         } catch (AiFailure $failure) {
-            throw ValidationException::withMessages(['course_generation' => self::message($failure->safeCode)]);
+            $field = (string) ($failure->details['field'] ?? '');
+            $part = $field === '' ? '' : ' Part that failed: '.str_replace('_', ' ', $field).'.';
+            throw ValidationException::withMessages(['course_generation' => self::message($failure->safeCode).$part]);
         }
     }
 

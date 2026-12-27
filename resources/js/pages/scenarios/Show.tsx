@@ -248,7 +248,7 @@ export default function Show({
                 {scenario.minutes ? scenario.minutes + ' min · ' : ''}{content.detail.genreLabel}
             </div>
             <ChallengeArt scenario={scenario} tone={scenario.id} />
-            <ReactionPicker key={scenario.id} endpoint={`/scenarios/${scenario.id}/reactions`}
+            <ReactionPicker key={`reaction-${scenario.id}`} endpoint={`/scenarios/${scenario.id}/reactions`}
                 initial={scenario.viewer_reaction ?? null} total={scenario.reactions_count ?? 0}
                 canInteract={canRespond} onJoin={setJoin} label="scenario" />
             <article>
@@ -310,7 +310,7 @@ export default function Show({
                 </>
             ) : canRespond ? (
                 <GrowthResponseForm
-                    key={scenario.id}
+                    key={`response-${scenario.id}`}
                     scenarioId={scenario.id}
                     draft={draft}
                     reviewAvailable={reviewAvailable}

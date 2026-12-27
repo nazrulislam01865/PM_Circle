@@ -83,6 +83,9 @@ final class CourseStructureCheck
             $issues[] = ['name' => 'Course', 'missing' => ['at least one lesson']];
         }
         $qa = ['passing' => $issues === [], 'issues' => $issues, 'fingerprint' => self::fingerprint($draft), 'checked_at' => now()->toIso8601String()];
+        if (($draft->qa['fingerprint'] ?? null) === $qa['fingerprint']) {
+            $qa += array_intersect_key($draft->qa, array_flip(['approved_cover_version', 'approved_cover_digest']));
+        }
         $draft->forceFill(['qa' => $qa])->save();
 
         return $qa;

@@ -39,6 +39,8 @@ final class CourseBriefService
             }
             $draft = AiCourseDraft::query()->create([
                 'uuid' => (string) Str::uuid(), 'created_by' => $user->id,
+                // A cover is made automatically only when the author asked for one.
+                'cover_required' => $cover = (bool) $settings->cover_enabled && (bool) ($data['cover_auto'] ?? false),
                 'title' => trim((string) $data['title']), 'topic' => trim((string) $data['topic']),
                 'tier' => $data['tier'], 'level' => $data['level'],
                 'audience' => trim((string) $data['audience']), 'blurb' => trim((string) $data['blurb']),
@@ -48,6 +50,8 @@ final class CourseBriefService
                     'prerequisites' => trim((string) ($data['prerequisites'] ?? '')), 'context' => trim((string) ($data['context'] ?? '')),
                     'tone' => (string) $data['tone'], 'references' => AiCourseOptions::lines($data['references'] ?? ''),
                     'constraints' => trim((string) ($data['constraints'] ?? '')), 'visual' => (string) $data['visual'],
+                    'tags' => CourseDetails::tags($data['tags'] ?? []),
+                    'cover_auto' => $cover, 'cover_prompt' => trim((string) ($data['cover_prompt'] ?? '')),
                 ],
                 'stage' => $entries ? 'outline' : 'draft', 'step' => 2,
             ]);
@@ -55,6 +59,8 @@ final class CourseBriefService
                 // Planned rows can be drafted by the generator; the outline itself is never replaced.
                 $this->addLesson($draft, $entry + ['seed' => 'ai'], $index + 1);
             }
+
+            if ($entries && $draft->cover_required) DB::afterCommit(fn () => CourseCoverWorkflow::automatic($draft));
 
             return $draft;
         }, 3);
@@ -76,18 +82,50 @@ final class CourseBriefService
     /**
      * Save Course Brief fields. Any change returns the stage to Lessons (content exists) or Draft.
      *
-     * @param  array<string, mixed>  $values  validated brief fields: title, topic, tier, level, audience, blurb
+     * @param  array<string, mixed>  $values  validated brief fields: title, topic, tier, level, audience, blurb and optionally tags
      * @return string|null a warning when the edit removed review progress
      */
     public function update(AiCourseDraft $draft, array $values): ?string
     {
+        $tags = array_key_exists('tags', $values) ? CourseDetails::tags($values['tags']) : null;
+        unset($values['tags']);
         $values = array_map(fn ($value): string => trim((string) $value), $values);
         $changed = array_filter($values, fn (string $value, string $key): bool => $draft->getAttribute($key) !== $value, ARRAY_FILTER_USE_BOTH);
+        if ($tags !== null && $tags !== CourseDetails::tags($draft->brief['tags'] ?? [])) {
+            $changed['brief'] = [...($draft->brief ?? []), 'tags' => $tags];
+        }
+
+        return $this->saveChanges($draft, $changed);
+    }
+
+    /**
+     * Save the course page text (About, tags, course Q&A, module summaries, course note).
+     *
+     * @param  array{overview?: string|null, note?: string|null, tags?: list<string>, faq?: list<array<string, string>>, modules?: list<array<string, string>>}  $data
+     */
+    public function updateDetails(AiCourseDraft $draft, array $data): ?string
+    {
+        return DB::transaction(function () use ($draft, $data): ?string {
+            $draft = AiCourseDraft::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
+            $clean = fn (array $rows, string $a, string $b): array => array_map(fn (array $row): array => [$a => trim((string) $row[$a]), $b => trim((string) ($row[$b] ?? ''))], array_values($rows));
+            $brief = [...($draft->brief ?? []), 'tags' => CourseDetails::tags($data['tags'] ?? []), 'details' => [
+                'overview' => trim((string) ($data['overview'] ?? '')), 'note' => trim((string) ($data['note'] ?? '')),
+                'faq' => $clean($data['faq'] ?? [], 'question', 'answer'),
+                'modules' => array_values(array_filter($clean($data['modules'] ?? [], 'module', 'summary'), fn (array $row): bool => $row['summary'] !== '')),
+            ]];
+
+            return $this->saveChanges($draft, json_encode($brief) === json_encode($draft->brief) ? [] : ['brief' => $brief]);
+        }, 3);
+    }
+
+    /** @param  array<string, mixed>  $changed */
+    private function saveChanges(AiCourseDraft $draft, array $changed): ?string
+    {
         if ($changed === []) {
             return null;
         }
         $draft->forceFill($changed)->save();
-        $stage = $draft->lessons()->whereNotNull('content')->exists() ? 'lessons' : 'draft';
+        $stage = $draft->lessons()->whereNotNull('content')->exists() ? 'lessons' : (array_keys($changed) === ['brief'] && $draft->lessons()->exists() ? 'outline' : 'draft');
 
         return CourseStage::move($draft, $stage);
     }

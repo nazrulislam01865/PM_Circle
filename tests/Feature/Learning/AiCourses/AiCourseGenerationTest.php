@@ -38,7 +38,7 @@ final class AiCourseGenerationTest extends TestCase
         $draft = $this->createDraft($admin);
         $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/outline")->assertSessionHasNoErrors();
         $job = AiCourseJob::query()->sole();
-        $this->assertSame(['outline', 'queued', 1, 520], [$job->step, $job->status, $job->attempts, $job->estimate_tokens]);
+        $this->assertSame(['outline', 'queued', 1, 1720], [$job->step, $job->status, $job->attempts, $job->estimate_tokens]);
         Queue::assertPushed(GenerateCourseOutline::class, fn ($pushed) => $pushed->jobId === $job->id);
         $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/outline")->assertSessionHasErrors(['draft' => 'A generation job is already running for this draft.']);
 
@@ -113,7 +113,7 @@ final class AiCourseGenerationTest extends TestCase
         $this->provider->queue = [$this->outline(4)];
         $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/outline")->assertSessionHas('status', 'Generation finished. Existing edits were kept.');
         $job = AiCourseJob::query()->sole();
-        $this->assertSame(['completed', 450, 520], [$job->status, $job->actual_tokens, $job->estimate_tokens]);
+        $this->assertSame(['completed', 450, 1720], [$job->status, $job->actual_tokens, $job->estimate_tokens]);
         $request = DB::table('ai_requests')->where('id', $job->ai_request_id)->first();
         $this->assertSame(['course_outline', 'ai_course_job', $job->id, 'completed', 400, 50], [$request->feature_code, $request->subject_type, (int) $request->subject_id, $request->status, (int) $request->input_tokens, (int) $request->output_tokens]);
         $this->assertSame('course_outline', $this->provider->calls[0][0]);
@@ -235,7 +235,7 @@ final class AiCourseGenerationTest extends TestCase
         $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasNoErrors();
         $job = AiCourseJob::query()->sole();
         $this->assertSame(2700, $job->estimate_tokens);
-        $this->provider->queue = [$this->lessonResult('one'), $this->lessonResult('two'), $this->lessonResult('three')];
+        $this->provider->queue = [$this->lessonResult('one'), $this->lessonResult('two'), $this->lessonResult('three'), $this->outline(3)];
         $service = app(CourseGenerationService::class);
 
         // First run: one provider call, the job stays running and the next run is queued.
@@ -246,15 +246,24 @@ final class AiCourseGenerationTest extends TestCase
         $this->assertSame('lessons', $draft->refresh()->stage);
 
         (new DraftCourseLessons($job->id, true))->handle($service);
+        $this->get("/pmwayadmin/learning/ai-courses/{$draft->id}/3")->assertInertia(fn (Assert $page) => $page
+            ->where('draft.latestJob.progress.done', 2)->where('draft.latestJob.progress.total', 3)->where('draft.latestJob.progress.current', 'Planned 2'));
+        (new DraftCourseLessons($job->id, true))->handle($service);
+        // The lessons are written; the last run completes the course page (a manual plan had no outline call).
+        $this->assertSame('running', $job->refresh()->status);
         (new DraftCourseLessons($job->id, true))->handle($service);
         $job->refresh();
-        $this->assertCount(3, $this->provider->calls);
-        $this->assertSame(['completed', 1, 1350], [$job->status, $job->attempts, $job->actual_tokens]);
+        $this->assertSame(['course_lesson_draft', 'course_lesson_draft', 'course_lesson_draft', 'course_outline'], array_column($this->provider->calls, 0));
+        $this->assertSame('Planned 1', $this->provider->calls[3][1]['approved_lessons'][0]['title']);
+        $this->assertSame(['completed', 1, 1800], [$job->status, $job->attempts, $job->actual_tokens]);
+        $this->assertSame(3, $draft->lessons()->count(), 'The lesson plan itself is never changed by this call.');
+        $this->get("/pmwayadmin/learning/ai-courses/{$draft->id}/3")->assertInertia(fn (Assert $page) => $page
+            ->where('draft.details.missing', [])->where('draft.brief.tags', ['Risk management', 'Planning'])->has('draft.details.faq', 2));
         $this->assertSame(0, $draft->lessons()->whereNull('content')->count());
 
         // A stray continuation for a finished job never calls the provider again.
         (new DraftCourseLessons($job->id, true))->handle($service);
-        $this->assertCount(3, $this->provider->calls);
+        $this->assertCount(4, $this->provider->calls);
     }
 
     public function test_a_lesson_in_the_wrong_format_is_asked_for_once_more_and_then_skipped_so_the_rest_continue(): void
@@ -376,9 +385,9 @@ final class AiCourseGenerationTest extends TestCase
         // Schema version 2: the strict lesson schema asks for knowledge checks, glossary, scenario and FAQ, and the
         // input lists the active question types with their answer formats.
         $format = $generation[1]['data']['text']['format'];
-        $this->assertSame(['module', 'blocks', 'takeaways', 'prompt', 'cue', 'quiz', 'knowledge_checks', 'glossary', 'scenario', 'faq'], $format['schema']['required']);
+        $this->assertSame(['module', 'blocks', 'takeaways', 'prompt', 'cue', 'quiz', 'knowledge_checks', 'glossary', 'scenario', 'faq', 'reading_heading', 'example', 'when_to_apply', 'reference_numbers'], $format['schema']['required']);
         $item = $format['schema']['properties']['knowledge_checks']['items'];
-        $this->assertSame(['kind', 'difficulty', 'question_type', 'prompt', 'scenario_text', 'options', 'correct_option', 'explanation'], $item['required']);
+        $this->assertSame(['kind', 'difficulty', 'question_type', 'prompt', 'scenario_text', 'options', 'correct_option', 'explanation', 'option_explanations', 'review_block'], $item['required']);
         $this->assertFalse($item['additionalProperties']);
         $this->assertSame(['string', 'null'], $item['properties']['options']['properties']['D']['type']);
         $this->assertSame(5000, $generation[1]['data']['max_output_tokens']);

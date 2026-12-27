@@ -23,6 +23,8 @@ use Inertia\Response;
 
 final class CourseLearningController extends Controller
 {
+    private const PREVIEW_QUESTIONS = 5;
+
     public function index(Request $request, CurrentMemberPlan $plans, CourseLessonProgress $progress): Response
     {
         $member = $this->member($request);
@@ -68,6 +70,9 @@ final class CourseLearningController extends Controller
         // Public lesson titles are already present in the public course outline.
         // Only enrolled, entitled members receive private material or progress.
         $enrolled = $access->canRead($request, $record, $plans);
+        if (! $enrolled && $access->canPreview($request->user(), $record, $lesson)) {
+            return $this->preview($request, $record, $current, $progress->summary($lessons, collect(), false));
+        }
         if (! $enrolled) {
             return Inertia::render('learning/Lesson', [
                 'course' => [...$record->catalogData(), 'overview' => $record->overview, 'objectives' => $record->objectives ?? []],
@@ -130,10 +135,37 @@ final class CourseLearningController extends Controller
         ]);
     }
 
+    /** The first lesson, read-only: only what is on the page, never notes, files or saved progress. */
+    private function preview(Request $request, LearningCourse $record, array $lesson, array $summary): Response
+    {
+        $visible = array_intersect_key($lesson, array_flip(['title', 'key', 'body', 'reading_formatted', 'reading_heading', 'reading_sections', 'learning_outcome', 'read_minutes',
+            'lesson_type', 'video_url', 'video_seconds', 'image_url', 'glossary', 'takeaway', 'takeaway_rows', 'takeaway_order', 'when_to_apply', 'example', 'application']));
+        if (! empty($lesson['image_path'])) {
+            $visible['image_url'] = route('learning.courses.lesson.image', ['course' => $record->slug, 'lesson' => 1], false);
+        }
+        $scenario = $lesson['practice_scenario']['question'] ?? null;
+
+        return Inertia::render('learning/Lesson', [
+            'course' => [...$record->catalogData(), 'overview' => $record->overview, 'objectives' => $record->objectives ?? []],
+            'lesson' => [...$visible, 'position' => 1, 'completed' => false, 'practice_scenario' => $scenario ? ['question' => $scenario] : null],
+            'takeawayLabels' => \App\Support\Admin\CourseMasterData::takeawayLabels($lesson),
+            'progress' => $summary, 'notes' => '', 'question' => null,
+            'questions' => $this->question($record, $lesson)->limit(self::PREVIEW_QUESTIONS)->get(['id', 'prompt', 'options', 'question_type', 'scenario_text', 'scenario_video_url'])
+                ->map(fn ($question) => ['id' => $question->id, 'prompt' => $question->prompt, 'options' => $question->options, 'questionType' => $question->question_type,
+                    'scenarioText' => $question->scenario_text, 'scenarioVideoUrl' => $question->scenario_video_url])->all(),
+            'resources' => [], 'canRead' => false, 'preview' => true,
+            'previewCards' => app(LessonInteractions::class)->cards($lesson),
+            'recommended' => DB::table('learning_course_recommendations')->where('user_id', $request->user()->id)->where('course_id', $record->id)->exists(),
+            'recommendCount' => DB::table('learning_course_recommendations')->where('course_id', $record->id)->count(),
+        ]);
+    }
+
     public function image(Request $request, string $course, int $lesson, CurrentMemberPlan $plans, CourseAccess $access): \Symfony\Component\HttpFoundation\StreamedResponse
     {
         $record = $this->course($course);
-        $access->ensureEnrolled($request, $record, $plans);
+        if (! $access->canPreview($request->user(), $record, $lesson)) {
+            $access->ensureEnrolled($request, $record, $plans);
+        }
         $path = $record->lessons[$lesson - 1]['image_path'] ?? null;
         abort_unless($path && preg_match('~^learning/lesson-images/[A-Za-z0-9]+\.(?:jpg|jpeg|png|webp)$~i', $path), 404);
         $disk = \Illuminate\Support\Facades\Storage::disk('local');
@@ -166,11 +198,24 @@ final class CourseLearningController extends Controller
 
     public function check(Request $request, string $course, int $lesson, CurrentMemberPlan $plans, CourseAccess $access, CourseLessonProgress $progress): JsonResponse
     {
-        [$record, $current] = $this->authorizedLesson($request, $course, $lesson, $plans, $access, $progress);
+        $record = $this->course($course);
+        $previewing = ! $access->canRead($request, $record, $plans) && $access->canPreview($request->user(), $record, $lesson);
+        if ($previewing) {
+            $current = $progress->lessons($record)[0] ?? null;
+            abort_unless($current && hash_equals($current['key'], (string) $request->input('lessonKey')), 409, 'This lesson has changed. Reload the page.');
+        } else {
+            [$record, $current] = $this->authorizedLesson($request, $course, $lesson, $plans, $access, $progress);
+        }
         $data = $request->validate(['question' => ['required', 'integer'], 'option' => ['required', 'string', 'max:10000']]);
-        $question = $this->question($record, $current)->whereKey($data['question'])->firstOrFail();
+        // A preview may only check the questions it was shown.
+        $query = $this->question($record, $current);
+        abort_if($previewing && ! (clone $query)->limit(self::PREVIEW_QUESTIONS)->pluck('id')->contains((int) $data['question']), 404);
+        $question = $query->whereKey($data['question'])->firstOrFail();
         if (! \App\Services\Learning\QuestionAnswers::validAnswer($question->toArray(), $data['option'])) {
             throw ValidationException::withMessages(['option' => 'Choose an available answer.']);
+        }
+        if ($previewing) {
+            return response()->json(app(LessonInteractions::class)->feedback($question, $data['option']));
         }
         return response()->json(app(LessonInteractions::class)->recordCheck($request->user(), $record, $current, $question, $data['option']));
     }

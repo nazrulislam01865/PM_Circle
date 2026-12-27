@@ -24,6 +24,9 @@ export interface AcsKnowledgeCheckForm {
     options: AcsOptionMap;
     correct_option: string;
     explanation: string;
+    /** Written by AI and kept through edits; cleared when the options no longer match. */
+    option_explanations?: Partial<AcsOptionMap>;
+    revisit_section_order?: number;
 }
 
 export const acsBlankOptions = (): AcsOptionMap => ({
@@ -109,6 +112,8 @@ export const acsKnowledgeCheckForm = (
     },
     correct_option: check.correctOption,
     explanation: check.explanation ?? '',
+    option_explanations: check.optionExplanations,
+    revisit_section_order: check.revisitSectionOrder,
 });
 
 /** Body row: trims text, clears scenario text for plain questions and unused options. */
@@ -138,5 +143,11 @@ export function acsKnowledgeCheckPayload(check: AcsKnowledgeCheckForm) {
                       .join('\n')
                 : correct,
         explanation: check.explanation.trim(),
+        ...(isChoiceQuestion(type) && check.option_explanations
+            ? { option_explanations: check.option_explanations }
+            : {}),
+        ...(check.revisit_section_order
+            ? { revisit_section_order: check.revisit_section_order }
+            : {}),
     };
 }

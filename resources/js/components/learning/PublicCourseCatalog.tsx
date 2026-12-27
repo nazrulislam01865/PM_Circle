@@ -1,5 +1,6 @@
 import { useApplicationPage as usePage } from '@/hooks/use-application-page';
 import { applicationUrl } from '@/lib/application-url';
+import { CourseAiNote } from './CourseAiNote';
 import { BrowseCourseCard } from './BrowseCourseCard';
 import { courseActionError } from './courseActionError';
 import { memberCourseAllowed } from '@/components/dashboard/memberAccess';
@@ -120,6 +121,7 @@ export function PublicCourseCatalog({ courses, courseCategories = [], memberView
                                 weeklyHours !== 'all' ? `Study time: up to ${WEEKLY_HOUR_OPTIONS.find(option => option.value === weeklyHours)?.label ?? ''} per week` : null,
                             ].filter(Boolean).join(' · ')}
                         </p>}
+                        <CourseAiNote/>
                         {shown.length ? <div className="pm-learn-v3-rows pm-browse-course-grid">{shown.map(course => {
                             const allowed = isMember && !!featureAccess?.courseTiers && featureAccess.courseBrowse !== false && memberCourseAllowed(featureAccess, course.accessTier);
                             const presentedCourse = !course.coverUrl && settings.fallback_cover ? {...course, coverUrl:settings.fallback_cover} : course;

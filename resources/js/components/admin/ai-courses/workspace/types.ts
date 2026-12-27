@@ -19,6 +19,8 @@ export interface WorkspaceStepProps {
     resetWarning: string | null;
     /** True while a generation job is queued or running. */
     jobActive: boolean;
+    /** Revision successfully loaded in the workspace cover preview. */
+    previewedCover?: string | null;
 }
 
 /** Inertia options for in-place workspace actions. */

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Learning\AiCourses\CourseCoverAsset;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveLearningCourseRequest;
 use App\Models\LearningCourse;
@@ -164,7 +165,7 @@ final class LearningCourseImportController extends Controller
             if ($cover) Storage::disk('public')->delete($cover);
             throw $exception;
         }
-        if ($cover && $previousCover) Storage::disk('public')->delete($previousCover);
+        if ($cover && $previousCover && ! str_starts_with($previousCover, CourseCoverAsset::RELEASE_DIRECTORY)) Storage::disk('public')->delete($previousCover);
         $request->session()->put('course_import_drafts.'.$course->id.'.reviewed', $meta['finalize'] ? $revision : null);
         return response()->json(['revision' => $revision, 'documents' => $savedDocuments, 'lessonImages' => $lessonImages, 'practiceExamples' => $practiceExamples, 'coverUrl' => ($cover ?: $course->cover_path) ? Storage::disk('public')->url($cover ?: $course->cover_path) : null, 'url' => $meta['finalize'] ? route('admin.learning-courses.import.finalize', $course, false) : null]);
     }

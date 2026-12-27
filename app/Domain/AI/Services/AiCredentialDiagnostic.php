@@ -14,12 +14,14 @@ use Throwable;
 /** Tests the supplied secret, never an active or fallback key substituted by the runtime. */
 final class AiCredentialDiagnostic
 {
+    public const COURSE_IMAGE_TEST = 'course_image_test';
+
     private const OUTPUT_LIMIT = 512;
 
     public function __construct(private readonly AiDirectUsage $usage) {}
 
     /** A credential-level capability test is not a complete feature or moderation-policy test. */
-    public function run(string $slot, #[\SensitiveParameter] string $secret, array $account, ?array $target = null): string
+    public function run(string $slot, #[\SensitiveParameter] string $secret, array $account, ?array $target = null, ?string $courseImageFingerprint = null): string
     {
         $lock = Cache::lock('pm:ai-credential-diagnostic:'.hash('sha256', $account['ref']), 120);
         if (! $lock->get()) return 'TEST_PENDING';
@@ -28,6 +30,7 @@ final class AiCredentialDiagnostic
             $size = $target[2] ?? ($slot === EditorialImageConnection::SLOT ? app(EditorialImageConnection::class)->size() : null);
             $provider = AiRuntimeSettings::slots()[$slot]['provider'];
             $image = $slot === EditorialImageConnection::SLOT;
+            $courseImage = $image && $feature === AiFeatureCatalog::COURSE_OUTLINE && $courseImageFingerprint !== null;
             if ($image ? ! is_string($model) || ! in_array($model, EditorialImageConnection::models(), true) : (! is_string($model) || ! in_array($model, app(AiRuntimeSettings::class)->allowedModels(), true) || ! $this->compatible($provider, $model))) return 'MODEL_NOT_CONFIGURED';
             if ($image && EditorialImageConnection::sizeError((string) $size, $model)) return 'IMAGE_DIMENSIONS_INVALID';
             $endpoint = $image ? (EditorialImageConnection::directIdentifier($model) ? '/images/generations' : '/responses') : '/responses';
@@ -39,7 +42,7 @@ final class AiCredentialDiagnostic
             $price = $image ? EditorialImageConnection::price($model) : AiFeatureRouting::price($model);
             if (! $price || ($image && ((float) $price['input'] < 0 || (float) $price['output'] <= 0))) return 'MODEL_PRICE_MISSING';
             // No retry of a test whose financial outcome is unresolved.
-            if (DB::table('ai_requests')->where('subject_type', 'workspace_credential_test')
+            if (DB::table('ai_requests')->whereIn('subject_type', ['workspace_credential_test', self::COURSE_IMAGE_TEST])
                 ->where('credential_ref', $account['ref'])->whereIn('status', ['running', 'provider_status_unknown'])->exists()) {
                 return 'PROVIDER_STATUS_UNKNOWN';
             }
@@ -58,7 +61,9 @@ final class AiCredentialDiagnostic
                 if ($estimate <= 0) return 'BUDGET_NOT_CONFIGURED';
             }
             try {
-                $id = $this->usage->begin($feature, $model, $price, $estimate, $account, provider: $provider, subjectType: 'workspace_credential_test');
+                $id = $courseImage
+                    ? $this->usage->begin($feature, $model, $price, $estimate, $account, provider: $provider, subjectType: self::COURSE_IMAGE_TEST, connectionFingerprint: $courseImageFingerprint)
+                    : $this->usage->begin($feature, $model, $price, $estimate, $account, provider: $provider, subjectType: 'workspace_credential_test');
             } catch (AiFailure $failure) {
                 return $failure->safeCode;
             }

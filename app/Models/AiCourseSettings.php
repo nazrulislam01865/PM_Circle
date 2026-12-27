@@ -19,7 +19,7 @@ final class AiCourseSettings extends Model
 
     protected function casts(): array
     {
-        return ['max_lessons' => 'integer', 'max_tokens' => 'integer', 'retries' => 'integer', 'updated_by' => 'integer'];
+        return ['cover_enabled' => 'boolean', 'cover_credential_id' => 'integer', 'max_lessons' => 'integer', 'max_tokens' => 'integer', 'retries' => 'integer', 'updated_by' => 'integer'];
     }
 
     /** The single settings row; recreated with the defaults if it was removed. */

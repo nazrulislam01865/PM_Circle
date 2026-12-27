@@ -7,6 +7,7 @@ import { CourseLink, CourseSurface } from '@/components/learning/CoursePrototype
 import { CourseProgress, CourseWorkspacePanel } from '@/components/learning/CourseWorkspace';
 import { CueCards, isCueDue, KnowledgeCheck } from '@/components/learning/LessonStudyCards';
 import { LessonFormattedText } from '@/components/learning/LessonFormattedText';
+import { LinkedReferences } from '@/components/learning/LinkedReferences';
 import { CourseResourceList } from '@/components/learning/CourseResourceList';
 import { LessonGlossaryTable } from '@/components/learning/LessonGlossaryTable';
 import { LessonTakeawayTable } from '@/components/learning/LessonTakeawayTable';
@@ -14,6 +15,7 @@ import { LessonCourseOutline } from '@/components/learning/LessonCourseOutline';
 import { LessonAiAssistant, type LessonAiInvitation } from '@/components/learning/LessonAiAssistant';
 import { LessonImage } from '@/components/learning/LessonImage';
 import { LessonReading } from '@/components/learning/LessonReading';
+import { LessonPreview } from '@/components/learning/LessonPreview';
 import { LessonCourseEngagement, type LessonCourseEngagementData } from '@/components/learning/LessonCourseEngagement';
 import { LessonDiscussion, LessonNotes } from '@/components/learning/LessonCommunityPanels';
 import { emptyWorkspace, type Annotation, type CueState, type Discussion, type LessonFeedback, type LessonQuestion, type LessonWorkspaceData, type Recommendation } from '@/components/learning/LessonWorkspaceTypes';
@@ -21,7 +23,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { courseLearningRoot, courseLessonHref, demoCourseHref, type CourseLesson, type CourseLessonSummary, type CourseLessonProgress, type DemoCourseDetailData, type CourseResourceData } from '@/types/learning';
 
-type Props = { course: Omit<DemoCourseDetailData, 'lessons'>; lesson: CourseLesson; progress: CourseLessonProgress; notes: string; question: LessonQuestion | null; questions?: LessonQuestion[]; resources: (CourseResourceData & { isPdf: boolean })[]; references?: CourseResourceData[]; canRead: boolean; workspace?: LessonWorkspaceData; engagement?: LessonCourseEngagementData; takeawayLabels?: Record<string,string> };
+type Props = { course: Omit<DemoCourseDetailData, 'lessons'>; lesson: CourseLesson; progress: CourseLessonProgress; notes: string; question: LessonQuestion | null; questions?: LessonQuestion[]; resources: (CourseResourceData & { isPdf: boolean })[]; references?: CourseResourceData[]; canRead: boolean; preview?: boolean; workspace?: LessonWorkspaceData; engagement?: LessonCourseEngagementData; takeawayLabels?: Record<string,string> };
 type Tab = 'lesson'|'ai-assistant'|'discussion'|'notes'|'transcript'|'resources'|'references';
 type Panel = 'content'|'course-review'|'due'|'all-notes';
 type CourseNoteGroup = { key:string; position:number|null; title:string; note:string; annotations:{id:number;kind:string;quote:string|null;body:string|null}[] }; 
@@ -173,7 +175,7 @@ function LessonContent({course,lesson,progress,notes,question:legacyQuestion,que
                     {activeTab==='discussion'&&<LessonDiscussion data={discussion} {...{annotations}} busy={busy!==null} error={inlineError('comment','recommend','discussion','annotation')} post={(body,parent,done)=>void perform<Discussion>('comment',{body,parent},result=>{setDiscussion(old=>({...result,items:Array.from(new Map([...old.items,...result.items].map(item=>[item.id,item])).values()).sort((a,b)=>a.id-b.id),next:old.next}));done();})} recommend={()=>void perform<Recommendation>('recommend',{recommended:!discussion.recommended},result=>setDiscussion(old=>({...old,...result})))} save={id=>annotate({kind:'discussion',comment:id})} more={()=>void perform<Discussion>('discussion',{after:discussion.next},result=>{setDiscussion(old=>({...result,items:Array.from(new Map([...old.items,...result.items].map(item=>[item.id,item])).values()).sort((a,b)=>a.id-b.id)}));})}/>}
                     {activeTab==='notes'&&<LessonNotes {...{note,setNote,savedNote,annotations,message}} busy={busy!==null} save={saveNote} error={inlineError('notes','remove-note','note-source')} editError={inlineError('edit-note')} edit={(id,body,done)=>void perform<{annotations:Annotation[]}>('edit-note',{id,body},result=>{setAnnotations(result.annotations);done();})} remove={id=>void perform<{annotations:Annotation[]}>('remove-note',{id},result=>setAnnotations(result.annotations))} jump={source}/>}
 
-                    {activeTab==='references'&&<CourseWorkspacePanel className="pm-lesson-section"><h2>Lesson references</h2>{lesson.references&&<p className="pm-course-lesson-copy" style={{whiteSpace:'pre-line'}}>{lesson.references}</p>}{references.length>0&&<CourseResourceList courseSlug={course.slug} resources={references} canRead/>}{!lesson.references&&!references.length&&<p className="pm-learn-v3-meta">No references have been published for this lesson yet.</p>}</CourseWorkspacePanel>}
+                    {activeTab==='references'&&<CourseWorkspacePanel className="pm-lesson-section"><h2>Lesson references</h2>{lesson.references&&<div className="pm-course-lesson-copy"><LinkedReferences text={lesson.references}/></div>}{references.length>0&&<CourseResourceList courseSlug={course.slug} resources={references} canRead/>}{!lesson.references&&!references.length&&<p className="pm-learn-v3-meta">No references have been published for this lesson yet.</p>}</CourseWorkspacePanel>}
                     {activeTab==='resources'&&<CourseWorkspacePanel className="pm-lesson-section"><h2>Lesson resources</h2>{resources.length ? <CourseResourceList courseSlug={course.slug} resources={resources} canRead/> : <p className="pm-learn-v3-meta">No resources have been published for this lesson yet.</p>}</CourseWorkspacePanel>}
                     {activeTab==='transcript'&&safeVideo&&<CourseWorkspacePanel className="pm-lesson-section"><h2>Transcript</h2><div className="pm-course-lesson-copy"><LessonFormattedText text={lesson.transcript||'A transcript has not been published for this video.'}/></div></CourseWorkspacePanel>}
                 </div>
@@ -201,4 +203,4 @@ function LockedLesson({ course, lesson, progress }: Props) {
     const detail = `${root}/courses/${encodeURIComponent(course.slug)}`;
     return <CourseSurface><Head title={`${lesson.title} | ${course.title}`}/><CourseLink to={detail}>Back to course</CourseLink><header className="co-reading-head"><div className="co-tags"><span className="tag">{course.title}</span><span className="tag ink">Lesson {lesson.position} of {progress.total}</span><span className="tag">Locked</span></div><h1>{lesson.title}</h1></header><section className="card co-panel"><h2>Enrollment required</h2><p>Enroll with an eligible membership to access this lesson, track progress and use the learning tools.</p><CourseLink to={detail} kind="btn">View course details</CourseLink></section><details className="co-unit"><summary>Course content</summary><ol>{progress.lessons.map(item=><li key={item.position}><CourseContentLessonLink item={item} current={item.position===lesson.position} href={courseLessonHref(root,course.slug,item.position)}/></li>)}</ol></details></CourseSurface>;
 }
-export default function Lesson(props: Props) { return props.canRead ? <LessonContent key={`${props.course.slug}:${props.lesson.key}`} {...props}/> : <LockedLesson {...props}/>; }
+export default function Lesson(props: Props) { return props.canRead ? <LessonContent key={`${props.course.slug}:${props.lesson.key}`} {...props}/> : props.preview ? <LessonPreview {...props}/> : <LockedLesson {...props}/>; }

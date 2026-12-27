@@ -115,7 +115,8 @@ final class EngagementStats
 
     public static function lockPost(int $postId): Post
     {
-        return Post::withTrashed()->whereKey($postId)->lockForUpdate()->firstOrFail();
+        // Internal row lock, also used by maintenance jobs that run without a signed-in author.
+        return Post::withTrashed()->withoutGlobalScope('onlyMe')->whereKey($postId)->lockForUpdate()->firstOrFail();
     }
 
     public static function lockAccessiblePost(int $postId, User $viewer): Post
@@ -123,7 +124,8 @@ final class EngagementStats
         self::assertWritesOpen();
         $post = self::lockPost($postId);
         abort_unless(! $post->trashed() && $post->status === 'published' && ($post->visibility === 'public' ||
-            ($post->visibility === 'members' && $viewer->onboarding_step >= 3 && $viewer->status === 'active' && ! $viewer->is_admin && $viewer->hasVerifiedEmail())), 404);
+            ($post->visibility === 'members' && $viewer->onboarding_step >= 3 && $viewer->status === 'active' && ! $viewer->is_admin && $viewer->hasVerifiedEmail())
+            || ($post->visibility === Post::ONLY_ME && $post->author_id === $viewer->id)), 404);
         abort_unless(Post::query()->whereKey($postId)->notHiddenBy($viewer->id)->exists(), 404);
         return $post;
     }

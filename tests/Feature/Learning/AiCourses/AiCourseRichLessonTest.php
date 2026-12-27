@@ -28,11 +28,11 @@ final class AiCourseRichLessonTest extends TestCase
         return [$admin, $draft, $draft->lessons()->sole()];
     }
 
-    public function test_the_lesson_prompt_is_schema_version_two_with_a_larger_output_limit(): void
+    public function test_the_lesson_prompt_is_schema_version_three_with_a_larger_output_limit(): void
     {
         $feature = DB::table('ai_features')->where('code', 'course_lesson_draft')->first();
         $prompt = DB::table('ai_prompt_versions')->where('feature_code', 'course_lesson_draft')->where('version', $feature->prompt_version)->first();
-        $this->assertSame(['2', 5000], [$prompt->schema_version, (int) $feature->max_output_tokens]);
+        $this->assertSame(['3', 5000], [$prompt->schema_version, (int) $feature->max_output_tokens]);
         $this->assertNotNull($prompt->published_at);
         $this->assertStringContainsString('knowledge_check_rules', $prompt->template);
         $this->assertArrayHasKey('knowledge_checks', json_decode($prompt->output_schema, true)['properties']);
@@ -62,6 +62,7 @@ final class AiCourseRichLessonTest extends TestCase
             ['kind' => 'question', 'difficulty' => 'Easy', 'question_type' => 'single_choice', 'prompt' => '', 'scenario_text' => null,
                 'options' => ['A' => 'One', 'B' => 'Two', 'C' => 'Three', 'D' => 'Four'], 'correct_option' => 'A', 'explanation' => 'Empty prompt breaks the item schema.'],
         ];
+        $invalid = $this->withFeedback($invalid);
         $this->provider->queue = [[...$this->lessonResult(), 'knowledge_checks' => [$invalid[0], $valid[0], $invalid[1], $valid[1], $invalid[2], $valid[2], $invalid[3], $valid[3], $invalid[4], $invalid[5], $invalid[6]]]];
         $this->post("/pmwayadmin/learning/ai-courses/{$draft->id}/drafts")->assertSessionHasNoErrors();
 
@@ -82,7 +83,8 @@ final class AiCourseRichLessonTest extends TestCase
             ->where('draft.lessons.0.content.knowledgeChecks.1', [
                 'kind' => 'scenario', 'difficulty' => 'Moderate', 'questionType' => 'multiple_choice', 'prompt' => 'Which two belong in the entry?',
                 'scenarioText' => 'A supplier warns of a delay.', 'options' => ['A' => 'Cause', 'B' => 'Favourite colour', 'C' => 'Impact', 'D' => 'Lunch order'],
-                'correctOption' => 'A,C', 'explanation' => 'Cause and impact describe the risk.'])
+                'correctOption' => 'A,C', 'explanation' => 'Cause and impact describe the risk.',
+                'optionExplanations' => ['A' => 'About Cause.', 'B' => 'About Favourite colour.', 'C' => 'About Impact.', 'D' => 'About Lunch order.'], 'revisitSectionOrder' => 1])
             ->where('draft.lessons.0.content.knowledgeChecks.2.options', ['A' => 'True', 'B' => 'False', 'C' => '', 'D' => ''])
             ->where('draft.lessons.0.content.glossary.0', ['term' => 'Risk', 'meaning' => 'An uncertain event that affects objectives.'])
             ->where('draft.lessons.0.content.scenario.answer', 'Cause: supplier capacity. Event: late delivery. Impact: launch slips two weeks.')

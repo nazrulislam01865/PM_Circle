@@ -40,6 +40,7 @@ final class AiCourseDraft extends Model
     protected function casts(): array
     {
         return [
+            'cover_required' => 'boolean', 'cover_request_id' => 'integer',
             'brief' => 'array', 'qa' => 'array', 'step' => 'integer',
             'confirm_facts_at' => 'datetime', 'confirm_learner_at' => 'datetime', 'approved_at' => 'datetime',
             'created_by' => 'integer', 'approved_by' => 'integer', 'learning_course_id' => 'integer', 'published_release_id' => 'integer',

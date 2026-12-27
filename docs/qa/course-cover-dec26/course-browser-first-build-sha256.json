@@ -1,0 +1,22 @@
+[
+  [
+    "public/build/manifest.json",
+    "26af853cbb7b863c73cfe8822a6df7023c9ce9136182dc9ce4dbca69230551bc"
+  ],
+  [
+    "bootstrap/ssr/ssr-manifest.json",
+    "8c8aa014ea42cb4d1dbacbd4fac765cfc4d7a540883e6998e2a05a8e207beb3d"
+  ],
+  [
+    "bootstrap/ssr/app.js",
+    "0eeee8caf5a722464e0ca79e224c76f4c83416bb994211ae8b520dcc66036aad"
+  ],
+  [
+    "public/build/assets/CourseAssistantSettings-CLIoulab.js",
+    "f2ec77f94b95d5bc1fe95b74d465be296c024edf0912a681a20c878220b1acf7"
+  ],
+  [
+    "public/build/assets/Workspace-DmSJgxij.js",
+    "03f5726f5fe9467d02faab379ca54eb8a4ff36d09a3e01fa99f94d2583493346"
+  ]
+]

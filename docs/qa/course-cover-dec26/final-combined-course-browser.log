@@ -1,0 +1,7 @@
+public/build/manifest.json b0bee6271e4c86ffb177ef3001a747f450bf6c85a09a53efddb92acc15dedb24
+bootstrap/ssr/ssr-manifest.json 8c8aa014ea42cb4d1dbacbd4fac765cfc4d7a540883e6998e2a05a8e207beb3d
+bootstrap/ssr/app.js 0eeee8caf5a722464e0ca79e224c76f4c83416bb994211ae8b520dcc66036aad
+public/build/assets/Workspace-Bljarpb-.js 8800b01e946eb8334837aaf965a442a86975a7f7c341ede9e388f0887cb61232
+public/build/assets/CourseAssistantSettings-Bo3k4KzR.js 123beaf614aaf1fcdce3aba56688442c31dcccd004bf6d211c5ddbb0c9e89494
+390: PASS final compiled workspace and legacy cover affordance; SSR review markup; final preview of published cover; final image model settings; direct stage skipping still blocked; responsive and no script errors
+1440: PASS final compiled workspace and legacy cover affordance; SSR review markup; final preview of published cover; final image model settings; direct stage skipping still blocked; responsive and no script errors

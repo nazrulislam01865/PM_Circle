@@ -1,0 +1,39 @@
+{
+  "runs": [
+    {
+      "run": "baseline",
+      "tests": 1215,
+      "pass": 1163,
+      "failure": 42,
+      "skipped": 6,
+      "error": 4,
+      "assertions": 26604
+    },
+    {
+      "run": "final",
+      "tests": 1228,
+      "pass": 1176,
+      "failure": 42,
+      "skipped": 6,
+      "error": 4,
+      "assertions": 26809
+    }
+  ],
+  "new_failed": [],
+  "added_passes": [
+    "Tests\\Feature\\Learning\\AiCourses\\AiCourseCoverPublicationTest::test_private_preview_uses_course_permission_and_draft_scoped_webp_bytes_only",
+    "Tests\\Feature\\Learning\\AiCourses\\AiCourseCoverPublicationTest::test_public_disk_write_failure_rolls_back_the_catalogue_and_keeps_the_reviewed_draft",
+    "Tests\\Feature\\Learning\\AiCourses\\AiCourseCoverPublicationTest::test_published_old_ai_course_can_backfill_without_touching_the_current_release_or_lessons",
+    "Tests\\Feature\\Learning\\AiCourses\\AiCourseCoverPublicationTest::test_regeneration_from_an_old_open_tab_cannot_spend_against_the_new_ready_cover",
+    "Tests\\Feature\\Learning\\AiCourses\\AiCourseCoverPublicationTest::test_republish_of_existing_draft_without_generated_cover_preserves_manual_course_cover",
+    "Tests\\Feature\\Learning\\AiCourses\\AiCourseCoverPublicationTest::test_required_cover_is_reviewed_by_version_and_only_published_after_approval",
+    "Tests\\Feature\\Learning\\AiCourses\\CourseCoverSettingsTest::test_exact_image_must_be_verified_and_saved_independently_of_editorial_and_text_routes",
+    "Tests\\Feature\\Learning\\AiCourses\\CourseCoverSettingsTest::test_misconfigured_models_keys_sizes_and_unauthorized_staff_never_spend",
+    "Tests\\Feature\\Learning\\AiCourses\\CourseCoverWorkflowTest::test_auto_mode_is_opt_in_and_manual_outlines_dispatch_one_course_specific_cover",
+    "Tests\\Feature\\Learning\\AiCourses\\CourseCoverWorkflowTest::test_pre_worker_edits_do_not_spend_and_obsolete_delivery_cannot_steal_the_current_attempt",
+    "Tests\\Feature\\Learning\\AiCourses\\CourseCoverWorkflowTest::test_ready_is_bound_to_course_facts_and_actual_draft_owned_file",
+    "Tests\\Feature\\Learning\\AiCourses\\CourseCoverWorkflowTest::test_regeneration_needs_the_revision_seen_by_the_requester",
+    "Tests\\Feature\\Learning\\AiCourses\\CourseCoverWorkflowTest::test_unknown_outcome_and_approved_drafts_accept_no_new_paid_attempt"
+  ],
+  "changed_or_removed": []
+}

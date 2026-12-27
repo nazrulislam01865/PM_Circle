@@ -1,0 +1,29 @@
+{
+  "prior_exact_regression": {
+    "tests": 1228,
+    "pass": 1176,
+    "failure": 42,
+    "skipped": 6,
+    "error": 4,
+    "assertions": 26809
+  },
+  "final": {
+    "tests": 1235,
+    "pass": 1183,
+    "failure": 42,
+    "skipped": 6,
+    "error": 4,
+    "assertions": 26983
+  },
+  "new_nonpassing": [],
+  "changed_or_removed": [],
+  "added_passing": [
+    "Tests\\Feature\\Auth\\GoogleMemberAuthTest::test_callback_change_midflow_requires_a_fresh_sign_in",
+    "Tests\\Feature\\Auth\\GoogleMemberAuthTest::test_callback_override_rejects_other_origins_paths_and_url_components",
+    "Tests\\Feature\\Auth\\GoogleMemberAuthTest::test_existing_linked_member_google_login_does_not_overwrite_current_name",
+    "Tests\\Feature\\Auth\\GoogleMemberAuthTest::test_explicit_callback_with_trailing_slash_is_used_for_authorization_and_token_exchange",
+    "Tests\\Feature\\Auth\\GoogleMemberAuthTest::test_explicit_callback_without_trailing_slash_remains_compatible",
+    "Tests\\Feature\\Auth\\GoogleMemberAuthTest::test_google_optional_profile_names_handle_display_name_and_missing_or_invalid_claims",
+    "Tests\\Feature\\Auth\\GoogleMemberAuthTest::test_google_signup_prefills_editable_names_only_and_keeps_required_profile_steps"
+  ]
+}

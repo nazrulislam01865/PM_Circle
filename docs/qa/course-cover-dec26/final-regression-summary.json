@@ -1,0 +1,66 @@
+{
+  "environment": {
+    "php": "8.4.27",
+    "laravel": "13.49.0",
+    "phpunit": "12.5.42",
+    "node": "24.24.0",
+    "database": "isolated sqlite :memory:",
+    "real_credentials_or_paid_provider_calls": "not used"
+  },
+  "original_archive_sha256": "cc46481ce25e010ee99e83bea60ca3c9f3152b82e4fee8e3086572853c1ab288",
+  "php": {
+    "baseline": {
+      "pass": 1163,
+      "failure": 42,
+      "skipped": 6,
+      "error": 4,
+      "total": 1215,
+      "assertions": 26604
+    },
+    "final": {
+      "pass": 1176,
+      "failure": 42,
+      "skipped": 6,
+      "error": 4,
+      "total": 1228,
+      "assertions": 26809
+    },
+    "nonpassing_identity_changes": {
+      "new": {},
+      "changed": {},
+      "resolved": {}
+    }
+  },
+  "node": {
+    "baseline": {
+      "tests": 1573,
+      "suites": 0,
+      "pass": 1170,
+      "fail": 403,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "final": {
+      "tests": 1576,
+      "suites": 0,
+      "pass": 1174,
+      "fail": 402,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    "nonpassing_identity_changes": {
+      "new": {},
+      "changed": {},
+      "resolved": {
+        "tests/Regression/aiUsageDeploymentContract.test.mjs::runtime directories remain in source archives without compiled templates": "failure"
+      }
+    }
+  },
+  "upstream_preservation": {
+    "upstream_user_authored_identical": 27,
+    "upstream_user_authored_total": 27,
+    "other_four_were_regenerated_devtools_helpers": true
+  }
+}

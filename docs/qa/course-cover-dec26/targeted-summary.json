@@ -1,0 +1,50 @@
+{
+  "course-cover-delayed-provider.log": {
+    "result": "passed",
+    "tests": 3,
+    "passed": 3,
+    "assertions": 66,
+    "skipped": null
+  },
+  "course-cover-workflow-test.log": {
+    "result": "passed",
+    "tests": 5,
+    "passed": 5,
+    "assertions": 38,
+    "skipped": null
+  },
+  "course-generation-and-create-regression.log": {
+    "result": "passed",
+    "tests": 22,
+    "passed": 22,
+    "assertions": 443,
+    "skipped": null
+  },
+  "cover-publication-focused.log": {
+    "result": "passed",
+    "tests": 6,
+    "passed": 6,
+    "assertions": 124,
+    "skipped": null
+  },
+  "cover-settings-mounted.log": {
+    "result": "passed",
+    "tests": 2,
+    "passed": 2,
+    "assertions": 39,
+    "skipped": null
+  },
+  "cover-settings-php.log": {
+    "result": "passed",
+    "tests": 13,
+    "passed": 13,
+    "assertions": 293,
+    "skipped": null
+  },
+  "independent full application journey": {
+    "result": "passed",
+    "tests": 5,
+    "passed": 5,
+    "assertions": 205
+  }
+}

@@ -77,9 +77,16 @@ class OnboardingController extends Controller
             $email = $this->pendingEmail($request);
             if (! $email) return to_route('join.account');
             if (MobileVerification::required() && ! MobileVerification::verifiedPhone($request, $email)) return to_route('join.mobile');
+            $googleSignup = GoogleMemberAuth::pendingSignup($request, $email);
             return Inertia::render('auth/RegisterStep2', [
-                'isGuest' => true, 'email' => $email, 'emailVerified' => SignupVerificationMode::current() !== 'off' || GoogleMemberAuth::pendingSignup($request, $email) !== null, 'mobileRequired' => MobileVerification::required(), 'name' => '',
-                'googleSignup' => GoogleMemberAuth::pendingSignup($request, $email) !== null,
+                'isGuest' => true, 'email' => $email, 'emailVerified' => SignupVerificationMode::current() !== 'off' || $googleSignup !== null, 'mobileRequired' => MobileVerification::required(), 'name' => '',
+                'googleSignup' => $googleSignup !== null,
+                // Existing fields are editable; optionally use validated suggestions, never infer consent.
+                'personal' => $googleSignup === null ? [] : [
+                    'first_name' => is_string($googleSignup['first_name'] ?? null) ? $googleSignup['first_name'] : '',
+                    'last_name' => is_string($googleSignup['last_name'] ?? null) ? $googleSignup['last_name'] : '',
+                    ...array_intersect_key($googleSignup, array_flip(['gender', 'date_of_birth'])),
+                ],
                 'legalVersions' => LegalPages::acceptance(),
             ]);
         }

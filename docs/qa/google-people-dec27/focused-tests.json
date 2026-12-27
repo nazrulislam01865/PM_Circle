@@ -1,0 +1,16 @@
+{
+  "normal": {
+    "tests": 25,
+    "assertions": 664,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0
+  },
+  "mounted": {
+    "tests": 25,
+    "assertions": 664,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0
+  }
+}

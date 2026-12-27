@@ -1,0 +1,20 @@
+[
+  {
+    "width": 390,
+    "actual_google_authorization_intercepted": true,
+    "callback": "http://127.0.0.1:32090/home/auth/google/callback/",
+    "prefilled_first_last": true,
+    "member_can_edit": true,
+    "gender_date_manual_fallback_consent_unfilled": true,
+    "uncaught_errors": 0
+  },
+  {
+    "width": 1440,
+    "actual_google_authorization_intercepted": true,
+    "callback": "http://127.0.0.1:32090/home/auth/google/callback/",
+    "prefilled_first_last": true,
+    "member_can_edit": true,
+    "gender_date_manual_fallback_consent_unfilled": true,
+    "uncaught_errors": 0
+  }
+]

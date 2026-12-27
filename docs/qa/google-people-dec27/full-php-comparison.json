@@ -1,0 +1,22 @@
+{
+  "baseline": {
+    "tests": 1235,
+    "assertions": 26983,
+    "errors": 4,
+    "failures": 42,
+    "skipped": 6,
+    "passed": 1183
+  },
+  "updated": {
+    "tests": 1243,
+    "assertions": 27170,
+    "errors": 4,
+    "failures": 42,
+    "skipped": 6,
+    "passed": 1191
+  },
+  "new_passed_tests": 8,
+  "new_nonpassing": [],
+  "removed_tests": [],
+  "changed_prior_test_statuses": []
+}

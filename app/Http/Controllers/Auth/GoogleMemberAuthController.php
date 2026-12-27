@@ -47,14 +47,18 @@ final class GoogleMemberAuthController extends Controller
     {
         $state = Google::random();
         $verifier = Google::random();
+        $importPersonal = $intent === 'register' && Google::personalImportEnabled()
+            && ! $request->session()->pull(Google::SKIP_PERSONAL_ONCE, false);
         $request->session()->regenerate();
         $request->session()->put(Google::FLOW, [
             'state' => $state, 'verifier' => $verifier, 'intent' => $intent,
+            'redirect_uri' => Google::callbackUrl(),
+            'import_personal' => $importPersonal,
             'expires_at' => time() + Google::FLOW_TTL,
             'member_id' => $intent === 'link' ? $request->user()->id : null,
             'password_fingerprint' => $intent === 'link' ? Google::passwordFingerprint($request->user()) : null,
         ]);
-        return $this->private(redirect()->away(Google::authorizationUrl($state, $verifier)));
+        return $this->private(redirect()->away(Google::authorizationUrl($state, $verifier, $importPersonal)));
     }
 
     public function callback(Request $request): RedirectResponse
@@ -69,6 +73,9 @@ final class GoogleMemberAuthController extends Controller
             || ! is_string($state) || ! preg_match('/^[A-Za-z0-9_-]{43}$/D', $state)
             || ! is_string($flow['state'] ?? null) || ! hash_equals($flow['state'], $state)
             || ! is_string($flow['verifier'] ?? null) || ! preg_match('/^[A-Za-z0-9_-]{43}$/D', $flow['verifier'])
+            // If configuration changes mid-flow, restart instead of exchanging a code
+            // with a redirect URI different from the one used for authorization.
+            || ! is_string($flow['redirect_uri'] ?? null) || $flow['redirect_uri'] !== Google::callbackUrl()
             || ($intent === 'link' ? ! $this->linkOwner($request, $flow, $request->user()) : $request->user() !== null)) {
             return $this->failure($intent, self::FAILURE);
         }
@@ -76,9 +83,16 @@ final class GoogleMemberAuthController extends Controller
         try {
             if (! Cache::add('google-auth-used:'.hash('sha256', $state), true, Google::FLOW_TTL + 60)
                 || $request->query('error') !== null || ! is_string($code) || $code === '' || strlen($code) > 4096) {
+                if ($intent === 'register' && ($flow['import_personal'] ?? false) === true
+                    && $request->query('error') === 'access_denied') {
+                    // If the entire consent request was cancelled, a deliberate
+                    // retry can use the normal login-only scopes and manual form.
+                    $request->session()->put(Google::SKIP_PERSONAL_ONCE, true);
+                    return $this->failure($intent, 'Google signup was cancelled. Try again without optional profile permissions, or use email.');
+                }
                 return $this->failure($intent, self::FAILURE);
             }
-            $identity = Google::identity($code, $flow['verifier']);
+            $identity = Google::identity($code, $flow['verifier'], $intent === 'register' && ($flow['import_personal'] ?? false) === true);
             if ($intent === 'link') return $this->connect($request, $flow, $identity);
 
             $member = User::query()->where('google_subject', $identity['subject'])->first();
@@ -102,7 +116,9 @@ final class GoogleMemberAuthController extends Controller
                 'signup_verified_email', 'signup_email_challenge', 'signup_mobile_challenge', 'signup_verified_mobile', 'signup_completed_plan', 'url.intended']);
             $request->session()->regenerate();
             $request->session()->put([
-                Google::SIGNUP => ['subject' => $identity['subject'], 'email' => $identity['email'], 'expires_at' => $expires],
+                Google::SIGNUP => ['subject' => $identity['subject'], 'email' => $identity['email'], 'expires_at' => $expires,
+                    'first_name' => $identity['first_name'], 'last_name' => $identity['last_name'],
+                    ...array_intersect_key($identity, array_flip(['gender', 'date_of_birth']))],
                 'signup_pending_email' => ['email' => $identity['email'], 'expires_at' => $expires],
                 'signup_verified_email' => ['email' => $identity['email'], 'expires_at' => $expires, 'source' => 'google'],
             ]);

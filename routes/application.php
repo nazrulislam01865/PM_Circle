@@ -288,7 +288,7 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix(ApplicationPath::ADM
         Route::post('/{draft}/reopen', [$drafts, 'reopen'])->whereNumber('draft')->middleware($courseEdit)->name('reopen');
         Route::delete('/{draft}', [$drafts, 'destroy'])->whereNumber('draft')->middleware($courseEdit)->name('destroy');
     });
-    Route::get('/learning/courses', [LearningCourseController::class, 'index'])->name('learning-courses.index');
+    Route::get('/learning/courses', [AiCoursePagesController::class, 'index'])->name('learning-courses.index');
     Route::get('/learning/courses/import', [LearningCourseImportController::class, 'create'])->name('learning-courses.import');
     Route::post('/learning/courses/import', [LearningCourseImportController::class, 'store'])->middleware('throttle:5,1')->name('learning-courses.import.store');
     Route::post('/learning/courses/import/validate', [LearningCourseImportController::class, 'validateWorkbook'])->middleware('throttle:10,1')->block(60, 10)->name('learning-courses.import.validate');
@@ -307,6 +307,10 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix(ApplicationPath::ADM
     Route::get('/learning/courses/{course}/edit', [LearningCourseController::class, 'edit'])->whereNumber('course')->name('learning-courses.edit');
     Route::put('/learning/courses/{course}', [LearningCourseController::class, 'update'])->middleware('throttle:20,1')->whereNumber('course')->name('learning-courses.update');
     Route::delete('/learning/courses/{course}', [LearningCourseController::class, 'destroy'])->middleware('throttle:15,1')->whereNumber('course')->name('learning-courses.destroy');
+    Route::patch('/learning/courses/{course}/restore-draft', [LearningCourseController::class, 'restoreManualDraft'])->middleware('throttle:20,1')->whereNumber('course')->name('learning-courses.restore-draft');
+    Route::patch('/learning/courses/{course}/archive', [LearningCourseController::class, 'archive'])->middleware('throttle:20,1')->whereNumber('course')->name('learning-courses.archive');
+    Route::patch('/learning/courses/drafts/{draft}/restore', [LearningCourseController::class, 'restoreDraft'])->middleware('throttle:20,1')->whereNumber('draft')->name('learning-courses.drafts.restore');
+    Route::patch('/learning/courses/drafts/{draft}/archive', [LearningCourseController::class, 'archiveDraft'])->middleware('throttle:20,1')->whereNumber('draft')->name('learning-courses.drafts.archive');
     Route::patch('/learning/courses/{course}/publish', [LearningCourseController::class, 'toggle'])->middleware('throttle:20,1')->whereNumber('course')->name('learning-courses.publish');
     Route::get('/learning/courses/questions/lesson-template', [LearningCourseContentController::class, 'lessonQuestionTemplate'])->name('learning-courses.questions.lesson-template');
     Route::get('/learning/courses/catalog-settings', [LearningCatalogSettingsController::class, 'edit'])->name('learning-courses.catalog-settings');

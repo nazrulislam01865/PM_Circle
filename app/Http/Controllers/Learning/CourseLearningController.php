@@ -53,7 +53,7 @@ final class CourseLearningController extends Controller
         abort_unless($row, 404);
         return Inertia::render('learning/CertificateShow', [
             'certificate' => CourseCertificateData::fromRecord($row),
-            'reviewSlug' => LearningCourse::query()->whereKey($row->course_id)->where('is_published', true)->value('slug'),
+            'reviewSlug' => LearningCourse::query()->whereKey($row->course_id)->visibleToLearner($request->user()?->id)->value('slug'),
             'print' => $request->boolean('print'),
         ]);
     }
@@ -132,7 +132,7 @@ final class CourseLearningController extends Controller
 
     public function image(Request $request, string $course, int $lesson, CurrentMemberPlan $plans, CourseAccess $access): \Symfony\Component\HttpFoundation\StreamedResponse
     {
-        $record = $this->course($course);
+        $record = $this->course($course, $request->user()?->id);
         $access->ensureEnrolled($request, $record, $plans);
         $path = $record->lessons[$lesson - 1]['image_path'] ?? null;
         abort_unless($path && preg_match('~^learning/lesson-images/[A-Za-z0-9]+\.(?:jpg|jpeg|png|webp)$~i', $path), 404);
@@ -190,14 +190,14 @@ final class CourseLearningController extends Controller
         return $user && ! $user->is_admin && $user->status === 'active' && $user->onboarding_step >= 3 && $user->hasVerifiedEmail() ? $user : null;
     }
 
-    private function course(string $slug): LearningCourse
+    private function course(string $slug, ?int $viewerId): LearningCourse
     {
-        return LearningCourse::query()->where('slug', $slug)->where('is_published', true)->firstOrFail();
+        return LearningCourse::query()->where('slug', $slug)->visibleToLearner($viewerId)->firstOrFail();
     }
 
     private function authorizedLesson(Request $request, string $course, int $position, CurrentMemberPlan $plans, CourseAccess $access, CourseLessonProgress $progress): array
     {
-        $record = $this->course($course);
+        $record = $this->course($course, $request->user()?->id);
         $access->ensureEnrolled($request, $record, $plans);
         $data = $request->validate(['lessonKey' => ['required', 'string', 'size:64']]);
         $current = $progress->lessons($record)[$position - 1] ?? null;

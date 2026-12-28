@@ -1,6 +1,6 @@
 import { applicationUrl } from '@/lib/application-url';
 import { router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type {
     AcsBuiltInCourse,
     AcsDraftSummary,
@@ -24,8 +24,9 @@ const visit = (href: string) => router.visit(applicationUrl(href));
 /** Inventory row for one authoring draft (All Courses and Review Queue). */
 export function AcsDraftRow({
     draft,
-    permissions,
+    permissions, actions, archived = false, inactiveDraft = false, detail,
 }: {
+    actions?: ReactNode; detail?: ReactNode; archived?: boolean; inactiveDraft?: boolean;
     draft: AcsDraftSummary;
     permissions: AcsPermissions;
 }) {
@@ -52,11 +53,12 @@ export function AcsDraftRow({
     return (
         <article className="pm-acs-card pm-acs-course-row">
             <div>
+                {detail}
                 <h3>{draft.title || 'Untitled course'}</h3>
                 <p>
                     <AcsTag>AI generated</AcsTag>{' '}
                     <AcsTag tone={done ? 'green' : 'ink'}>
-                        {draft.stageLabel}
+                        {archived ? 'Archived' : draft.stageLabel}
                     </AcsTag>{' '}
                     <AcsTag tone="ink">{draft.tier}</AcsTag>{' '}
                     <span className="pm-acs-small">
@@ -74,12 +76,13 @@ export function AcsDraftRow({
                 {draft.hasRelease && <AcsRollupLine rollup={draft.rollup} />}
             </div>
             <AcsActions>
-                <AcsLink
+                {!inactiveDraft && <AcsLink
                     href={acsPaths.workspace(draft.id, action.step)}
                     variant={action.primary ? 'primary' : 'outline'}
                 >
                     {action.label}
-                </AcsLink>
+                </AcsLink>}
+                {actions}
                 {draft.hasRelease && (
                     <AcsButton
                         onClick={() =>
@@ -95,15 +98,16 @@ export function AcsDraftRow({
 }
 
 /** Inventory row for a Course library course made outside AI authoring. */
-export function AcsLibraryRow({ course }: { course: AcsBuiltInCourse }) {
+export function AcsLibraryRow({ course, actions, archived = false, detail }: { course: AcsBuiltInCourse; actions?: ReactNode; archived?: boolean; detail?: ReactNode }) {
     return (
         <article className="pm-acs-card pm-acs-course-row">
             <div>
+                {detail}
                 <h3>{course.title || 'Untitled course'}</h3>
                 <p>
                     <AcsTag tone="ink">Course library</AcsTag>{' '}
                     <AcsTag tone={course.isPublished ? 'green' : 'ink'}>
-                        {course.isPublished ? 'Published' : 'Draft'}
+                        {archived ? 'Archived' : course.isPublished ? 'Published' : 'Draft'}
                     </AcsTag>{' '}
                     <AcsTag tone="ink">{tierLabel(course.accessTier)}</AcsTag>{' '}
                     <span className="pm-acs-small">
@@ -115,7 +119,7 @@ export function AcsLibraryRow({ course }: { course: AcsBuiltInCourse }) {
                             .join(' · ')}
                     </span>
                 </p>
-                {course.isPublished && <AcsRollupLine rollup={course.rollup} />}
+                {(course.isPublished || archived) && <AcsRollupLine rollup={course.rollup} />}
             </div>
             <AcsActions>
                 {course.editHref && (
@@ -123,6 +127,7 @@ export function AcsLibraryRow({ course }: { course: AcsBuiltInCourse }) {
                         Edit in library
                     </AcsLink>
                 )}
+                {actions}
                 {course.learnerHref && (
                     <AcsLink href={course.learnerHref} variant="outline">
                         Learner view

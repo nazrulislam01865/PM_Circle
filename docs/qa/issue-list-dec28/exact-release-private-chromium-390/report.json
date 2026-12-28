@@ -1,0 +1,214 @@
+{
+  "source": "Final compiled release, independently copied for isolated Laravel browser QA",
+  "engine": "chromium",
+  "viewport": [
+    390,
+    900
+  ],
+  "phase": "private",
+  "observations": [
+    {
+      "check": "HTTP /login",
+      "pass_": true,
+      "detail": {
+        "status": 200,
+        "url": "http://127.0.0.1:8798/home/login"
+      }
+    },
+    {
+      "check": "authenticated qa-owner",
+      "pass_": true,
+      "detail": "http://127.0.0.1:8798/home/dashboard"
+    },
+    {
+      "check": "HTTP /dashboard?tab=all",
+      "pass_": true,
+      "detail": {
+        "status": 200,
+        "url": "http://127.0.0.1:8798/home/dashboard?tab=all"
+      }
+    },
+    {
+      "check": "Only me available in actual composer",
+      "pass_": true,
+      "detail": null
+    },
+    {
+      "check": "POST Only me succeeds",
+      "pass_": true,
+      "detail": 302
+    },
+    {
+      "check": "Only me persisted owner-only database row",
+      "pass_": true,
+      "detail": [
+        4,
+        "private",
+        "published",
+        1
+      ]
+    },
+    {
+      "check": "HTTP /dashboard?tab=all",
+      "pass_": true,
+      "detail": {
+        "status": 200,
+        "url": "http://127.0.0.1:8798/home/dashboard?tab=all"
+      }
+    },
+    {
+      "check": "Owner All feed does not display Only me",
+      "pass_": true,
+      "detail": null
+    },
+    {
+      "check": "HTTP /dashboard?tab=mine",
+      "pass_": true,
+      "detail": {
+        "status": 200,
+        "url": "http://127.0.0.1:8798/home/dashboard?tab=mine"
+      }
+    },
+    {
+      "check": "Owner My posts includes Only me",
+      "pass_": true,
+      "detail": null
+    },
+    {
+      "check": "HTTP /dashboard?tab=private",
+      "pass_": true,
+      "detail": {
+        "status": 200,
+        "url": "http://127.0.0.1:8798/home/dashboard?tab=private"
+      }
+    },
+    {
+      "check": "Owner Private posts includes Only me",
+      "pass_": true,
+      "detail": null
+    },
+    {
+      "check": "Owner private image loads",
+      "pass_": true,
+      "detail": null
+    },
+    {
+      "check": "Edit uses same rich composer toolbar",
+      "pass_": true,
+      "detail": null
+    },
+    {
+      "check": "Edit preserves Only me audience",
+      "pass_": true,
+      "detail": null
+    },
+    {
+      "check": "Existing image preview decodes in edit composer",
+      "pass_": true,
+      "detail": {
+        "w": 320,
+        "h": 160
+      }
+    },
+    {
+      "check": "HTTP /dashboard?tab=private",
+      "pass_": true,
+      "detail": {
+        "status": 200,
+        "url": "http://127.0.0.1:8798/home/dashboard?tab=private"
+      }
+    },
+    {
+      "check": "Edit persists in Private posts",
+      "pass_": true,
+      "detail": null
+    },
+    {
+      "check": "Edit retained original media and audience",
+      "pass_": true,
+      "detail": null
+    },
+    {
+      "check": "HTTP /login",
+      "pass_": true,
+      "detail": {
+        "status": 200,
+        "url": "http://127.0.0.1:8798/home/login"
+      }
+    },
+    {
+      "check": "authenticated qa-peer",
+      "pass_": true,
+      "detail": "http://127.0.0.1:8798/home/dashboard"
+    },
+    {
+      "check": "HTTP /dashboard?tab=all",
+      "pass_": true,
+      "detail": {
+        "status": 200,
+        "url": "http://127.0.0.1:8798/home/dashboard?tab=all"
+      }
+    },
+    {
+      "check": "Other member All feed cannot see Only me",
+      "pass_": true,
+      "detail": null
+    },
+    {
+      "check": "HTTP /dashboard?tab=private",
+      "pass_": true,
+      "detail": {
+        "status": 200,
+        "url": "http://127.0.0.1:8798/home/dashboard?tab=private"
+      }
+    },
+    {
+      "check": "Other member Private feed cannot see Only me",
+      "pass_": true,
+      "detail": null
+    },
+    {
+      "check": "Other member direct post route denied",
+      "pass_": true,
+      "detail": 404
+    },
+    {
+      "check": "Guest direct post route denied",
+      "pass_": true,
+      "detail": 404
+    },
+    {
+      "check": "Non-owner and guest denied private image",
+      "pass_": true,
+      "detail": null
+    },
+    {
+      "check": "Public media endpoint does not reveal private image",
+      "pass_": true,
+      "detail": null
+    },
+    {
+      "check": "HTTP /pmwayadmin/login",
+      "pass_": true,
+      "detail": {
+        "status": 200,
+        "url": "http://127.0.0.1:8798/home/pmwayadmin/login"
+      }
+    },
+    {
+      "check": "authenticated qa-admin",
+      "pass_": true,
+      "detail": "http://127.0.0.1:8798/home/pmwayadmin/dashboard"
+    },
+    {
+      "check": "Admin cannot access another user Only me post",
+      "pass_": true,
+      "detail": null
+    }
+  ],
+  "errors": [],
+  "failed_http": [],
+  "external_requests_blocked": 10,
+  "passed": 32,
+  "failed": 0
+}

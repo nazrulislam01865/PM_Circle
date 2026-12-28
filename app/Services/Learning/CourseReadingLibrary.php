@@ -15,7 +15,7 @@ final class CourseReadingLibrary
     {
         $tiers = array_values(array_filter(['free', 'plus', 'paid', 'pro'], fn ($tier) => MemberFeatureAccess::allowsCourse($plan, $tier)));
         $enrolled = DB::table('learning_demo_course_enrollments')->where('user_id', $member->id)->select('course_slug');
-        $permitted = LearningCourse::query()->where('is_published', true)->whereIn('access_tier', $tiers)
+        $permitted = LearningCourse::query()->where(fn ($course) => $course->where('is_published', true)->orWhereNotNull('archived_at'))->whereIn('access_tier', $tiers)
             ->whereIn('slug', $enrolled)->select('id');
         $marks = DB::table('learning_lesson_annotations')->where('user_id', $member->id)->whereIn('course_id', clone $permitted)
             ->when(! ModuleAccess::enabled($plan, 'course_qa'), fn ($query) => $query->where('kind', '<>', 'discussion'))

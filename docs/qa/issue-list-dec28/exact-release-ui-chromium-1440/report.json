@@ -1,0 +1,245 @@
+{
+  "source": "Final compiled release, independently copied for isolated Laravel browser QA",
+  "engine": "chromium",
+  "viewport": [
+    1440,
+    900
+  ],
+  "phase": "ui",
+  "observations": [
+    {
+      "check": "HTTP /login",
+      "pass_": true,
+      "detail": {
+        "status": 200,
+        "url": "http://127.0.0.1:8798/home/login"
+      }
+    },
+    {
+      "check": "authenticated qa-owner",
+      "pass_": true,
+      "detail": "http://127.0.0.1:8798/home/dashboard"
+    },
+    {
+      "check": "HTTP /dashboard?tab=all",
+      "pass_": true,
+      "detail": {
+        "status": 200,
+        "url": "http://127.0.0.1:8798/home/dashboard?tab=all"
+      }
+    },
+    {
+      "check": "Hover/touch opens reaction picker with all seven choices",
+      "pass_": true,
+      "detail": {
+        "reaction": [
+          148.72000122070312,
+          667.673095703125,
+          183.27999877929688,
+          702.233154296875
+        ],
+        "picker": [
+          105,
+          660.953125,
+          371,
+          712.953125
+        ],
+        "viewport": [
+          1440,
+          900
+        ],
+        "clips": [
+          {
+            "cls": "pm-home-reaction-options",
+            "xclip": true,
+            "yclip": true,
+            "overflow": [
+              "auto",
+              "hidden"
+            ],
+            "rect": [
+              105,
+              660.953125,
+              371,
+              712.953125
+            ],
+            "cropped": false
+          }
+        ],
+        "count": 7,
+        "transform": "matrix(1.08, 0, 0, 1.08, 0, -5)"
+      }
+    },
+    {
+      "check": "Hovered Love not clipped by its picker or ancestors",
+      "pass_": true,
+      "detail": {
+        "reaction": [
+          148.72000122070312,
+          667.673095703125,
+          183.27999877929688,
+          702.233154296875
+        ],
+        "picker": [
+          105,
+          660.953125,
+          371,
+          712.953125
+        ],
+        "viewport": [
+          1440,
+          900
+        ],
+        "clips": [
+          {
+            "cls": "pm-home-reaction-options",
+            "xclip": true,
+            "yclip": true,
+            "overflow": [
+              "auto",
+              "hidden"
+            ],
+            "rect": [
+              105,
+              660.953125,
+              371,
+              712.953125
+            ],
+            "cropped": false
+          }
+        ],
+        "count": 7,
+        "transform": "matrix(1.08, 0, 0, 1.08, 0, -5)"
+      }
+    },
+    {
+      "check": "Love fits viewport",
+      "pass_": true,
+      "detail": [
+        148.72000122070312,
+        667.673095703125,
+        183.27999877929688,
+        702.233154296875
+      ]
+    },
+    {
+      "check": "Reaction choice clickable and toggles",
+      "pass_": true,
+      "detail": {
+        "before": false,
+        "after": true,
+        "class": "pm-home-action pm-home-reaction-main is-love"
+      }
+    },
+    {
+      "check": "HTTP /dashboard/learning/courses/qa-enrolled-course",
+      "pass_": true,
+      "detail": {
+        "status": 200,
+        "url": "http://127.0.0.1:8798/home/dashboard/learning/courses/qa-enrolled-course"
+      }
+    },
+    {
+      "check": "Fixture has multiple syllabus groups",
+      "pass_": true,
+      "detail": 2
+    },
+    {
+      "check": "Syllabus group expands/collapses",
+      "pass_": true,
+      "detail": [
+        468.640625,
+        581.765625,
+        468.640625
+      ]
+    },
+    {
+      "check": "Right side card heights stay stable",
+      "pass_": true,
+      "detail": {
+        "closed": [
+          199,
+          156
+        ],
+        "open": [
+          199,
+          156
+        ],
+        "reclosed": [
+          199,
+          156
+        ]
+      }
+    },
+    {
+      "check": "Course details no page overflow",
+      "pass_": true,
+      "detail": {
+        "doc": 1440,
+        "viewport": 1440
+      }
+    },
+    {
+      "check": "HTTP /dashboard/learning",
+      "pass_": true,
+      "detail": {
+        "status": 200,
+        "url": "http://127.0.0.1:8798/home/dashboard/learning"
+      }
+    },
+    {
+      "check": "Member course catalog has no More learning tools",
+      "pass_": true,
+      "detail": null
+    },
+    {
+      "check": "Course catalog no page overflow",
+      "pass_": true,
+      "detail": {
+        "doc": 1440,
+        "viewport": 1440
+      }
+    },
+    {
+      "check": "HTTP /learning",
+      "pass_": true,
+      "detail": {
+        "status": 200,
+        "url": "http://127.0.0.1:8798/home/learning"
+      }
+    },
+    {
+      "check": "Public course catalog has no More learning tools",
+      "pass_": true,
+      "detail": null
+    },
+    {
+      "check": "Account signout uses red text",
+      "pass_": true,
+      "detail": {
+        "color": "rgb(168, 33, 48)",
+        "border": "rgb(168, 33, 48)",
+        "borderWidth": "1px",
+        "backgroundColor": "rgba(0, 0, 0, 0)"
+      }
+    },
+    {
+      "check": "HTTP /dashboard",
+      "pass_": true,
+      "detail": {
+        "status": 200,
+        "url": "http://127.0.0.1:8798/home/login"
+      }
+    },
+    {
+      "check": "Sign out still terminates auth session",
+      "pass_": true,
+      "detail": "http://127.0.0.1:8798/home/login"
+    }
+  ],
+  "errors": [],
+  "failed_http": [],
+  "external_requests_blocked": 6,
+  "passed": 20,
+  "failed": 0
+}

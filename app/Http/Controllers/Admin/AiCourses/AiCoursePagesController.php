@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Support\Admin\StaffAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -66,39 +67,82 @@ final class AiCoursePagesController extends Controller
 
     public function index(Request $request): Response
     {
-        $filter = $request->validate(['stage' => ['nullable', Rule::in(['all', 'draft', 'in_review', 'approved', 'published', 'archived'])]])['stage'] ?? 'all';
-        $drafts = AiCourseDraft::query()->orderByDesc('updated_at')->orderByDesc('id')->get()
-            ->filter(fn (AiCourseDraft $draft): bool => match ($filter) {
-                'all' => true,
-                'draft' => in_array($draft->stage, ['draft', 'outline', 'lessons'], true),
-                default => $draft->stage === $filter,
-            });
-        // Every Course library course that is not an AI course (those already appear as AI rows above).
+        $stages = ['all', 'draft', 'in_review', 'approved', 'published', 'archived'];
+        $input = $request->validate(['stage' => ['nullable', Rule::in($stages)], 'status' => ['nullable', Rule::in($stages)],
+            'search' => ['nullable', 'string', 'max:120']]);
+        $filter = $input['stage'] ?? $input['status'] ?? 'all';
+        $search = trim($input['search'] ?? '');
+        $like = '%'.mb_strtolower($search).'%';
         $user = $request->user();
-        $builtIn = in_array($filter, ['all', 'draft', 'published'], true)
-            ? LearningCourse::query()->whereNotIn('id', CourseAnalyticsQuery::moduleCourseIds())
-                ->when($filter !== 'all', fn ($query) => $query->where('is_published', $filter === 'published'))
-                ->orderByDesc('is_published')->orderBy('title')->get()
-                ->map(fn (LearningCourse $course): array => [
-                    'id' => $course->id, 'title' => $course->title,
-                    'isPublished' => (bool) $course->is_published,
-                    'accessTier' => (string) $course->access_tier,
-                    'level' => (string) $course->level, 'minutes' => (int) $course->minutes,
-                    'rollup' => $this->analytics->rollup($course),
-                    'learnerHref' => $course->is_published ? route('learning.courses.show', $course->slug, false) : null,
-                    'analyticsHref' => $course->is_published ? route('admin.ai-courses.analytics', ['course' => 'course:'.$course->id], false) : null,
-                    'editHref' => $this->canEditLibraryCourse($user, $course) ? route('admin.learning-courses.edit', $course->id, false) : null,
-                ])->values()->all()
-            : [];
-
-        return Inertia::render('admin/ai-courses/Index', [
-            ...$this->shared($request),
-            'filter' => $filter,
-            'drafts' => $drafts->map(fn (AiCourseDraft $draft): array => $this->present->summary($draft))->values()->all(),
+        $rawDrafts = AiCourseDraft::withoutGlobalScope('activeAuthoring');
+        $draftQuery = (clone $rawDrafts)->leftJoin('learning_courses as linked', 'linked.id', '=', 'ai_course_drafts.learning_course_id')
+            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->whereRaw('LOWER(ai_course_drafts.title) LIKE ?', [$like])->orWhereRaw('LOWER(ai_course_drafts.topic) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(linked.category) LIKE ?', [$like])->orWhereRaw('LOWER(linked.slug) LIKE ?', [$like])))
+            ->when($filter === 'archived', fn ($q) => $q->where(fn ($w) => $w->whereNotNull('ai_course_drafts.archived_at')->orWhereNotNull('linked.archived_at')))
+            ->when(! in_array($filter, ['all', 'archived'], true), fn ($q) => $q->whereNull('ai_course_drafts.archived_at')->whereNull('linked.archived_at')
+                ->whereIn('ai_course_drafts.stage', $filter === 'draft' ? ['draft', 'outline', 'lessons'] : [$filter]))
+            ->selectRaw("ai_course_drafts.id as id, 'draft' as kind, ai_course_drafts.title as title");
+        $libraryQuery = LearningCourse::query()
+            ->whereNotIn('id', (clone $rawDrafts)->whereNotNull('learning_course_id')->select('learning_course_id'))
+            ->when($search !== '', fn ($q) => $q->where(fn ($w) => $w->whereRaw('LOWER(title) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(category) LIKE ?', [$like])->orWhereRaw('LOWER(slug) LIKE ?', [$like])))
+            ->when($filter === 'archived', fn ($q) => $q->whereNotNull('archived_at'))
+            ->when(in_array($filter, ['draft', 'published'], true), fn ($q) => $q->whereNull('archived_at')->where('is_published', $filter === 'published'))
+            ->when(in_array($filter, ['in_review', 'approved'], true), fn ($q) => $q->whereRaw('1=0'))
+            ->selectRaw("id, 'library' as kind, title");
+        // Paginate identities before hydrating curriculum, releases and learner rollups.
+        $page = DB::query()->fromSub($draftQuery->toBase()->unionAll($libraryQuery->toBase()), 'inventory')
+            ->orderBy('kind')->orderBy('title')->orderBy('id')->paginate(15)->withQueryString();
+        $ids = $page->getCollection();
+        $drafts = (clone $rawDrafts)->whereIntegerInRaw('id', $ids->where('kind', 'draft')->pluck('id'))->get()->sortBy(['title', 'id']);
+        $courses = LearningCourse::query()->whereIntegerInRaw('id', $ids->where('kind', 'library')->pluck('id')->merge($drafts->pluck('learning_course_id')->filter()))
+            ->get(['id', 'title', 'slug', 'access_tier', 'category', 'cover_path', 'thumbnail', 'level', 'minutes', 'created_by', 'is_published', 'archived_at'])->keyBy('id');
+        $rollups = $this->analytics->catalogueRollups($courses);
+        $managedIds = AiCourseRelease::query()->whereIntegerInRaw('learning_course_id', $courses->keys())->distinct()->pluck('learning_course_id')->flip();
+        $rows = [];
+        $details = function (?LearningCourse $course, ?AiCourseDraft $draft = null) use ($user, $rollups, $managedIds): array {
+            $courseUrl = $course ? '/admin/learning/courses/'.$course->id : null;
+            $archived = (bool) ($draft?->archived_at || $course?->archived_at);
+            $managed = $draft !== null || ($course && $managedIds->has($course->id));
+            $hasLearners = $course && ($rollups[$course->id]['enrolled'] ?? 0) > 0;
+            return [
+                'archived' => $archived, 'draftArchived' => (bool) $draft?->archived_at,
+                'category' => $course?->category ?: $draft?->topic,
+                'cover' => $course?->cover_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($course->cover_path) : null,
+                'archive' => ! $archived && ($course || ! $draft?->learning_course_id) && StaffAccess::allows($user, 'courses.publish') ?
+                    ($courseUrl ? $courseUrl.'/archive' : '/admin/learning/courses/drafts/'.$draft->id.'/archive') : null,
+                'restoreDraft' => $archived && StaffAccess::allows($user, 'courses.publish')
+                    ? ($draft?->archived_at ? '/admin/learning/courses/drafts/'.$draft->id.'/restore' : (! $managed && ! $hasLearners ? $courseUrl.'/restore-draft' : null)) : null,
+                'delete' => $course && ! $managed && ! $hasLearners && $user->is_admin && StaffAccess::allows($user, 'courses.delete') ? $courseUrl : null,
+                'toggle' => $course && ! $managed && (! $course->is_published || ! $hasLearners) && StaffAccess::allows($user, 'courses.publish') ? $courseUrl.'/publish' : null,
+                'toggleLabel' => $course?->is_published ? 'Move to draft' : ($archived ? 'Republish' : 'Publish'),
+                'reviews' => $course && StaffAccess::allows($user, 'courses.manage') ? $courseUrl.'/reviews' : null,
+            ];
+        };
+        $builtIn = [];
+        foreach ($ids->where('kind', 'library') as $entry) {
+            if (! ($course = $courses->get($entry->id))) continue;
+            $rows['course:'.$course->id] = $details($course);
+            $builtIn[] = [
+                'id' => $course->id, 'title' => $course->title, 'isPublished' => (bool) $course->is_published,
+                'accessTier' => (string) $course->access_tier, 'level' => (string) $course->level, 'minutes' => (int) $course->minutes,
+                'rollup' => $rollups[$course->id],
+                'learnerHref' => $course->is_published ? route('learning.courses.show', $course->slug, false) : null,
+                'analyticsHref' => ($course->is_published || $course->archived_at) ? route('admin.ai-courses.analytics', ['course' => 'course:'.$course->id], false) : null,
+                'editHref' => ! $course->archived_at && $this->canEditLibraryCourse($user, $course) ? route('admin.learning-courses.edit', $course->id, false) : null,
+            ];
+        }
+        foreach ($drafts as $draft) $rows['draft:'.$draft->id] = $details($courses->get($draft->learning_course_id), $draft);
+        return Inertia::render($request->routeIs('admin.learning-courses.index') ? 'admin/LearningCourses' : 'admin/ai-courses/Index', [
+            ...$this->shared($request), 'filter' => $filter, 'search' => $search, 'rowActions' => $rows,
+            'listPath' => $request->getPathInfo(), 'pagination' => ['links' => $page->linkCollection(), 'total' => $page->total()],
+            'drafts' => $drafts->map(fn ($draft) => $this->present->summary($draft, $rollups[$draft->learning_course_id] ?? null))->values()->all(),
             'builtIn' => $builtIn,
-            'archived' => $filter === 'archived' ? AiCourseRelease::query()->whereNotNull('archived_at')->orderByDesc('id')->get()->map(fn (AiCourseRelease $release): array => $this->present->release($release))->all() : [],
-            'draftCount' => AiCourseDraft::query()->count(),
-            'settings' => $this->present->settings(),
+            'archived' => $filter === 'archived' ? AiCourseRelease::query()->whereNotNull('archived_at')
+                ->when($search !== '', fn ($q) => $q->whereRaw('LOWER(title) LIKE ?', [$like]))
+                ->orderByDesc('id')->get()->map(fn (AiCourseRelease $release): array => $this->present->release($release))->all() : [],
+            'draftCount' => AiCourseDraft::query()->count(), 'settings' => $this->present->settings(),
         ]);
     }
 

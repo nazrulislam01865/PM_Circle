@@ -20,7 +20,9 @@ final class PostCheckFeed
                 'check_target', 'check_category', 'created_at', 'restricted_at']);
         $hasMore = $posts->count() > 30;
         $posts = $posts->take(30);
-        $counts = Post::query()->where('author_id', $userId)->whereIn('status', $privateStatuses)
+        $counts = Post::query()->where('author_id', $userId)
+            ->where(fn ($q) => $q->whereIn('status', $privateStatuses)
+                ->orWhere(fn ($onlyMe) => $onlyMe->where('status', 'published')->where('visibility', 'private')))
             ->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status');
         $restrictionPolicy = app(PostCheckPolicy::class)->settings();
 

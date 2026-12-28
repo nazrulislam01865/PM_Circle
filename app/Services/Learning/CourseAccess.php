@@ -16,7 +16,7 @@ final class CourseAccess
 
     public function canReadMember(?\App\Models\User $user, LearningCourse $course, CurrentMemberPlan $plans): bool
     {
-        if (! $course->is_published || $course->access_tier === null || ! $user || $user->is_admin || $user->status !== 'active' || $user->onboarding_step < 3 || ! $user->hasVerifiedEmail()) {
+        if ((! $course->is_published && ! $course->archived_at) || $course->access_tier === null || ! $user || $user->is_admin || $user->status !== 'active' || $user->onboarding_step < 3 || ! $user->hasVerifiedEmail()) {
             return false;
         }
         if (! \App\Domain\Billing\Queries\MemberFeatureAccess::allowsCourse($plans->code($user), $course->access_tier)) {

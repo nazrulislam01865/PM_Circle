@@ -24,7 +24,7 @@ final class ActivityNotifier
 
     public function forPostReaction(User $actor, Post $post): void
     {
-        if ($post->status !== 'published' || $post->notifications_muted_at) return;
+        if ($post->status !== 'published' || $post->visibility === 'private' || $post->notifications_muted_at) return;
         $this->send($post->author_id, $actor->id, 'post-reaction:'.$post->id.':'.$actor->id,
             'reaction', $actor->name.' reacted to your post.', route('posts.show', $post->id, false));
     }
@@ -34,7 +34,7 @@ final class ActivityNotifier
         if (! $comment->isVisible() || $comment->trashed()) return;
         $comment->loadMissing('post:id,author_id,status,visibility,notifications_muted_at');
         $post = $comment->post;
-        if (! $post || $post->status !== 'published') return;
+        if (! $post || $post->status !== 'published' || $post->visibility === 'private') return;
         $recipientId = $comment->parent_id
             ? (int) Comment::query()->whereKey($comment->parent_id)->value('author_id')
             : (int) $post->author_id;
@@ -61,8 +61,8 @@ final class ActivityNotifier
     public function forCommentReaction(User $actor, Comment $comment): void
     {
         if (! $comment->isVisible() || $comment->trashed()) return;
-        $comment->loadMissing('post:id,status,notifications_muted_at');
-        if (! $comment->post || $comment->post->status !== 'published' || $comment->post->notifications_muted_at) return;
+        $comment->loadMissing('post:id,status,visibility,notifications_muted_at');
+        if (! $comment->post || $comment->post->status !== 'published' || $comment->post->visibility === 'private' || $comment->post->notifications_muted_at) return;
         $this->send($comment->author_id, $actor->id, 'comment-reaction:'.$comment->id.':'.$actor->id,
             'reaction', $actor->name.' reacted to your comment.',
             route('posts.show', $comment->post_id, false).'#comment-'.$comment->id);
@@ -90,7 +90,7 @@ final class ActivityNotifier
 
     public function forOwnPublishedPost(Post $post): void
     {
-        if ($post->status !== 'published') return;
+        if ($post->status !== 'published' || $post->visibility === 'private') return;
         $this->send($post->author_id, null, 'own-post-published:'.$post->id, 'community', 'Your post has been published.', route('posts.show', $post->id, false));
     }
 

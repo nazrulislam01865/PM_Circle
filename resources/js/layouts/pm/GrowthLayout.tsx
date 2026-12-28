@@ -139,7 +139,7 @@ export function GrowthLayout({ children, mainClassName, headerOnly = false, auth
         {open === 'account' && member && user && <MenuDialog title="Your account" onClose={close}>
             <div className="row author"><span className="avatar" aria-hidden="true">{initials}</span><strong>{user.name}</strong></div><div className="line" />
             <div className="stack growth-account-links">{memberAccountLinks.map(({ href, label }) => isVisible(href) && <Link key={href} href={applicationUrl(href)} onClick={close}>{label}</Link>)}
-                <Link as="button" href={applicationUrl('/logout')} method="post" className="btn outline" onClick={close}>Sign out</Link>
+                <Link as="button" href={applicationUrl('/logout')} method="post" className="pm-member-account-signout" onClick={close}>Sign out</Link>
             </div>
         </MenuDialog>}
     </>;

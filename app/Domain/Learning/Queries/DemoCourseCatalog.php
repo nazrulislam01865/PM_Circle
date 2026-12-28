@@ -163,7 +163,7 @@ final class DemoCourseCatalog
 
     public function findPublished(string $slug, bool $withReviews = false, ?int $viewerId = null): ?LearningCourse
     {
-        $query = LearningCourse::query()->where('slug', $slug)->where('is_published', true);
+        $query = LearningCourse::query()->where('slug', $slug)->visibleToLearner($viewerId);
         if ($withReviews) {
             $query->withCount('reviews as public_review_count')
                 ->withAvg('reviews as public_rating', 'rating')

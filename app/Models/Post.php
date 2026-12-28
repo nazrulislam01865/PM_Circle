@@ -105,12 +105,30 @@ class Post extends Model
             ->from('post_hides')->whereColumn('post_hides.post_id', 'posts.id')->where('post_hides.user_id', $viewerId));
     }
 
+    /** All reads and locked interactions use the same publication and audience rules. */
+    public function readableBy(?User $viewer): bool
+    {
+        if ($this->trashed() || $this->status !== 'published') return false;
+        if ($this->visibility === 'public') return true;
+        if (! $viewer || $viewer->is_admin || $viewer->status !== 'active'
+            || $viewer->onboarding_step < 3 || ! $viewer->hasVerifiedEmail()) return false;
+        return $this->visibility === 'members'
+            || ($this->visibility === 'private' && (int) $this->author_id === (int) $viewer->id);
+    }
+
     public function scopeForFeed(Builder $query, string $tab = 'all', ?int $viewerId = null): Builder
     {
         $query->notReportedBy($viewerId)->where('posts.status', 'published')
-            ->where(function (Builder $visible) use ($viewerId): void {
+            ->where(function (Builder $visible) use ($viewerId, $tab): void {
+                if ($tab === 'private') {
+                    $viewerId ? $visible->where('posts.visibility', 'private')->where('posts.author_id', $viewerId) : $visible->whereRaw('1 = 0');
+                    return;
+                }
                 $visible->where('posts.visibility', 'public');
-                if ($viewerId) $visible->orWhere('posts.visibility', 'members');
+                if ($viewerId) {
+                    $visible->orWhere('posts.visibility', 'members');
+                    if ($tab === 'mine') $visible->orWhere('posts.visibility', 'private');
+                }
             });
         if ($viewerId && $tab === 'hidden') {
             return $query->whereExists(fn ($hidden) => $hidden->selectRaw('1')

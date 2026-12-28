@@ -89,6 +89,22 @@ final class CommunityImageVariants
         return $response;
     }
 
+    /** A worker replacing an old public image must finish before the origin revokes it. */
+    public function withPublicImageLock(string $path, callable $action): void
+    {
+        // Bounded private lock files, outside the web root; Unix releases locks on worker exit.
+        $locks = Storage::disk('local');
+        $locks->makeDirectory('community-image-locks');
+        $handle = fopen($locks->path('community-image-locks/'.substr(hash('sha256', $path), 0, 2)), 'c');
+        if ($handle === false) throw new \RuntimeException('Unable to lock the community image.');
+        try {
+            if (! flock($handle, LOCK_EX)) throw new \RuntimeException('Unable to lock the community image.');
+            $action();
+        } finally {
+            fclose($handle);
+        }
+    }
+
     public function deleteVariants(string $diskName, string $path): void
     {
         if (! $this->allowed($diskName, $path)) {

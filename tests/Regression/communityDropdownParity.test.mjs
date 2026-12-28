@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 const file=(path)=>readFileSync(new URL('../../resources/js/'+path,import.meta.url),'utf8');
 test('community feed, reader, and create/edit forms reuse the support dropdown',()=>{
-    for (const [path,count] of [['pages/community/Feed.tsx',3],['pages/community/PostShow.tsx',1],['components/community/growth/GrowthCompose.tsx',4]]){
+    for (const [path,count] of [['pages/community/Feed.tsx',3],['pages/community/PostShow.tsx',1],['components/community/growth/GrowthCompose.tsx',3],['components/community/PostComposerDialog.tsx',4]]){
         const source=file(path);
         assert.match(source,/from '@\/components\/pm\/PMDropdown'/);
         assert.equal([...source.matchAll(/<PMDropdown /g)].length,count);
@@ -19,6 +19,11 @@ test('community dropdowns keep query parameters and unmodified taxonomy values',
     assert.match(show,/router\.get\(url\('\/posts\/'\+post\.id\),\{sort\},\{preserveScroll:true\}\)/);
     const compose=file('components/community/growth/GrowthCompose.tsx');
     assert.match(compose,/form\.set\('topic',format\);form\.set\('growth_topic',topic\)/);
-    assert.match(compose,/if\(post\.topic!=='Poll'\)payload\.set\('topic',format\);else payload\.delete\('topic'\);payload\.set\('growth_topic',topic\)/);
+    const edit=file('components/community/PostComposerDialog.tsx');
+    assert.match(edit,/if \(topic !== editPost\.topic && editPost\.topic !== 'Poll'\) payload\.append\('topic', topic\)/);
+    assert.match(edit,/if \(growthTopic !== \(editPost\.tags\?\.\[0\] \?\? ''\)\) payload\.append\('growth_topic', growthTopic\)/);
+    assert.match(edit,/payload\.append\('visibility', audience\)/);
+    assert.match(file('components/community/GrowthPostActionMenu.tsx'),/<PostComposerDialog .*editPost=\{post\}/);
+    assert.doesNotMatch(file('components/community/growth/GrowthPost.tsx'),/\bGrowthEdit\b/);
     assert.match(compose,/required=\{topics\.length>0\}/);
 });

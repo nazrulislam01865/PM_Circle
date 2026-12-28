@@ -26,10 +26,7 @@ final class PostManagementController extends Controller
 
     private function visible(Request $request, Post $post): void
     {
-        abort_unless($post->status === 'published' && (
-            $post->visibility === 'public'
-            || ($post->visibility === 'members' && $request->user()?->onboarding_step >= 3)
-        ), 404);
+        abort_unless($post->readableBy($request->user()), 404);
     }
 
     public function update(UpdatePostRequest $request, Post $post): RedirectResponse|JsonResponse
@@ -39,8 +36,11 @@ final class PostManagementController extends Controller
         return DB::transaction(function () use ($request, $post) {
             $locked = Post::query()->whereKey($post->id)->lockForUpdate()->firstOrFail();
             $this->own($request, $locked);
-            abort_if(DB::table('post_reports')->where('post_id', $locked->id)->whereNull('comment_id')
+            abort_if(DB::table('post_reports')->where('post_id', $locked->id)->when($request->input('visibility') !== 'private', fn ($reports) => $reports->whereNull('comment_id'))
                 ->where('status', 'pending')->exists(), 403, 'This post is awaiting administrator review.');
+            if ($request->input('visibility') === 'private' && $locked->visibility !== 'private') {
+                abort_if($locked->comments()->whereIn('check_status', ['pending_check','pending_review','check_error'])->exists(), 403, 'A comment on this post is awaiting review.');
+            }
             return $this->updateLegacy($request, $locked);
         });
     }
@@ -50,20 +50,33 @@ final class PostManagementController extends Controller
         $data = $request->validated();
         $oldImage = $post->getRawOriginal('image_path');
         $newImage = null;
-        $manualReview = (bool) $post->is_anonymous;
-        $disk = ($manualReview || $post->visibility === 'members') ? 'local' : 'public';
+        $audience = $data['visibility'] ?? $post->visibility;
+        $manualReview = (bool) $post->is_anonymous && $audience !== 'private';
+        $disk = ($manualReview || $audience !== 'public') ? 'local' : 'public';
+        $folder = $manualReview ? 'post-check-images' : ($disk === 'local' ? 'post-images-private' : 'post-images');
         if ($request->hasFile('image')) {
-            $newImage = $request->file('image')->store($manualReview ? 'post-check-images' : ($post->visibility === 'members' ? 'post-images-private' : 'post-images'), $disk);
+            $newImage = $request->file('image')->store($folder, $disk);
             abort_unless($newImage, 422, 'Unable to save the uploaded image.');
+        } elseif ($oldImage && ! $request->boolean('remove_image') && (
+            $manualReview || (($post->visibility === 'public') !== ($audience === 'public'))
+        )) {
+            // New name and storage location invalidate the old URL, including its derived sizes.
+            try { [$bytes] = app(PostCheckMedia::class)->bytes($post); }
+            catch (\RuntimeException) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['image' => 'Replace or remove the existing image to change its audience.']);
+            }
+            $newImage = $folder.'/'.\Illuminate\Support\Str::random(40).'.'.strtolower(pathinfo($oldImage, PATHINFO_EXTENSION));
+            abort_unless(is_string($bytes) && Storage::disk($disk)->put($newImage, $bytes), 422, 'Unable to move the image to its new audience.');
         }
 
         try {
+            $post->visibility = $audience;
             if (array_key_exists('title', $data)) $post->title=$data['title'];
             if (array_key_exists('topic', $data)) $post->topic=$data['topic'];
             if (array_key_exists('growth_topic', $data) && ($post->tags[0]??null) !== $data['growth_topic']) $post->tags=$data['growth_topic']?[$data['growth_topic']]:[];
             $post->body = trim((string) ($data['body'] ?? ''));
             if ($newImage) {
-                $post->image_path = $manualReview ? '/posts/'.$post->id.'/check-media/'.basename($newImage) : ($post->visibility === 'members' ? '/posts/'.$post->id.'/media/'.basename($newImage) : '/post-media/'.basename($newImage));
+                $post->image_path = $manualReview ? '/posts/'.$post->id.'/check-media/'.basename($newImage) : ($post->visibility !== 'public' ? '/posts/'.$post->id.'/media/'.basename($newImage) : '/post-media/'.basename($newImage));
             } elseif ($request->boolean('remove_image')) {
                 $post->image_path = null;
             }
@@ -89,7 +102,7 @@ final class PostManagementController extends Controller
         }
 
         return $request->expectsJson()
-            ? response()->json(['title'=>$post->title,'topic'=>$post->topic,'tags'=>$post->tags ?? [],'body' => $post->body, 'image_path' => $post->image_path, 'status' => $post->status])
+            ? response()->json(['title'=>$post->title,'topic'=>$post->topic,'tags'=>$post->tags ?? [],'body' => $post->body, 'image_path' => $post->image_path, 'status' => $post->status, 'visibility' => $post->visibility])
             : back()->with('status', $manualReview ? 'Post submitted for administrator review.' : 'Post updated.');
     }
 

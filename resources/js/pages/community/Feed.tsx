@@ -128,10 +128,10 @@ export default function Feed({ content, posts, activeTopic, feedTab, feedScopeCo
                             {visibleChecking.map(post => <PostCheckCard key={post.id} post={post}
                                 owner={memberShell.member} blockedUntil={checks.blocked_until} onRefresh={() => { void refreshCheckFeed(); }}/>)}
                         </div>}
-                        {privateTab && visibleChecking.length === 0 && <div className="pm-panel pm-empty"><p>{content.feed.privateEmptyText}</p><Link href={applicationUrl(hrefFor('all'))} className="pm-button pm-button-sm">{content.feed.viewAllLabel}</Link></div>}
+                        {privateTab && !feed.items.length && visibleChecking.length === 0 && <div className="pm-panel pm-empty"><p>Only me posts and posts held for review will appear here.</p><Link href={applicationUrl(hrefFor('all'))} className="pm-button pm-button-sm">{content.feed.viewAllLabel}</Link></div>}
                         {privateTab && <PrivatePostPagination checks={checks} href={hrefFor('private')}/>}
                         {/* Server-hydrated, measured sliding window. */}
-                        {!privateTab && (feed.items.length ? (
+                        {(feed.items.length ? (
                             <VirtualizedFeed items={feed.items} onNearEnd={feed.loadMore}
                                 className="gc-post-list" enabled={virtualFeedEnabled}
                                 renderItem={post => <>
@@ -161,10 +161,10 @@ export default function Feed({ content, posts, activeTopic, feedTab, feedScopeCo
                                             feed.removeItem(post.id);
                                         }} />
                                 </>} />
-                        ) : visibleChecking.length === 0 ? (
+                        ) : !privateTab && visibleChecking.length === 0 ? (
                             <div className="pm-panel pm-empty"><p>{feedTab === 'saved' ? content.feed.savedEmptyText : feedTab === 'hidden' ? content.feed.hiddenEmptyText : content.feed.emptyText}</p></div>
                         ) : null)}
-                        {!privateTab && (feed.hasMore || feed.loading || feed.error) && (
+                        {(feed.hasMore || feed.loading || feed.error) && (
                             <div className="pm-load-more-center" aria-live="polite">
                                 {feed.error ? (
                                     <button type="button" className="pm-btn-load-more" onClick={feed.retry}>

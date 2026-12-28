@@ -40,13 +40,13 @@ class PublishPost
                 $post->fill([
                     'body' => $body, 'topic' => $data['topic'], 'title' => $data['title'] ?? null,
                     'tags' => isset($data['growth_topic']) ? [$data['growth_topic']] : null,
-                    'is_anonymous' => $anonymous, 'visibility' => $data['visibility'] ?? 'public',
-                    'status' => $asDraft ? 'draft' : ($anonymous ? 'pending_review' : 'published'),
-                    'published_at' => $asDraft || $anonymous ? null : now(),
+                    'is_anonymous' => $anonymous, 'visibility' => $data['visibility'] ?? $post->visibility,
+                    'status' => $asDraft ? 'draft' : ($anonymous && ($data['visibility'] ?? $post->visibility) !== 'private' ? 'pending_review' : 'published'),
+                    'published_at' => $asDraft || ($anonymous && ($data['visibility'] ?? $post->visibility) !== 'private') ? null : now(),
                     'image_path' => $file ? '/posts/'.$post->id.'/check-media/'.basename($file) : null,
                 ]);
                 if ($file && $post->status === 'published') {
-                    $disk = $post->visibility === 'members' ? 'local' : 'public';
+                    $disk = $post->visibility !== 'public' ? 'local' : 'public';
                     $target = ($disk === 'local' ? 'post-images-private/' : 'post-images/').basename($file);
                     if (! Storage::disk($disk)->put($target, Storage::disk('local')->get($file))) throw new RuntimeException('The post image could not be stored.');
                     $post->image_path = $disk === 'local' ? '/posts/'.$post->id.'/media/'.basename($file) : '/post-media/'.basename($file);
@@ -78,11 +78,12 @@ class PublishPost
         $anonymous = ! empty($data['is_anonymous']);
         $draft = ! empty($data['save_as_draft']);
         // Drafts share the unpublished image store used for posts awaiting review.
-        $held = $anonymous || $draft;
+        $review = $anonymous && ($data['visibility'] ?? 'public') !== 'private';
+        $held = $review || $draft;
         $image = $data['image'] ?? null;
         $storedPath = null;
         if ($image instanceof UploadedFile) {
-            $private = ($data['visibility'] ?? 'public') === 'members';
+            $private = ($data['visibility'] ?? 'public') !== 'public';
             $storedPath = $image->store($held ? 'post-check-images' : ($private ? 'post-images-private' : 'post-images'), ($held || $private) ? 'local' : 'public');
             if (! is_string($storedPath) || $storedPath === '') {
                 throw new RuntimeException('The post image could not be stored.');
@@ -90,23 +91,23 @@ class PublishPost
         }
 
         try {
-            return DB::transaction(function () use ($user, $data, $storedPath, $anonymous, $draft, $held): Post {
+            return DB::transaction(function () use ($user, $data, $storedPath, $review, $draft, $held): Post {
                 $post = $user->posts()->create([
                     'body' => trim((string) ($data['body'] ?? '')),
                     'topic' => $data['topic'],
                     'title' => $data['title'] ?? null,
                     'tags' => isset($data['growth_topic']) ? [$data['growth_topic']] : null,
                     'is_anonymous' => (bool) ($data['is_anonymous'] ?? false),
-                    'image_path' => $storedPath && ! $held && ($data['visibility'] ?? 'public') !== 'members' ? '/post-media/'.basename($storedPath) : null,
+                    'image_path' => $storedPath && ! $held && ($data['visibility'] ?? 'public') === 'public' ? '/post-media/'.basename($storedPath) : null,
                     'visibility' => $data['visibility'] ?? 'public',
-                    'status' => $draft ? 'draft' : ($anonymous ? 'pending_review' : 'published'),
+                    'status' => $draft ? 'draft' : ($review ? 'pending_review' : 'published'),
                     'published_at' => $held ? null : now(),
                     'ai_generated' => false,
                 ]);
                 if ($storedPath && $held) {
                     $post->image_path = '/posts/'.$post->id.'/check-media/'.basename($storedPath);
                     $post->save();
-                } elseif ($storedPath && $post->visibility === 'members') {
+                } elseif ($storedPath && $post->visibility !== 'public') {
                     $post->image_path = '/posts/'.$post->id.'/media/'.basename($storedPath);
                     $post->save();
                 }
@@ -118,7 +119,7 @@ class PublishPost
                     }
                 }
                 if ($storedPath && ! $held) {
-                    $disk = $post->visibility === 'members' ? 'local' : 'public';
+                    $disk = $post->visibility !== 'public' ? 'local' : 'public';
                     DB::afterCommit(static fn () => app(CommunityImageVariants::class)->queue($disk, $storedPath));
                 }
                 if ($post->status === 'published') $this->announce($user, $post);
@@ -126,7 +127,7 @@ class PublishPost
             });
         } catch (Throwable $exception) {
             if ($storedPath) {
-                Storage::disk(($held || ($data['visibility'] ?? 'public') === 'members') ? 'local' : 'public')->delete($storedPath);
+                Storage::disk(($held || ($data['visibility'] ?? 'public') !== 'public') ? 'local' : 'public')->delete($storedPath);
             }
 
             throw $exception;

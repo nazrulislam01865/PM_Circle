@@ -27,12 +27,11 @@ type Props = {
     authorName?: string;
     secondary?: PostSecondaryActions;
     readHref?: string;
-    onGrowthEdit?:()=>void;
     commentControl?:{closed:boolean;run:()=>void;busy:boolean};
     mobileOnly?: boolean;
 };
 
-export function GrowthPostActionMenu({ post, isOwner, muted = false, hidden = false, canInteract = true, onJoin, onRemoved, onUpdated, onMuteChange, onHiddenChange, authorName = 'a community member', secondary, readHref, commentControl, onGrowthEdit, mobileOnly = false }: Props) {
+export function GrowthPostActionMenu({ post, isOwner, muted = false, hidden = false, canInteract = true, onJoin, onRemoved, onUpdated, onMuteChange, onHiddenChange, authorName = 'a community member', secondary, readHref, commentControl, mobileOnly = false }: Props) {
     const isMobile = useIsMobile();
     const [reportOpen, setReportOpen] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
@@ -81,9 +80,9 @@ export function GrowthPostActionMenu({ post, isOwner, muted = false, hidden = fa
                     {!mobileOnly && <DropdownMenuSeparator className="pm-post-menu-separator pm-post-mobile-item"/>}
                 </>}
                 {!mobileOnly && <>
-                {isOwner && <DropdownMenuItem className="pm-post-menu-item" disabled={busy} onSelect={() => onGrowthEdit ? onGrowthEdit() : setEditOpen(true)}><Pencil size={17}/>Edit post</DropdownMenuItem>}
-                {isOwner&&commentControl&&<DropdownMenuItem className="pm-post-menu-item" disabled={commentControl.busy} onSelect={commentControl.run}>{commentControl.closed?'Enable comments':'Disable comments'}</DropdownMenuItem>}
-                <DropdownMenuItem className="pm-post-menu-item" onSelect={() => { void copyLink(); }}><Link2 size={17}/>Copy link</DropdownMenuItem>
+                {isOwner && <DropdownMenuItem className="pm-post-menu-item" disabled={busy} onSelect={() => setEditOpen(true)}><Pencil size={17}/>Edit post</DropdownMenuItem>}
+                {isOwner&&post.visibility!=='private'&&commentControl&&<DropdownMenuItem className="pm-post-menu-item" disabled={commentControl.busy} onSelect={commentControl.run}>{commentControl.closed?'Enable comments':'Disable comments'}</DropdownMenuItem>}
+                {post.visibility !== 'private' && <DropdownMenuItem className="pm-post-menu-item" onSelect={() => { void copyLink(); }}><Link2 size={17}/>Copy link</DropdownMenuItem>}
                 {isOwner ? <>
                     {hidden && <DropdownMenuItem className="pm-post-menu-item" disabled={busy}
                         onSelect={() => { void action('hide', 'DELETE').then(result => { if (result) onHiddenChange?.(false); }); }}>

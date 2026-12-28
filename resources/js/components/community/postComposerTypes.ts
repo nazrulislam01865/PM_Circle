@@ -8,3 +8,9 @@ export const postComposerTypes = [
 ] as const;
 
 export type PostComposerTopic = (typeof postComposerTypes)[number]['value'];
+
+export const postAudiences = [
+    { value: 'public', label: 'Public' },
+    { value: 'members', label: 'Community members only' },
+    { value: 'private', label: 'Only me' },
+];

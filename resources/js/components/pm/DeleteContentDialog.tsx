@@ -38,7 +38,7 @@ export function DeleteContentDialog({ open, kind, endpoint, description, onClose
             const data = await response.json().catch(() => null);
             if (!response.ok || data?.deleted !== true) {
                 const retry = response.headers.get('Retry-After');
-                throw new Error(response.status === 419 ? 'Session expired. Refresh and try again.' : response.status === 429 ? `Too many requests. Please retry${retry && /^\d+$/.test(retry) ? ` in ${retry} seconds` : ' later'}.` : response.status === 403 ? 'You cannot delete this content.' : response.status === 404 ? 'This content is no longer available. Refresh the page.' : response.status === 422 ? 'Type DELETE to confirm (any letter case).' : 'Unable to complete deletion. Please try again.');
+                throw new Error(response.status === 419 ? 'Session expired. Refresh and try again.' : response.status === 429 ? `Too many requests. Please retry${retry && /^\d+$/.test(retry) ? ` in ${retry} seconds` : ' later'}.` : response.status === 403 ? 'You cannot delete this content.' : response.status === 404 ? 'This content is no longer available. Refresh the page.' : response.status === 409 && kind === 'course' ? 'This course has enrolled learners or retained AI history. Archive it instead.' : response.status === 422 ? 'Type DELETE to confirm (any letter case).' : 'Unable to complete deletion. Please try again.');
             }
             result = data;
         } catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to complete deletion.'); }

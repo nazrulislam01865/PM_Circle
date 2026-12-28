@@ -27,7 +27,7 @@ use App\Support\Admin\PublicPageContent;
 
 class PostController extends Controller
 {
-    public function index(Request $request, \App\Domain\Community\Queries\FeedQuery $feed): Response
+    public function index(Request $request, \App\Domain\Community\Queries\FeedQuery $feed): Response|\Symfony\Component\HttpFoundation\Response
     {
         $validated = $request->validate([
             'topic' => ['nullable', \Illuminate\Validation\Rule::in(['All', ...\App\Domain\Community\Queries\GrowthConversations::LEGACY, ...\App\Domain\Community\Queries\GrowthConversations::FORMATS])],
@@ -46,19 +46,17 @@ class PostController extends Controller
         $canCompose = $viewer && $viewer->status === 'active' && ! $viewer->is_admin
             && $viewer->onboarding_step >= 3 && $viewer->hasVerifiedEmail();
 
-        // Restricted posts are an owner-only moderation list, never a published feed.
+        // Private posts combines the owner’s Only me posts and existing moderation notices.
         abort_if($tab === 'private' && ! $canCompose, 403);
 
-        return Inertia::render('community/Feed', [
+        $page = Inertia::render('community/Feed', [
             'content' => fn () => PublicPageContent::load('community-public'),
             'growthClapEnabled' => fn () => in_array('clap', \App\Support\Community\ReactionIconCatalog::activeTypes(true), true),
             'drafts' => fn () => $canCompose ? Post::query()->where('author_id', $viewer->id)->where('status', 'draft')->latest('updated_at')->limit(30)
-                ->get(['id', 'title', 'body', 'topic', 'tags', 'is_anonymous', 'image_path', 'updated_at']) : [],
+                ->get(['id', 'title', 'body', 'topic', 'tags', 'is_anonymous', 'visibility', 'image_path', 'updated_at']) : [],
             'postChecks' => fn () => $canCompose ? app(PostCheckFeed::class)->forMember($viewer->id, $tab === 'private' && isset($validated['private_before']) ? (int) $validated['private_before'] : null) : null,
             'flashStatus' => fn () => $canCompose ? $request->session()->get('status') : null,
-            'posts' => $tab === 'private'
-                ? ['data' => [], 'next_cursor' => null, 'previous_cursor' => null, 'has_more' => false]
-                : $feed->page($tab, $topic, $search, $request->user(), growthTag: $validated['tag'] ?? '', growthSort: $validated['sort'] ?? 'newest', growthView: $validated['view'] ?? ''),
+            'posts' => $feed->page($tab, $topic, $search, $request->user(), growthTag: $validated['tag'] ?? '', growthSort: $validated['sort'] ?? 'newest', growthView: $validated['view'] ?? ''),
             'growthFilters' => ['tag' => $validated['tag'] ?? '', 'sort' => $validated['sort'] ?? 'newest', 'view' => $validated['view'] ?? ''],
             'growthTopics' => fn () => \App\Domain\Community\Queries\GrowthConversations::topics(),
             'growthFormats' => \App\Domain\Community\Queries\GrowthConversations::FORMATS,
@@ -70,6 +68,7 @@ class PostController extends Controller
             'growthNews' => fn () => $this->latestStory(),
             'virtualFeedEnabled' => (bool) config('pmwaypoint.virtual_feed_enabled', true),
         ]);
+        return $canCompose ? $page->toResponse($request)->header('Cache-Control', 'private, no-store') : $page;
     }
 
     private function todayScenario(): ?Scenario
@@ -92,7 +91,7 @@ class PostController extends Controller
     public function feedPage(Request $request, \App\Domain\Community\Queries\FeedQuery $feed): \Illuminate\Http\JsonResponse
     {
         $validated = $request->validate([
-            'tab' => ['nullable', 'in:all,following,mine,saved,hidden'],
+            'tab' => ['nullable', 'in:all,following,mine,saved,hidden,private'],
             'topic' => ['nullable', \Illuminate\Validation\Rule::in(['All', ...\App\Domain\Community\Queries\GrowthConversations::LEGACY, ...\App\Domain\Community\Queries\GrowthConversations::FORMATS])],
             'tag' => ['nullable', 'string', 'max:80'],
             'sort' => ['nullable', 'in:newest,liked'],
@@ -117,11 +116,9 @@ class PostController extends Controller
         return response()->json($page)->header('Cache-Control', 'private, no-store');
     }
 
-    public function show(Post $post, Request $request): Response
+    public function show(Post $post, Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
-        abort_unless($post->status === 'published' && ($post->visibility === 'public' || ($post->visibility === 'members' && $request->user()?->onboarding_step >= 3
-            && $request->user()?->status === 'active' && ! $request->user()?->is_admin
-            && $request->user()?->hasVerifiedEmail())), 404);
+        abort_unless($post->readableBy($request->user()), 404);
         if ($request->user()) abort_unless(Post::query()->whereKey($post->id)->notHiddenBy($request->user()->id)->exists(), 404);
         $post->load([
             'author:id,name,status,is_admin,email_verified_at',
@@ -213,7 +210,7 @@ class PostController extends Controller
                 ->whereIn('comment_id', $visibleCommentIds)->pluck('type', 'comment_id')
             : collect();
 
-        return Inertia::render('community/PostShow', [
+        $page = Inertia::render('community/PostShow', [
             'content' => fn () => PublicPageContent::load('community-public'),
             'growthClapEnabled' => fn () => in_array('clap', \App\Support\Community\ReactionIconCatalog::activeTypes(true), true),
             'post' => $post,
@@ -243,6 +240,7 @@ class PostController extends Controller
                 ->limit(3)
                 ->get(['posts.id', 'posts.title', 'posts.body']),
         ]);
+        return $post->visibility === 'private' ? $page->toResponse($request)->header('Cache-Control', 'private, no-store') : $page;
     }
 
     /** Only the submitting member can preview unapproved attachments. */
@@ -267,10 +265,7 @@ class PostController extends Controller
     /** Serve members-only images only after checking post visibility and exact stored filename. */
     public function privateMedia(Request $request, Post $post, string $filename): BinaryFileResponse
     {
-        abort_unless($request->user()?->onboarding_step >= 3 && $request->user()?->status === 'active'
-            && ! $request->user()?->is_admin && $request->user()?->hasVerifiedEmail()
-            && $post->status === 'published'
-            && $post->visibility === 'members'
+        abort_unless($post->readableBy($request->user()) && $post->visibility !== 'public'
             && $post->image_path === '/posts/'.$post->id.'/media/'.$filename
             && preg_match('/\A[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)\z/iD', $filename), 404);
         if ($request->user()) abort_unless(Post::query()->whereKey($post->id)->notReportedBy($request->user()->id)->exists(), 404);
@@ -301,8 +296,11 @@ class PostController extends Controller
             'draft' => 'Draft saved. Only you can see it.',
             'restricted' => 'Your post is restricted. Review it from Private posts.',
             'pending_review' => 'Your post is awaiting administrator review.',
-            default => 'Your post has been published.',
+            default => $post->visibility === 'private' ? 'Post saved. Only you can see it.' : 'Your post has been published.',
         };
+        if ($post->status === 'published' && $post->visibility === 'private') {
+            return to_route($request->validated('return_to') === 'community' ? 'community.index' : 'dashboard', ['tab' => 'private'])->with('status', $message);
+        }
         return to_route($request->validated('return_to') === 'community' ? 'community.index' : 'dashboard')->with('status', $message);
     }
 }

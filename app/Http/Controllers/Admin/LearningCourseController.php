@@ -28,48 +28,6 @@ use Throwable;
 
 final class LearningCourseController extends Controller
 {
-    public function index(Request $request): Response
-    {
-        $filters = $request->validate([
-            'search' => ['nullable', 'string', 'max:120'],
-            'status' => ['nullable', 'in:all,published,draft'],
-        ]);
-        $search = trim($filters['search'] ?? '');
-        $status = $filters['status'] ?? 'all';
-
-        $query = LearningCourse::query()->select([
-            'id', 'slug', 'title', 'summary', 'category', 'level', 'minutes', 'thumbnail',
-            'cover_path', 'access_tier', 'is_published', 'updated_at', 'created_by',
-        ]);
-        if ($search !== '') {
-            $query->where(fn ($builder) => $builder
-                ->whereRaw('LOWER(title) LIKE ?', ['%'.mb_strtolower($search).'%'])
-                ->orWhereRaw('LOWER(slug) LIKE ?', ['%'.mb_strtolower($search).'%'])
-                ->orWhereRaw('LOWER(category) LIKE ?', ['%'.mb_strtolower($search).'%']));
-        }
-        if ($status !== 'all') {
-            $query->where('is_published', $status === 'published');
-        }
-
-        $courses = $query->orderByDesc('updated_at')->orderByDesc('id')->paginate(15)->withQueryString();
-        $courses->through(fn (LearningCourse $course) => [
-            'id' => $course->id,
-            ...$course->catalogData(),
-            'isPublished' => $course->is_published,
-            'owned' => (int) $course->created_by === (int) $request->user()->id,
-            'updatedAt' => $course->updated_at?->format('M j, Y'),
-        ]);
-        $stats = LearningCourse::query()->selectRaw(
-            'COUNT(*) AS total, SUM(CASE WHEN is_published THEN 1 ELSE 0 END) AS published'
-        )->first();
-
-        return Inertia::render('admin/LearningCourses', [
-            'courses' => $courses,
-            'stats' => ['total' => (int) $stats->total, 'published' => (int) $stats->published],
-            'filters' => ['search' => $search, 'status' => $status],
-        ]);
-    }
-
     public function create(): Response
     {
         return Inertia::render('admin/LearningCourseEditor', [
@@ -211,6 +169,12 @@ final class LearningCourseController extends Controller
         try {
             $savedLessons = DB::transaction(function () use ($course, $data, $cover, &$previousCover, $authoring, $images, $request): array {
                 $locked = LearningCourse::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
+                if ($locked->archived_at !== null || ($locked->is_published !== (bool) ($data['is_published'] ?? false) && $locked->isAiManaged())) {
+                    throw ValidationException::withMessages(['course' => 'Use the catalogue to republish an archived manual course, or the AI workspace to publish a reviewed version.']);
+                }
+                if ($locked->is_published && ! ($data['is_published'] ?? false) && $locked->hasEnrollments()) {
+                    throw ValidationException::withMessages(['course' => 'Archive this course instead so enrolled learners keep access.']);
+                }
                 $previousCover = $locked->cover_path;
                 [$data, $attachments] = $authoring->prepare($data, $locked->lessons ?? []);
                 $this->ensureContentReferences($locked, $data);
@@ -303,6 +267,12 @@ final class LearningCourseController extends Controller
     {
         $published = DB::transaction(function () use ($course): bool {
             $locked = LearningCourse::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
+            if ($locked->isAiManaged()) {
+                throw ValidationException::withMessages(['course' => 'Use the AI workspace to publish a reviewed version.']);
+            }
+            if ($locked->is_published && $locked->hasEnrollments()) {
+                throw ValidationException::withMessages(['course' => 'Archive this course instead so enrolled learners keep access.']);
+            }
             if (! $locked->is_published) {
                 $choices = CourseMasterData::values();
                 if (! in_array($locked->category, $choices['course_category'], true)) {
@@ -312,11 +282,70 @@ final class LearningCourseController extends Controller
                     throw ValidationException::withMessages(['course' => 'Choose an active membership access option in the course editor before publishing.']);
                 }
             }
-            $locked->update(['is_published' => ! $locked->is_published]);
+            $locked->update(['is_published' => ! $locked->is_published, 'archived_at' => null]);
             return $locked->is_published;
         });
 
         return back()->with('status', $published ? 'Course published.' : 'Course moved to draft.');
+    }
+
+    public function archive(Request $request, LearningCourse $course): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $course): void {
+            $row = LearningCourse::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
+            if ($row->archived_at) return;
+            $at = now();
+            $row->update(['archived_at' => $at, 'is_published' => false]);
+            \App\Models\AiCourseRelease::query()->where('learning_course_id', $row->id)->whereNull('archived_at')
+                ->update(['archived_at' => $at, 'archived_by' => $request->user()->id, 'updated_at' => $at]);
+            DB::table('activity_audit_events')->insert(['actor_id' => $request->user()->id, 'member_id' => $request->user()->id,
+                'event' => 'course_archived', 'subject_id' => $row->id, 'occurred_at' => $at]);
+        }, 3);
+        return back()->with('status', 'Course archived. Existing learners keep their access.');
+    }
+
+    public function restoreManualDraft(Request $request, LearningCourse $course): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $course): void {
+            $row = LearningCourse::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
+            abort_unless($row->archived_at, 404);
+            if ($row->isAiManaged() || $row->hasEnrollments()) {
+                throw ValidationException::withMessages(['course' => 'Restore published learner access via republish, not as an unpublished draft.']);
+            }
+            $row->update(['archived_at' => null, 'is_published' => false]);
+            DB::table('activity_audit_events')->insert(['actor_id' => $request->user()->id, 'member_id' => $request->user()->id,
+                'event' => 'course_draft_restored', 'subject_id' => $row->id, 'occurred_at' => now()]);
+        }, 3);
+        return back()->with('status', 'Course restored as an unpublished draft.');
+    }
+
+    public function archiveDraft(Request $request, \App\Models\AiCourseDraft $draft): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $draft): void {
+            $row = \App\Models\AiCourseDraft::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
+            if ($row->learning_course_id || $row->jobs()->whereIn('status', ['queued', 'running'])->exists() ||
+                in_array(\App\Domain\Learning\AiCourses\CourseCoverWorkflow::state($row), ['queued', 'running', 'processing', 'unknown'], true)) {
+                throw ValidationException::withMessages(['course' => 'This draft has an active job or a published course. Refresh the catalogue before archiving.']);
+            }
+            $row->forceFill(['archived_at' => now()])->save();
+            DB::table('activity_audit_events')->insert(['actor_id' => $request->user()->id, 'member_id' => $request->user()->id,
+                'event' => 'course_draft_archived', 'subject_id' => $row->id, 'occurred_at' => now()]);
+        }, 3);
+        return back()->with('status', 'Course draft archived.');
+    }
+
+    public function restoreDraft(Request $request, int $draft): RedirectResponse
+    {
+        DB::transaction(function () use ($draft): void {
+            $settings = \App\Models\AiCourseSettings::current();
+            \App\Models\AiCourseSettings::whereKey($settings->id)->lockForUpdate()->firstOrFail();
+            $row = \App\Models\AiCourseDraft::withoutGlobalScope('activeAuthoring')->whereKey($draft)->whereNotNull('archived_at')->lockForUpdate()->firstOrFail();
+            if (\App\Models\AiCourseDraft::query()->count() >= \App\Domain\Learning\AiCourses\AiCourseOptions::MAX_DRAFTS) {
+                throw ValidationException::withMessages(['course' => 'Archive another draft before restoring this one.']);
+            }
+            $row->forceFill(['archived_at' => null])->save();
+        }, 3);
+        return back()->with('status', 'Course draft restored.');
     }
 
     public function destroy(Request $request, LearningCourse $course): RedirectResponse|JsonResponse
@@ -325,6 +354,9 @@ final class LearningCourseController extends Controller
         $request->validate(['confirmation' => ['required', 'string', 'regex:/\A\s*DELETE\s*\z/i']]);
         DB::transaction(function () use ($request, $course): void {
             $locked = LearningCourse::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
+            abort_if($locked->hasEnrollments(), 409,
+                'This course has enrolled learners. Archive it instead.');
+            abort_if($locked->isAiManaged(), 409, 'This course has an AI workspace or release history. Archive it instead.');
             $locked->update(['is_published' => false]);
             $locked->delete();
             DB::table('activity_audit_events')->insert([

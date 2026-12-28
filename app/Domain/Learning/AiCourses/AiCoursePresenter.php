@@ -27,18 +27,18 @@ final class AiCoursePresenter
     }
 
     /** @return array<string, mixed> */
-    public function summary(AiCourseDraft $draft): array
+    public function summary(AiCourseDraft $draft, ?array $catalogueRollup = null): array
     {
         $lessons = $draft->lessons()->get(['id', 'reviewed_at']);
         $job = CourseGenerationService::latestJob($draft);
         $latestRelease = $draft->releases()->orderByDesc('revision')->value('id');
         $hasRelease = $latestRelease !== null;
-        $course = $hasRelease && $draft->learning_course_id ? LearningCourse::withTrashed()->find($draft->learning_course_id) : null;
+        $course = $catalogueRollup === null && $hasRelease && $draft->learning_course_id ? LearningCourse::withTrashed()->find($draft->learning_course_id) : null;
 
         return [
             'id' => $draft->id, 'title' => $draft->title, 'stage' => $draft->stage, 'stageLabel' => AiCourseOptions::stageLabel($draft->stage),
             'tier' => $draft->tier, 'lessonCount' => $lessons->count(), 'reviewedCount' => $lessons->whereNotNull('reviewed_at')->count(),
-            'step' => $draft->step ?: 1, 'hasRelease' => $hasRelease, 'rollup' => $course ? $this->analytics->rollup($course) : null,
+            'step' => $draft->step ?: 1, 'hasRelease' => $hasRelease, 'rollup' => $hasRelease ? ($catalogueRollup ?? ($course ? $this->analytics->rollup($course) : null)) : null,
             'latestJobIssue' => $job !== null && $job->status !== 'completed' && ! in_array($job->status, ['queued', 'running'], true),
             'updatedAt' => $draft->updated_at?->toIso8601String() ?? '',
             'analyticsHref' => $hasRelease ? route('admin.ai-courses.analytics', ['course' => 'release:'.$latestRelease], false) : null,

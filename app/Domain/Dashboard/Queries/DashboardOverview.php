@@ -40,7 +40,7 @@ final class DashboardOverview
     public function feed(User $user, string $tab, ?FeedQuery $feed = null): array
     {
         $feed ??= app(FeedQuery::class);
-        $page = $tab === 'private' ? ['data' => [], 'next_cursor' => null, 'previous_cursor' => null, 'has_more' => false] : $feed->page($tab, 'All', null, $user, null, true);
+        $page = $feed->page($tab, 'All', null, $user, null, true);
         return [
             'posts' => $feed->dashboardPosts($page['data']),
             'feedPage' => ['next_cursor' => $page['next_cursor'], 'previous_cursor' => $page['previous_cursor'], 'has_more' => $page['has_more']],

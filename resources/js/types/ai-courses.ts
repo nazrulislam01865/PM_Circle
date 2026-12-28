@@ -312,7 +312,17 @@ export interface AcsOverviewProps {
     links: AcsOverviewLinks;
 }
 
+export interface CatalogueRowActions {
+    archived: boolean; draftArchived: boolean; category: string | null; cover: string | null;
+    archive: string | null; restoreDraft: string | null; delete: string | null;
+    toggle: string | null; toggleLabel: string; reviews: string | null;
+}
+
 export interface AcsIndexProps {
+    search: string;
+    listPath: string;
+    pagination: { total: number; links: { url: string | null; label: string; active: boolean }[] };
+    rowActions: Record<string, CatalogueRowActions>;
     permissions: AcsPermissions;
     filter: string;
     drafts: AcsDraftSummary[];

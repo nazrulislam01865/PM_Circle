@@ -137,7 +137,7 @@ final class CoursePublisher
             }
             $course = LearningCourse::query()->create([...$data, 'slug' => $slug, 'created_by' => $draft->created_by ?? $user->id]);
         } else {
-            $course->update($data);
+            $course->update([...$data, 'archived_at' => null]);
         }
         // A republish replaces this draft's knowledge checks. Earlier rows are unpublished, not deleted, so learner answers keep their question.
         DB::table('learning_course_questions')->where('course_id', $course->id)->whereIn('lesson_uid', array_column($attachments, 'uid'))
@@ -182,6 +182,7 @@ final class CoursePublisher
     public function archive(AiCourseRelease $release, User $user): void
     {
         DB::transaction(function () use ($release, $user): void {
+            LearningCourse::withTrashed()->whereKey($release->learning_course_id)->lockForUpdate()->first(['id']);
             $release = AiCourseRelease::query()->whereKey($release->id)->lockForUpdate()->firstOrFail();
             if ($release->archived_at !== null) {
                 throw ValidationException::withMessages(['release' => 'This version is already archived.']);
@@ -190,7 +191,7 @@ final class CoursePublisher
             // The course row is shared by every release of a draft: take it out of the catalogue only when no live release remains.
             $live = AiCourseRelease::query()->where('learning_course_id', $release->learning_course_id)->whereNull('archived_at')->exists();
             if ($release->learning_course_id && ! $live) {
-                LearningCourse::query()->whereKey($release->learning_course_id)->update(['is_published' => false, 'updated_at' => now()]);
+                LearningCourse::query()->whereKey($release->learning_course_id)->update(['archived_at' => now(), 'is_published' => false, 'updated_at' => now()]);
             }
             DB::table('activity_audit_events')->insert([
                 'actor_id' => $user->id, 'member_id' => $user->id, 'event' => 'ai_course_archived', 'subject_id' => $release->id, 'occurred_at' => now(),

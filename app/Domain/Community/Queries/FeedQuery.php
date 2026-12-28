@@ -57,7 +57,7 @@ final class FeedQuery
             ->whereNotNull('posts.published_at')
             ->when($tab === 'following' && $growthView !== '' && $viewer, fn ($q) => $q->where('posts.is_anonymous', false)->whereIn('posts.author_id', DB::table('member_follows')->select('followed_id')->where('follower_id', $viewer->id)))
             ->when($authorId !== null, fn ($query) => $query->where('posts.author_id', $authorId)->where('posts.is_anonymous', false))
-            ->when(in_array($tab, ['restricted', 'private'], true), fn ($query) => $query->whereRaw('1 = 0'))
+            ->when($tab === 'restricted', fn ($query) => $query->whereRaw('1 = 0'))
             ->when($topic !== 'All', function ($query) use ($topic): void {
                 $query->whereIn('posts.topic', GrowthConversations::formatsFor($topic));
             })

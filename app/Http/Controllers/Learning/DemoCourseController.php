@@ -145,17 +145,15 @@ final class DemoCourseController extends Controller
 
     public function enroll(Request $request, string $course, DemoCourseCatalog $catalog, CurrentMemberPlan $plans): RedirectResponse
     {
-        $accessTier = $catalog->accessTier($course);
-        abort_unless($accessTier, 404);
-
-        // Paid-labelled courses carry no separate charge for active Plus/Pro subscribers.
-        abort_unless(MemberFeatureAccess::allowsCourse($plans->code($request->user()), $accessTier), 403);
-        $inserted = DB::table('learning_demo_course_enrollments')->insertOrIgnore([
-            'user_id' => $request->user()->id,
-            'course_slug' => $course,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        // Serialize admission with archive/delete for this slug; do not enroll against a stale read.
+        $inserted = DB::transaction(function () use ($request, $course, $plans) {
+            $record = \App\Models\LearningCourse::query()->where('slug', $course)->where('is_published', true)
+                ->sharedLock()->firstOrFail(['id', 'access_tier']);
+            abort_unless(MemberFeatureAccess::allowsCourse($plans->code($request->user()), $record->access_tier), 403);
+            return DB::table('learning_demo_course_enrollments')->insertOrIgnore([
+                'user_id' => $request->user()->id, 'course_slug' => $course, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }, 3);
 
         if ($inserted && ActivityPreferences::topicEnabled($request->user()->account_preferences ?? [], 'learnNotify')) {
             $userId = $request->user()->id;

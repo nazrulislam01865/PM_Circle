@@ -64,7 +64,7 @@ final class DashboardController extends Controller
                 'statistics' => Inertia::defer(fn () => $this->displaySummary(fn () => $overview->statistics($user, $plan())), 'dashboard-summary'),
                 'planUsage' => Inertia::defer(fn () => $this->displaySummary(fn () => $overview->planUsage($user, $plan())), 'dashboard-summary'),
                 'flashStatus' => fn () => $request->session()->get('status'),
-            ]);
+            ])->toResponse($request)->header('Cache-Control', 'private, no-store');
         }
 
         return Inertia::render('account/Dashboard', [
@@ -76,7 +76,7 @@ final class DashboardController extends Controller
                 includeCommunity: $communityVisible,
             ),
             'flashStatus' => $request->session()->get('status'),
-        ]);
+        ])->toResponse($request)->header('Cache-Control', 'private, no-store');
     }
     private function profileCompletion(User $user): ?int
     {

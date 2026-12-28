@@ -14,19 +14,42 @@ final class LearningCourse extends Model
     protected $fillable = [
         'created_by', 'slug', 'title', 'summary', 'overview', 'category', 'level', 'minutes',
         'thumbnail', 'cover_path', 'access_tier', 'objectives', 'outline',
-        'lessons', 'is_published', 'sort_order', 'presentation',
+        'lessons', 'archived_at', 'is_published', 'sort_order', 'presentation',
         'practice_question_count', 'practice_duration_minutes', 'practice_enabled', 'certificate_enabled',
     ];
 
     protected function casts(): array
     {
         return [
-            'minutes' => 'integer', 'thumbnail' => 'integer',
+            'archived_at' => 'datetime', 'minutes' => 'integer', 'thumbnail' => 'integer',
             'is_published' => 'boolean', 'sort_order' => 'integer',
             'practice_question_count' => 'integer', 'practice_duration_minutes' => 'integer',
             'practice_enabled' => 'boolean', 'certificate_enabled' => 'boolean',
             'presentation' => 'array', 'objectives' => 'array', 'outline' => 'array', 'lessons' => 'array',
         ];
+    }
+
+    public function hasEnrollments(): bool
+    {
+        return \Illuminate\Support\Facades\DB::table('learning_demo_course_enrollments')->where('course_slug', $this->slug)->exists();
+    }
+
+    public function isAiManaged(): bool
+    {
+        return AiCourseRelease::where('learning_course_id', $this->id)->exists() ||
+            AiCourseDraft::where('learning_course_id', $this->id)->exists();
+    }
+
+    /** Published catalogue, plus deliberately archived courses for that course's own learners. */
+    public function scopeVisibleToLearner(\Illuminate\Database\Eloquent\Builder $query, ?int $userId): void
+    {
+        $query->where(function ($courses) use ($userId): void {
+            $courses->where('is_published', true);
+            if ($userId !== null) {
+                $courses->orWhere(fn ($archived) => $archived->whereNotNull('archived_at')->whereIn('slug',
+                    \Illuminate\Support\Facades\DB::table('learning_demo_course_enrollments')->where('user_id', $userId)->select('course_slug')));
+            }
+        });
     }
 
     public function questions(): HasMany

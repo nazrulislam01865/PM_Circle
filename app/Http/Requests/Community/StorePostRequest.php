@@ -18,7 +18,9 @@ class StorePostRequest extends FormRequest
         return [
             'title' => ['nullable', 'string', 'max:120'],
             'growth_topic' => ['nullable', 'string', 'max:80', fn ($attribute, $value, $fail) => in_array($value, \App\Domain\Community\Queries\GrowthConversations::topics(), true) ?: $fail('Choose an available topic.')],
-            'body' => ['nullable', 'required_without_all:image,draft_id', 'string', 'max:3000'],
+            'body' => ['nullable', 'required_without_all:image,draft_id', 'string',
+                // Community's legacy growth form remains capped at 3,000; the shared Home composer permits 5,000.
+                'max:'.(in_array($this->input('topic'), \App\Domain\Community\Queries\GrowthConversations::FORMATS, true) ? 3000 : 5000)],
             'save_as_draft' => ['sometimes', 'boolean'],
             'draft_id' => ['sometimes', 'integer', Rule::exists('posts', 'id')->where('author_id', $this->user()?->id)->where('status', 'draft')->whereNull('deleted_at')],
             'remove_image' => ['sometimes', 'boolean'],
@@ -32,7 +34,7 @@ class StorePostRequest extends FormRequest
                     return ! \App\Domain\Billing\Queries\ModuleAccess::enabled($plan, 'anonymous', in_array($plan, ['plus','pro'], true));
                 }),
             ],
-            'visibility' => ['sometimes', Rule::in(['public', 'members'])],
+            'visibility' => ['sometimes', Rule::in(['public', 'members', 'private'])],
             'poll_options' => ['required_if:topic,Poll', 'array', 'min:2', 'max:4'],
             'poll_options.*' => ['required', 'string', 'max:120', 'distinct'],
             'return_to' => ['sometimes', Rule::in(['dashboard', 'community'])],

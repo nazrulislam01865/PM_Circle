@@ -307,6 +307,10 @@
     flex-wrap: wrap;
     gap: 0.55rem;
 }
+.pm-acs .pm-acs-inventory-cover {
+    object-fit: cover;
+    border-radius: var(--pm-acs-radius-control);
+}
 .pm-acs .pm-acs-course-row h3 {
     overflow-wrap: anywhere;
 }

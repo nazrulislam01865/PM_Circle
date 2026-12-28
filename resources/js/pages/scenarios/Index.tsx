@@ -1,4 +1,3 @@
-import { WeekCalendar } from '@/components/growth/WeekCalendar';
 import type challengePage from '@/data/daily-challenge.json';
 import { Head, Link, router } from '@inertiajs/react';
 import { Check, Clock, Grid2X2, List } from 'lucide-react';
@@ -167,8 +166,44 @@ export default function Index({
             </div>
             <div className={'grid gc-top-grid ' + (member ? 'g2' : '')}>
                 <div className="card">
-                    <WeekCalendar title={content.week.title} todayLabel={content.week.todayLabel} reload="week"
-                        days={(week ?? []).map((d) => ({ date: d.date, number: d.number, today: d.today, done: Boolean(d.completed), href: d.slug ? applicationUrl(detail(d.slug)) : null }))} />
+                    <h3>{content.week.title}</h3>
+                    <div className="spacer" />
+                    <div className="week">
+                        {(week ?? []).map((d) => {
+                            const contents = (
+                                <>
+                                    <small>{d.weekday}</small>
+                                    <b>{d.number}</b>
+                                    {d.today ? (
+                                        content.week.todayLabel
+                                    ) : d.completed ? (
+                                        <Check className="ico" aria-label="Completed" />
+                                    ) : (
+                                        '·'
+                                    )}
+                                </>
+                            );
+                            const cl = 'day' + (d.today ? ' active' : '');
+                            return d.slug ? (
+                                <Link
+                                    href={applicationUrl(detail(d.slug))}
+                                    className={cl}
+                                    key={d.date}
+                                    aria-label={d.date + ' challenge'}
+                                >
+                                    {contents}
+                                </Link>
+                            ) : (
+                                <span
+                                    className={cl}
+                                    key={d.date}
+                                    aria-label={'No published challenge for ' + d.date}
+                                >
+                                    {contents}
+                                </span>
+                            );
+                        })}
+                    </div>
                 </div>
                 {member && progress && (
                     <div className="card">

@@ -322,11 +322,6 @@
 /* Restricted formatting for authored outcomes and transcripts only. */
 .pm-lesson-formatted-text{display:grid;gap:var(--s2);min-width:0;overflow-wrap:anywhere}
 .pm-lesson-formatted-text p{margin:0;white-space:pre-wrap}
-.pm-reference-list{display:grid;gap:var(--s2);margin:0;padding:0;list-style:none}
-.pm-reference-list li{min-width:0;overflow-wrap:anywhere}
-.pm-reference-list li .pm-reference-link{color:var(--pm-guide-blue);text-decoration:underline;text-underline-offset:.18em}
-.pm-reference-link:hover{text-decoration-thickness:2px}
-.pm-reference-host{color:var(--pm-guide-muted);font-size:var(--text-small,.875em)}
 .pm-lesson-formatted-text h3{font:var(--bold) var(--text-h3)/var(--line-h3) var(--font-ui);margin:0}
 .pm-lesson-formatted-text h4{font:var(--semibold) var(--text-h4)/var(--line-h4) var(--font-ui);margin:0}
 .pm-lesson-formatted-text :is(ul,ol){margin:0;padding-inline-start:var(--s5)}

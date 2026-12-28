@@ -18,7 +18,7 @@ final class FeedQuery
     public const INITIAL_SIZE = 20;
     public const NEXT_SIZE = 12;
 
-    public function page(string $tab, string $topic, ?string $search, ?User $viewer, ?string $token = null, bool $includeSaved = false, ?int $authorId = null, string $growthTag = '', string $growthSort = 'newest', string $growthView = '', int $pageNumber = 0): array
+    public function page(string $tab, string $topic, ?string $search, ?User $viewer, ?string $token = null, bool $includeSaved = false, ?int $authorId = null, string $growthTag = '', string $growthSort = 'newest', string $growthView = ''): array
     {
         $search = trim($search ?? '');
         $scope = [2, $viewer?->getKey(), $tab, $topic, $search, $includeSaved ? 'dashboard' : 'community'];
@@ -31,7 +31,6 @@ final class FeedQuery
         $key = hash('sha256', json_encode($scope));
         $anchor = null;
         $cursor = null;
-        $top = $growthView === 'top';
 
         if ($token !== null) {
             try {
@@ -56,12 +55,8 @@ final class FeedQuery
         $query = Post::query()->forFeed($tab, $viewer && $viewer->status === 'active' && ! $viewer->is_admin
                 && $viewer->onboarding_step >= 3 && $viewer->hasVerifiedEmail() ? $viewer->getKey() : null)
             ->whereNotNull('posts.published_at')
-            // The Community page's Top this week and Unanswered tabs. Later pages keep the first page's week.
-            ->when($top, fn ($q) => $q->where('posts.published_at', '>=', ($anchor ? \Illuminate\Support\Carbon::parse($anchor['time']) : now())->subDays(7)))
-            ->when($growthView === 'unanswered', fn ($q) => $q->where('posts.comments_closed', false)->where('posts.visibility', '!=', Post::ONLY_ME)->whereDoesntHave('comments', fn ($comments) => $comments->visible()))
             ->when($tab === 'following' && $growthView !== '' && $viewer, fn ($q) => $q->where('posts.is_anonymous', false)->whereIn('posts.author_id', DB::table('member_follows')->select('followed_id')->where('follower_id', $viewer->id)))
-            ->when($authorId !== null, fn ($query) => $query->where('posts.author_id', $authorId)->where('posts.is_anonymous', false)
-                ->where('posts.visibility', '!=', Post::ONLY_ME))
+            ->when($authorId !== null, fn ($query) => $query->where('posts.author_id', $authorId)->where('posts.is_anonymous', false))
             ->when(in_array($tab, ['restricted', 'private'], true), fn ($query) => $query->whereRaw('1 = 0'))
             ->when($topic !== 'All', function ($query) use ($topic): void {
                 $query->whereIn('posts.topic', GrowthConversations::formatsFor($topic));
@@ -84,14 +79,6 @@ final class FeedQuery
             ])
             ->orderByDesc('posts.published_at')->orderByDesc('posts.id');
 
-        // Numbered pages (the Community page). Page 1 is the same query as before; later pages skip ahead.
-        $numbered = null;
-        if ($pageNumber > 0) {
-            $total = (clone $query)->toBase()->getCountForPagination();
-            $last = max(1, (int) ceil($total / self::INITIAL_SIZE));
-            $numbered = ['current_page' => min($pageNumber, $last), 'last_page' => $last, 'total' => $total];
-        }
-
         $columns = ['posts.id', 'posts.author_id', 'posts.title', 'posts.body', 'posts.image_path',
             'posts.is_anonymous', 'posts.visibility', 'posts.ai_generated', 'posts.topic', 'posts.tags',
             'posts.claps_count', 'posts.notifications_muted_at', 'posts.published_at'];
@@ -113,27 +100,24 @@ final class FeedQuery
             ]);
         }
 
-        $ranked = $top || $growthSort === 'liked';
+        $ranked = $growthSort === 'liked';
         if ($ranked) {
             // No user data or bindings in the expression: Laravel reuses it in its cursor WHERE clause.
-            $query->selectRaw($top
-                ? "((select count(*) from post_reactions gr where gr.post_id = posts.id) + (select count(*) from comments gc where gc.post_id = posts.id and gc.deleted_at is null and (gc.check_status is null or gc.check_status = 'approved'))) as growth_rank"
-                : "(select count(*) from post_reactions gr where gr.post_id = posts.id and gr.type = 'like') as growth_rank")
+            $query->selectRaw("(select count(*) from post_reactions gr where gr.post_id = posts.id and gr.type = 'like') as growth_rank")
                 ->reorder()->orderByDesc('growth_rank')->orderByDesc('posts.published_at')->orderByDesc('posts.id');
         }
         if ($viewer && ! $includeSaved && $authorId === null) {
             $query->selectSub(DB::table('member_follows')->selectRaw('count(*)')->whereColumn('followed_id', 'posts.author_id')
                 ->where('follower_id', $viewer->id), 'viewer_follows');
         }
-        $skipping = $numbered !== null && $numbered['current_page'] > 1;
-        $page = $skipping ? null : $query->cursorPaginate(
+        $page = $query->cursorPaginate(
             $token === null ? self::INITIAL_SIZE : self::NEXT_SIZE,
             $columns,
             'cursor',
             $cursor,
         );
 
-        $posts = $skipping ? $query->forPage($numbered['current_page'], self::INITIAL_SIZE)->get($columns) : $page->getCollection();
+        $posts = $page->getCollection();
         if ($anchor === null && $posts->isNotEmpty()) {
             $newest = $posts->first();
             $anchor = [
@@ -190,14 +174,13 @@ final class FeedQuery
             ? Crypt::encryptString(json_encode([
                 'key' => $key, 'cursor' => $value->encode(), 'anchor' => $anchor,
             ], JSON_THROW_ON_ERROR)) : null;
-        $nextToken = $signCursor($page?->nextCursor());
+        $nextToken = $signCursor($page->nextCursor());
 
         return [
             'data' => $posts->map(fn (Post $post) => $post->toArray())->values()->all(),
             'next_cursor' => $nextToken,
-            'previous_cursor' => $signCursor($page?->previousCursor()),
+            'previous_cursor' => $signCursor($page->previousCursor()),
             'has_more' => $nextToken !== null,
-            ...($numbered ?? []),
         ];
     }
 

@@ -37,7 +37,7 @@ final class NewsletterSettings
 
     public const WORD_RANGES = ['350-500', '600-850', '900-1200'];
 
-    /** The stored “always” option permits the AI to choose visuals; no mode requires them. */
+    /** The default “always” option requires a useful article-specific body visual. */
     public const VISUALS = ['always', 'when_data', 'off'];
 
     /** Most entries each toggle list can hold. Matches LIST_LIMIT in controls.tsx. */

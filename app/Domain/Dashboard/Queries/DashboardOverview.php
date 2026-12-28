@@ -37,20 +37,14 @@ final class DashboardOverview
         ];
     }
 
-    /** @param array{topic?: ?string, tag?: ?string, sort?: ?string, search?: ?string} $filters */
-    public function feed(User $user, string $tab, ?FeedQuery $feed = null, array $filters = []): array
+    public function feed(User $user, string $tab, ?FeedQuery $feed = null): array
     {
-        $topic = $filters['topic'] ?? 'All';
-        $tag = $filters['tag'] ?? '';
-        $sort = $filters['sort'] ?? 'newest';
-        $search = $filters['search'] ?? '';
         $feed ??= app(FeedQuery::class);
-        $page = $tab === 'private' ? ['data' => [], 'next_cursor' => null, 'previous_cursor' => null, 'has_more' => false] : $feed->page($tab, $topic, $search, $user, null, true, growthTag: $tag, growthSort: $sort);
+        $page = $tab === 'private' ? ['data' => [], 'next_cursor' => null, 'previous_cursor' => null, 'has_more' => false] : $feed->page($tab, 'All', null, $user, null, true);
         return [
             'posts' => $feed->dashboardPosts($page['data']),
             'feedPage' => ['next_cursor' => $page['next_cursor'], 'previous_cursor' => $page['previous_cursor'], 'has_more' => $page['has_more']],
             'feedTab' => $tab,
-            'feedFilters' => ['topic' => $topic, 'tag' => $tag, 'sort' => $sort, 'search' => $search],
         ];
     }
 
@@ -78,7 +72,7 @@ final class DashboardOverview
     }
 
     /** Compatibility path for phased rollout and existing callers. */
-    public function forMember(User $user, ?string $previewPlan = null, string $feedTab = 'all', ?FeedQuery $feed = null, ?int $privateBefore = null, bool $includeCommunity = true, array $filters = []): array
+    public function forMember(User $user, ?string $previewPlan = null, string $feedTab = 'all', ?FeedQuery $feed = null, ?int $privateBefore = null, bool $includeCommunity = true): array
     {
         $actualPlan = app(CurrentMemberPlan::class)->code($user);
         if (! $includeCommunity) {
@@ -91,7 +85,7 @@ final class DashboardOverview
         $checks = $this->checks($user, $privateBefore);
         return ['dashboard' => [
             ...$this->identity($user, $previewPlan, $actualPlan),
-            ...$this->feed($user, $feedTab, $feed, $filters),
+            ...$this->feed($user, $feedTab, $feed),
             ...$this->statistics($user, $actualPlan),
             'planUsage' => $this->planUsage($user, $actualPlan),
             'postChecks' => $checks,

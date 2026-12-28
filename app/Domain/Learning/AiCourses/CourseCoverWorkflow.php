@@ -39,10 +39,10 @@ final class CourseCoverWorkflow
             && hash_equals((string) $draft->cover_source_hash, self::fingerprint($draft)) ? 'ready' : 'stale';
     }
 
-    /** Only when the author asked for it, and only once, when authoring actually produced a new plan. Never retries failed or uncertain paid work. */
+    /** Only once, when authoring actually produced a new plan. Never retries failed or uncertain paid work. */
     public static function automatic(AiCourseDraft $draft): void
     {
-        if (! ($draft->brief['cover_auto'] ?? false) || ! AiCourseSettings::current()->cover_enabled) return;
+        if (! AiCourseSettings::current()->cover_enabled) return;
         // Text generation is already committed. A concurrent edit/discard cannot fail that job.
         try {
             app(self::class)->admit($draft, false, true);
@@ -51,35 +51,15 @@ final class CourseCoverWorkflow
         }
     }
 
-    public function queue(AiCourseDraft $draft, User $actor, bool $regenerate = false, ?string $expectedVersion = null, ?string $direction = null): void
+    public function queue(AiCourseDraft $draft, User $actor, bool $regenerate = false, ?string $expectedVersion = null): void
     {
         abort_unless(CourseAccess::canEdit($actor, $draft), 403);
-        $this->admit($draft, $regenerate, false, $expectedVersion, $direction);
+        $this->admit($draft, $regenerate, false, $expectedVersion);
     }
 
-    /** Continue without a cover: the course can be approved and published, and a cover can still be made later. */
-    public function remove(AiCourseDraft $draft, User $actor): void
+    private function admit(AiCourseDraft $draft, bool $regenerate, bool $automatic, ?string $expectedVersion = null): void
     {
-        abort_unless(CourseAccess::canEdit($actor, $draft), 403);
-        DB::transaction(function () use ($draft): void {
-            $locked = AiCourseDraft::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
-            if (in_array($locked->stage, ['approved', 'published', 'archived'], true)) {
-                throw ValidationException::withMessages(['cover' => 'Reopen this course for review before changing its cover.']);
-            }
-            $state = self::state($locked);
-            if (in_array($state, ['queued', 'running', 'unknown'], true)) {
-                throw ValidationException::withMessages(['cover' => $state === 'unknown'
-                    ? 'The provider outcome is uncertain. Reconcile the previous request first.' : 'Wait for the current cover request to finish.']);
-            }
-            $locked->forceFill(['cover_required' => false, 'cover_status' => 'missing', 'cover_image_path' => null, 'cover_source_hash' => null,
-                'cover_error_code' => null, 'cover_request_id' => null, 'cover_attempt' => null,
-                'brief' => [...($locked->brief ?? []), 'cover_auto' => false]])->save();
-        }, 3);
-    }
-
-    private function admit(AiCourseDraft $draft, bool $regenerate, bool $automatic, ?string $expectedVersion = null, ?string $direction = null): void
-    {
-        DB::transaction(function () use ($draft, $regenerate, $automatic, $expectedVersion, $direction): void {
+        DB::transaction(function () use ($draft, $regenerate, $automatic, $expectedVersion): void {
             $locked = AiCourseDraft::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
             $state = self::state($locked);
             if ($automatic && ($state !== 'missing' || in_array($locked->stage, ['approved', 'published', 'archived'], true))) return;
@@ -100,9 +80,6 @@ final class CourseCoverWorkflow
             }
             if (! AiCourseSettings::current()->cover_enabled) {
                 throw ValidationException::withMessages(['cover' => 'Enable and configure course cover generation in Course AI setup first.']);
-            }
-            if ($direction !== null) {
-                $locked->forceFill(['brief' => [...($locked->brief ?? []), 'cover_prompt' => trim($direction)]]);
             }
             $attempt = (string) Str::uuid();
             $locked->forceFill(['cover_required' => true, 'cover_status' => 'queued', 'cover_source_hash' => self::fingerprint($locked),

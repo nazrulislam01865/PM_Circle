@@ -175,3 +175,9 @@ html[data-pm-brand="growth"] .growth-ui .growth-news-prose .growth-news-body :is
 }
 .growth-ui .filters > .pm-editorial-filter { flex: 1 1 9rem; min-width: 0; width: auto; }
 .growth-ui .gc-comments .pm-editorial-sort { flex: 0 1 9rem; min-width: 0; width: 9rem; max-width: 100%; }
+
+/* Editorial layout variants chosen by the writer. No forced additional blocks. */
+.growth-ui .growth-news-reader-feature :is([data-reader-block="hero"], [data-reader-block="highlight"]) { margin-block: var(--s6); }
+.growth-ui .growth-news-reader-feature .growth-news-summary { max-width: 48rem; }
+.growth-ui .growth-news-reader-briefing .growth-news-body h2 { padding-block-start: var(--s4); border-block-start: 1px solid var(--pm-guide-line); }
+.growth-ui .growth-news-reader-guide .growth-news-body h2 { padding-inline-start: var(--s3); border-inline-start: 3px solid var(--pm-growth-primary, var(--pm-guide-blue)); }

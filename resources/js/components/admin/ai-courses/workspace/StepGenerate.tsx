@@ -13,7 +13,6 @@ import {
     AcsVersionRow,
 } from '../AcsPrimitives';
 import { acsUrl } from '../routes';
-import { CourseDetailsCard } from './CourseDetailsCard';
 import { stay, type WorkspaceStepProps } from './types';
 
 /** Step 3: draft missing lessons with the AI provider, then run the structure test. */
@@ -98,13 +97,7 @@ export function StepGenerate({
                     canRetry={canGenerate && !jobActive}
                     busy={busy}
                     onRetry={() =>
-                        draft.latestJob?.step === 'details'
-                            ? router.post(
-                                  acsUrl.details(draft.id),
-                                  { retry: true },
-                                  options,
-                              )
-                            : draftLessons(
+                        draftLessons(
                             draft.latestJob?.lessonId ?? undefined,
                             true,
                         )
@@ -146,14 +139,6 @@ export function StepGenerate({
                     </Fragment>
                 ))}
             </AcsCard>
-            <CourseDetailsCard
-                draft={draft}
-                options={formOptions}
-                resetWarning={resetWarning}
-                canEdit={permissions.canEdit}
-                canGenerate={canGenerate}
-                jobActive={jobActive}
-            />
             <AcsCard title="Course structure test">
                 <p>
                     Checks required learning blocks, correct-answer structure

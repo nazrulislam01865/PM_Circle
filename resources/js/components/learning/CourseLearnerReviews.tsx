@@ -8,7 +8,7 @@ export function CourseLearnerReviews({ course, reviews, distribution, hasMore }:
     course: DemoCourseDetailData; reviews: CourseReview[]; distribution: number[]; hasMore: boolean;
 }) {
     return <div className="pm-course-reviews-layout">
-        {!!course.reviewCount && <CourseRatingBreakdown course={course} distribution={distribution}/>}
+        <CourseRatingBreakdown course={course} distribution={distribution}/>
         <div className="pm-course-review-list">
             {reviews.map(review => <article className="pm-course-review-entry" key={review.id}>
                 <div className="pm-course-review-author"><span className="pm-course-review-avatar" aria-hidden="true">{Array.from(review.initials)[0]}</span><strong>{review.initials}</strong></div>

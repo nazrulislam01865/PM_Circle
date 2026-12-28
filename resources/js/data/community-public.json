@@ -1,36 +1,38 @@
 {
   "banner": {
-    "title": "Community",
-    "description": "Find a discussion by topic, or help with an unanswered question.",
+    "title": "Grow together",
+    "description": "Learn from real experiences. Ask questions, share ideas and meet professionals.",
     "image": null,
     "imageAlt": "Three colleagues sharing notes around a table"
   },
   "filters": {
-    "viewsLabel": "Community views",
+    "viewsLabel": "Conversation views",
     "latestTab": "Latest",
-    "topTab": "Top this week",
-    "unansweredTab": "Unanswered",
-    "searchLabel": "Search posts",
+    "forYouTab": "For you",
+    "followingTab": "Following",
+    "searchLabel": "Search conversations",
     "postTypeLabel": "Post type",
     "allPostTypes": "All post types",
     "topicLabel": "Topic",
-    "allTopics": "All topics"
+    "allTopics": "All topics",
+    "sortLabel": "Sort",
+    "newestLabel": "Newest",
+    "likedLabel": "Most liked"
   },
   "feed": {
-    "refreshLabel": "Refresh posts",
+    "refreshLabel": "Refresh discussions",
     "privateEmptyText": "No private posts yet. Posts waiting for review or retry will appear here.",
-    "viewAllLabel": "View all posts",
-    "savedEmptyText": "No saved posts yet. Use Save on a post to find it here.",
+    "viewAllLabel": "View all discussions",
+    "savedEmptyText": "No saved posts yet. Use Save on a discussion to find it here.",
     "hiddenEmptyText": "No hidden posts. Posts you hide will appear here until you unhide them.",
-    "emptyText": "No posts found. Try another topic, post type or search.",
-    "loadMoreLabel": "Load more posts",
-    "startLabel": "Start a discussion",
-    "needsReplyLabel": "Needs a reply"
+    "emptyText": "No discussions found in this topic. Try another search or category.",
+    "loadMoreLabel": "Load more discussions",
+    "manageLabel": "Manage my conversations"
   },
   "reader": {
-    "defaultTitle": "Community post",
-    "backLabel": "Community / Post",
-    "discussionTitle": "Comments",
+    "defaultTitle": "Community conversation",
+    "backLabel": "Community / Conversation",
+    "discussionTitle": "Conversation",
     "sortLabel": "Sort comments",
     "relevantLabel": "Relevant",
     "closedNotice": "Comments are closed.",
@@ -41,9 +43,9 @@
     "moreLabel": "More comments",
     "authorTitle": "About the author",
     "viewProfileLabel": "View profile",
-    "relatedTitle": "Related posts",
-    "relatedEmptyText": "No other public posts yet.",
-    "newestLabel": "Latest",
+    "relatedTitle": "Related conversations",
+    "relatedEmptyText": "No other public conversations yet.",
+    "newestLabel": "Newest",
     "oldestLabel": "Oldest"
   },
   "guidelines": {
@@ -62,13 +64,15 @@
     "newsLabel": "View stories"
   },
   "sidebar": {
+    "profileLabel": "View profile",
+    "growthLabel": "My Growth",
     "joinTitle": "Join the community",
     "joinDescription": "Connect and learn with others.",
     "joinLabel": "Join free",
-    "focusTitle": "Post in focus",
-    "focusEmptyText": "No post to feature yet.",
-    "topicsTitle": "Topics",
-    "yourPostsTitle": "Your posts",
+    "focusTitle": "Conversation in focus",
+    "focusDescription": "Share your experience.",
+    "focusEmptyText": "No public conversation to feature yet.",
+    "topicsTitle": "Popular topics",
     "peopleTitle": "People to follow",
     "directoryLabel": "Explore the member directory"
   }

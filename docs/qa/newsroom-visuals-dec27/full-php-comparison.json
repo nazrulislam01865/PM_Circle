@@ -1,0 +1,20 @@
+{
+  "baseline": {
+    "tests": 1243,
+    "assertions": 27170,
+    "errors": 4,
+    "failures": 42,
+    "skipped": 6,
+    "passed": 1191
+  },
+  "final": {
+    "tests": 1250,
+    "assertions": 27220,
+    "errors": 4,
+    "failures": 42,
+    "skipped": 6,
+    "passed": 1198
+  },
+  "new_nonpassing_identities": 0,
+  "removed_nonpassing_identities": 0
+}

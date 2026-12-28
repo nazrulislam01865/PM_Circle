@@ -8,10 +8,11 @@ final class NewsletterCallout
     public const LABELS = ['TIP' => 'Practical tip', 'NOTE' => 'Context', 'CAUTION' => 'Watch out', 'STAT' => 'Evidence in numbers'];
 
     public const INSTRUCTIONS = <<<'PROMPT'
-Reader presentation policy (supersedes any earlier fixed section count, template or mandatory visual pairing): choose sections, headings, block order and their emphasis for this article's purpose and evidence. No heading quota. A concise narrative without headings or visuals is valid. Do not force the same template or add a table and a chart to meet a quota. Preserve editorial scope, word range, published limits, source and disclosure rules. Use specific topic tags, never the editorial fallback label Evergreen as a topic tag.
-enrichment.visuals: "always" means the AI may choose helpful visuals, including none. Use a GFM comparison table for precise comparisons; a relationship diagram for an actual dependency; a statistical highlight for one important supported number; different graph types for appropriate data. "when_data" permits only visuals presenting figures actually supplied by the selected sources; otherwise use prose. "off" means omit all tables, charts, diagrams and statistical highlights. Qualitative icon-led context, useful tips and cautions may use Markdown blockquotes starting with "> [!NOTE]", "> [!TIP]" or "> [!CAUTION]", followed by quoted text. Never manufacture a visual or ask for extra evidence calls.
-For "> [!STAT]", give a quoted paragraph with the important number in bold. For "> [!BAR]" (category comparisons) or "> [!LINE]" (time series), use 2–8 quoted rows "Measure and unit | 42" with numeric signed decimals and a common unit. For "> [!PIE]" use 2–8 distinct, mutually exclusive, exhaustive rows "Category (%) | 42" totalling 100 within rounding tolerance. For "> [!MAP]" use 2–6 quoted "Concept | Related concept" pairs representing actual relationships. Attribute source, time period, unit and denominator where applicable in the surrounding text. Never invent figures, dates, categories or quotations. If evidence is insufficient, omit the visual. Use only these trusted Markdown conventions, not AI-authored HTML, styles, scripts or external assets.
-When layout selection is enabled, choose the layout and order for this specific story. The site supplies the title, disclosure and sources. Use only allowed presentation blocks; include summary, hero, takeaways and body once, and contents or an exact body quotation as highlight only if useful. The article body may have as many or as few sections as its subject warrants within the editorial limits.
+Reader presentation policy (supersedes any earlier fixed section count, template or mandatory visual pairing): choose sections, headings, block order and emphasis for the article's purpose and evidence. No heading quota. Preserve editorial scope, word range, published limits, sources and disclosure rules. Use specific topic tags, never the editorial fallback label Evergreen as a topic tag.
+enrichment.visuals: "always" requires at least one meaningful IN-BODY visual in every article. Select the best visual form(s) for THIS topic; use more than one only if each adds different value, in context near the relevant paragraph. A cover image, table of contents, takeaway list or plain prose alone does not satisfy this setting. Do not routinely pair a table and a flowchart; adapt structure and form to the story.
+If source data supports a meaningful number, comparison, trend or share, choose a stat highlight, bar graph, line graph or pie chart respectively. Use a GFM comparison table for precise attributes/trade-offs, a flow diagram for a real sequence of actions, a relationship map for actual dependencies, or a short structured checklist for practical advice. For an evergreen guide lacking source numbers, choose a qualitative comparison, procedure, relationship map or checklist rather than inventing statistics. "when_data" permits only visuals presenting figures actually supplied by selected sources; otherwise prose is fine. "off" omits all tables, charts, diagrams, structured visual lists and statistical highlights. Qualitative icon-led context, tips and cautions can additionally use Markdown blockquotes starting with "> [!NOTE]", "> [!TIP]" or "> [!CAUTION]" followed by quoted text.
+Use these reader-owned Markdown conventions. Every value is supplied as text, not HTML or CSS, no external assets. For "> [!STAT]", give a quoted paragraph with one supported number in bold. For "> [!BAR]" (category comparisons) or "> [!LINE]" (time series), use 2–8 quoted rows "Measure and unit | 42" with numeric signed decimals and a common unit. For "> [!PIE]", use 2–8 distinct mutually exclusive exhaustive rows "Category (%) | 42" totalling 100 within rounding tolerance. For "> [!MAP]", use 2–6 quoted "Concept | Related concept" pairs for real relationships. For "> [!FLOW]", use 2–6 quoted single-line step names, each at most 32 characters, no row numbering or pipes, in actual process order. For "> [!CHECKLIST]", use 2–6 quoted single-line actionable points, each at most 100 characters, no row numbering or pipes. For a precise multi-attribute comparison use a Markdown table, keeping all entries concise. Put each visual in its own standalone block separated by blank lines. Never invent figures, dates, categories, cases or quotations. Attribute source, time period, unit and denominator when applicable. Use qualitative visuals when numerical evidence is insufficient; do not fabricate quantitative evidence or request extra evidence calls.
+When layout selection is enabled, the AI owns the editorial arrangement for this story. The site supplies the title, byline, disclosure and sources. Include the article body exactly once; every other presentation block (summary, hero, takeaways, contents, highlight) is optional, can be omitted, and may be placed in any chosen order. Do not repeat a takeaway panel or opening summary if the article already does that work. Keep summary and takeaways in the output JSON as list/SEO/editor metadata even when not selected for display. A highlight must be an exact body quotation. Inside body_markdown, decide the number, names, order and structure of sections and visual blocks freely for the specific story; do not use a permanent section structure. This runtime rule supersedes earlier templates that mandate any other presentation blocks.
 PROMPT;
 
     public static function decorate(\DOMElement $root): void
@@ -22,8 +23,13 @@ PROMPT;
                 continue;
             }
             $text = $paragraph->textContent;
-            if (preg_match('/^\[!(BAR|LINE|PIE|MAP)\]\s*\R/', $text, $visual)) {
-                self::renderVisual($quote, $visual[1], substr($text, strlen($visual[0])));
+            if (preg_match('/^\[!(BAR|LINE|PIE|MAP|FLOW|CHECKLIST|OUTLINE|KEYPOINTS)\]\s*\R/', $text, $visual)) {
+                $body = substr($text, strlen($visual[0]));
+                if (in_array($visual[1], ['FLOW', 'CHECKLIST', 'OUTLINE', 'KEYPOINTS'], true)) {
+                    self::renderListVisual($quote, $visual[1], $body);
+                } else {
+                    self::renderVisual($quote, $visual[1], $body);
+                }
                 continue;
             }
             if (! preg_match('/^\[!(TIP|NOTE|CAUTION|STAT)\](?:\s|$)/', $text, $match)) {
@@ -42,6 +48,104 @@ PROMPT;
             $quote->setAttribute('class', 'newsletter-callout newsletter-callout-'.strtolower($match[1]));
             $quote->insertBefore($label, $paragraph);
         }
+    }
+
+    /** Trusted text-only process and qualitative visual lists. */
+    private static function renderListVisual(\DOMElement $quote, string $kind, string $body): void
+    {
+        $items = array_map('trim', preg_split('/\R/u', trim($body)) ?: []);
+        $limit = $kind === 'FLOW' ? 60 : 100;
+        if (count($items) < 2 || count($items) > 6 || count(array_unique($items)) !== count($items)) return;
+        foreach ($items as $item) {
+            if ($item === '' || mb_strlen($item) > $limit || str_contains($item, '|')) return;
+        }
+        $doc = $quote->ownerDocument;
+        if ($kind === 'FLOW') {
+            $figure = NewsletterFlowDiagram::render($doc, $items, max(array_map('mb_strlen', $items)) > NewsletterFlowDiagram::LABEL_LIMIT, 'Process at a glance');
+        } else {
+            $figure = $doc->createElement('figure');
+            $figure->setAttribute('class', 'newsletter-visual newsletter-visual-'.strtolower($kind));
+            $caption = $doc->createElement('figcaption');
+            $caption->appendChild($doc->createTextNode(match ($kind) {'CHECKLIST' => 'Practical checklist', 'KEYPOINTS' => 'Key points', default => 'Article roadmap'}));
+            $figure->appendChild($caption);
+            $list = $figure->appendChild($doc->createElement('ul'));
+            foreach ($items as $item) {
+                $li = $list->appendChild($doc->createElement('li'));
+                $li->appendChild($doc->createTextNode($item));
+            }
+        }
+        $quote->parentNode?->replaceChild($figure, $quote);
+    }
+
+    /** A marker alone or an empty/stripped SVG does not count as a visible body visual. */
+    public static function hasRenderableVisual(string $markdown): bool
+    {
+        $html = NewsletterReview::html($markdown);
+        return (bool) preg_match('~<figure class="(?:article-flow|newsletter-visual newsletter-visual-)~', $html)
+            || (bool) preg_match('~<blockquote class="newsletter-callout newsletter-callout-stat"[^>]*>.*?<strong[^>]*>[^<]*\d~s', $html)
+            || (bool) preg_match('~<table>.*?<tbody>.*?<td\b[^>]*>\s*(?:<[^>]+>\s*)*[^<\s].*?</table>~is', $html)
+            || (bool) preg_match('~<svg\b[^>]*>(?=(?:(?!</svg>).)*<(?:rect|polyline|path|circle|line|polygon|ellipse)\b)(?=(?:(?!</svg>).)*<text\b[^>]*>\s*[^<\s]).*?</svg>~is', $html);
+    }
+
+    /** Missing visual only: rescue an otherwise valid article without another paid provider call.
+     * The fallback is explicitly a roadmap or article key points; use existing text, never infer data.
+     * Leave malformed/unsupported proposed visuals to validation/review instead of masking them.
+     */
+    public static function ensureVisual(array $draft, array $sources): ?string
+    {
+        $body = $draft['body_markdown'];
+        if (self::hasRenderableVisual($body) || self::visualClaims($body)) return null;
+        $html = NewsletterReview::html($body);
+        preg_match_all('~<h2(?: id="[^"]+")?>(.*?)</h2>~s', $html, $headings);
+        $clean = static function (array $values): array {
+            $safe = [];
+            foreach ($values as $raw) {
+                if (! is_string($raw)) continue;
+                $value = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($raw), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '');
+                // Only exact, short, plain-text labels; reject markdown or links and avoid accidental syntax.
+                if ($value !== '' && mb_strlen($value) <= 100 && ! preg_match('~[<>|\[\]\x60*_]|https?://|www\.~i', $value)) $safe[] = $value;
+            }
+            return array_slice(array_values(array_unique($safe)), 0, 6);
+        };
+        $labels = $clean($headings[1] ?? []);
+        $kind = 'OUTLINE';
+        // Only turn headings into a process diagram when the article itself uses
+        // explicit step headings or a clear start-and-action sequence. Otherwise
+        // a neutral roadmap avoids asserting a causal relation that isn't in the text.
+        if (count($labels) >= 2 && max(array_map('mb_strlen', $labels)) <= 60
+            && (count(array_filter($labels, static fn (string $label) => (bool) preg_match('/^step\s+\d+\b/i', $label))) === count($labels)
+                || (preg_match('/^(?:start|first)\b/i', $labels[0]) && count(array_filter($labels, static fn (string $label) => (bool) preg_match('/^(?:start|first|define|identify|clarify|gather|sort|compare|evaluate|select|choose|turn|test|record|review|revisit|monitor|decide|act|validate|check|set|plan)\b/i', $label))) === count($labels)))) {
+            $kind = 'FLOW';
+        }
+        if (count($labels) < 2) {
+            $labels = $clean($draft['takeaways'] ?? []);
+            // No claim of a process: existing takeaways are only key points.
+            $kind = 'KEYPOINTS';
+        }
+        if (count($labels) < 2) return null;
+        $block = '> [!'.$kind."]\n> ".implode("\n> ", array_map(static fn (string $label) => htmlspecialchars($label, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'), $labels));
+        if (self::visualProblem($block, $sources, 'always') !== null || ! self::hasRenderableVisual($block)) return null;
+        // Put the roadmap before the first section, or after a true introductory paragraph.
+        if (preg_match('/^##[ \t]+/m', $body, $first, PREG_OFFSET_CAPTURE)) {
+            $offset = $first[0][1];
+            $candidate = rtrim(substr($body, 0, $offset))."\n\n".$block."\n\n".substr($body, $offset);
+        } else {
+            $split = strpos($body, "\n\n");
+            $candidate = $split === false ? $body."\n\n".$block : substr($body, 0, $split)."\n\n".$block.substr($body, $split);
+        }
+        // A heading/paragraph inside a code fence is not an insertion point.
+        // Verify the complete article, not just the standalone fallback block.
+        if (self::hasRenderableVisual($candidate) && ! self::malformedVisuals($candidate)) return $candidate;
+        $candidate = rtrim($body)."\n\n".$block;
+        return self::hasRenderableVisual($candidate) && ! self::malformedVisuals($candidate) ? $candidate : null;
+    }
+
+    /** Detect a recognized marker which failed to render as its intended visual. */
+    public static function malformedVisuals(string $markdown): bool
+    {
+        $html = NewsletterReview::html($markdown);
+        return (bool) preg_match('~<blockquote(?:>[^<]*|[^>]*>\s*<p>\s*)\[!(?:STAT|BAR|LINE|PIE|MAP|FLOW|CHECKLIST|OUTLINE|KEYPOINTS)\]~i', $html)
+            || (bool) preg_match('~<p>\s*&gt;\s*\[!(?:STAT|BAR|LINE|PIE|MAP|FLOW|CHECKLIST|OUTLINE|KEYPOINTS)\]~i', $html);
     }
 
     /** Use the supplied labels as text nodes and generate every visual element ourselves. */
@@ -157,7 +261,7 @@ PROMPT;
     private static function visualClaims(string $markdown): array
     {
         $visuals = [];
-        preg_match_all('/^\s*>\s*\[!(STAT|BAR|LINE|PIE|MAP)\]\s*\R((?:[ \t]*>.*(?:\R|$))*)/m', $markdown, $blocks, PREG_SET_ORDER);
+        preg_match_all('/^\s*>\s*\[!(STAT|BAR|LINE|PIE|MAP|FLOW|CHECKLIST|OUTLINE|KEYPOINTS)\]\s*\R((?:[ \t]*>.*(?:\R|$))*)/m', $markdown, $blocks, PREG_SET_ORDER);
         foreach ($blocks as [, $kind, $body]) {
             // A percent column must match a percentage, not an unrelated raw count.
             $visuals[] = [$kind, preg_replace('/^(>[^\n]*%[^\n]*\|[ \t]*[-−+]?\d+(?:\.\d+)?)[ \t]*$/mu', '$1%', $body) ?? $body];
@@ -202,7 +306,7 @@ PROMPT;
             // values, percentages and calendar years; the period of a measured claim matters.
             $labelled = preg_replace('/\b(?:step|phase|option|group|category|cohort|stage|level)\s+\d{1,2}\b(?![.%])/iu', '', $visible) ?? $visible;
             $claims = self::numbers($labelled);
-            if ($policy === 'when_data' && ($type === 'MAP' || $claims === [])) {
+            if ($policy === 'when_data' && (in_array($type, ['MAP', 'FLOW', 'CHECKLIST', 'OUTLINE', 'KEYPOINTS'], true) || $claims === [])) {
                 return 'Only visuals showing source-supported figures are enabled. Omit this qualitative visual.';
             }
             if ((in_array($type, ['STAT', 'BAR', 'LINE', 'PIE'], true) && ! $claims) || array_diff($claims, $known) !== []) {

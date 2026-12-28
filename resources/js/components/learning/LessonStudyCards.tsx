@@ -103,7 +103,7 @@ export function CueCards({cards,state,reviewing,stopReview,disabled,onRecord,err
     </CourseWorkspacePanel>;
 }
 
-export function KnowledgeCheck({questions,feedback,choices,select,check,reset,complete,completed,busy,error,nextHref,nextLabel,preview=false}: {questions:LessonQuestion[];feedback:Record<number,LessonFeedback>;choices:Record<number,string>;select:(id:number,option:string)=>void;check:(question:LessonQuestion)=>void;reset:()=>Promise<boolean>;complete:()=>void;completed:boolean;busy:string|null;error?:string;nextHref:string;nextLabel:string;preview?:boolean}) {
+export function KnowledgeCheck({questions,feedback,choices,select,check,reset,complete,completed,busy,error,nextHref,nextLabel}: {questions:LessonQuestion[];feedback:Record<number,LessonFeedback>;choices:Record<number,string>;select:(id:number,option:string)=>void;check:(question:LessonQuestion)=>void;reset:()=>Promise<boolean>;complete:()=>void;completed:boolean;busy:string|null;error?:string;nextHref:string;nextLabel:string}) {
     const [index,setIndex]=useState(0);
     const question=questions[index];
     const answer=question?feedback[question.id]:null;
@@ -117,10 +117,10 @@ export function KnowledgeCheck({questions,feedback,choices,select,check,reset,co
         {answer&&<div className={`pm-course-lesson-feedback ${answer.correct===null?'':answer.correct?'is-correct':'is-incorrect'}`} role="status"><strong>{answer.correct===null?'Sample answer (self-review)':answer.correct?'Correct answer':'Incorrect — correct answer:'} {(answer.correct===null||!answer.correct)&&answerLabel(question.questionType,question.options,answer.correctOption)}</strong>{needsGeneralExplanation(answer.correctOption,answer.optionExplanations)&&answer.explanation&&<p>{answer.explanation}</p>}{needsGeneralExplanation(answer.correctOption,answer.optionExplanations)&&answer.correct===false&&answer.correctExplanation&&answer.correctExplanation!==answer.explanation&&<p><strong>Why the correct answer is right: </strong>{answer.correctExplanation}</p>}<OptionExplanations options={question.options} correct={answer.correctOption} explanations={answer.optionExplanations}/></div>}
         {answer&&index<questions.length-1&&<button type="button" className="pm-guide-button is-outline pm-lesson-end" onClick={()=>setIndex(questions.findIndex((q,i)=>i>index&&!feedback[q.id])>-1?questions.findIndex((q,i)=>i>index&&!feedback[q.id]):index+1)}>Next question<ArrowRight size={14}/></button>}
         <div className="pm-lesson-question-nav"><button type="button" className="pm-guide-button is-outline" disabled={index===0} onClick={()=>setIndex(index-1)}><ArrowLeft size={14}/>Previous</button><div className="pm-lesson-question-numbers">{questions.map((q,i)=><button type="button" key={q.id} className={`pm-guide-button is-outline${feedback[q.id]?' is-checked':''}`} aria-current={i===index?'step':undefined} aria-label={`Question ${i+1}${feedback[q.id]?', checked':''}`} onClick={()=>setIndex(i)}>{i+1}</button>)}</div><button type="button" className="pm-guide-button is-outline" disabled={index===questions.length-1} onClick={()=>setIndex(index+1)}>Next<ArrowRight size={14}/></button></div></>:<p className="pm-learn-v3-meta">No knowledge questions are published for this lesson.</p>}
-        {!preview&&<div className={`pm-lesson-finish${completed?' is-done':allChecked?' is-ready':''}`}>
+        <div className={`pm-lesson-finish${completed?' is-done':allChecked?' is-ready':''}`}>
             {completed?<><p className="pm-lesson-finish-status"><Check size={18} aria-hidden="true"/>Lesson completed</p><Link href={applicationUrl(nextHref)} className="pm-guide-button">{nextLabel}<ArrowRight size={16}/></Link></>
             :<><div><p className="pm-lesson-finish-status">{allChecked?'All questions checked — you can finish this lesson.':`${checkedCount} of ${questions.length} questions checked`}</p>{!allChecked&&<p className="pm-learn-v3-meta">Check every answer to finish the lesson.</p>}</div><button type="button" className="pm-guide-button" disabled={!allChecked||busy!==null} onClick={complete}>{busy==='complete'?'Saving…':<><Check size={16} aria-hidden="true"/>Complete lesson</>}</button></>}
-        </div>}
+        </div>
         {error&&<p className="pm-course-lesson-error" role="alert">{error}</p>}
     </CourseWorkspacePanel>;
 }

@@ -37,11 +37,7 @@ final class CourseCoverWorkflowTest extends TestCase
         $this->assertFalse(CourseCoverWorkflow::required($before));
         Queue::assertNothingPushed();
         AiCourseSettings::current()->update(['cover_enabled' => true]);
-        $plain = app(CourseBriefService::class)->create($author, $brief);
-        CourseCoverWorkflow::automatic($plain);
-        $this->assertFalse(CourseCoverWorkflow::required($plain->refresh()), 'Switched on for the site is not enough: the author asks for it.');
-        Queue::assertNothingPushed();
-        $draft = app(CourseBriefService::class)->create($author, [...$brief, 'cover_auto' => true, 'cover_prompt' => 'A forklift at dawn, warm colours']);
+        $draft = app(CourseBriefService::class)->create($author, $brief);
         $this->assertTrue(CourseCoverWorkflow::required($draft));
         $attempt = $draft->refresh()->cover_attempt;
         CourseCoverWorkflow::automatic($draft);
@@ -51,7 +47,7 @@ final class CourseCoverWorkflowTest extends TestCase
         $this->assertSame('queued', CourseCoverWorkflow::state($draft));
         $this->assertSame('missing', CourseCoverWorkflow::state($before->fresh()));
         $prompt = CourseCoverPrompt::build(CourseCoverPrompt::facts($draft), 'Use ink illustrations', '1536x1024');
-        foreach (['Risk Registers', 'fictional Dhaka warehouse', 'dock with a coverage gap', 'Audit delayed inbound shipments', 'Use ink illustrations', '1536x1024', 'Show the scanner', 'A forklift at dawn, warm colours'] as $part) {
+        foreach (['Risk Registers', 'fictional Dhaka warehouse', 'dock with a coverage gap', 'Audit delayed inbound shipments', 'Use ink illustrations', '1536x1024', 'Show the scanner'] as $part) {
             $this->assertStringContainsString($part, $prompt);
         }
         $this->assertStringNotContainsString('private.test', $prompt);

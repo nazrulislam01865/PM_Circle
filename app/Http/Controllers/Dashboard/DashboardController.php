@@ -3,16 +3,13 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Domain\Billing\Queries\ModuleAccess;
-use App\Domain\Community\Queries\GrowthConversations;
 use App\Domain\Dashboard\Queries\DashboardOverview;
 use App\Domain\Growth\GrowthWorkspace;
 use App\Domain\Identity\Services\ProfileCompleteness;
-use App\Models\Post;
 use App\Models\User;
 use App\Http\Controllers\Controller;
 use App\Support\Admin\PageVisibility;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -30,7 +27,7 @@ final class DashboardController extends Controller
             $filters = $request->validate([
                 'growth' => ['sometimes', 'in:overview,activity,progress,saved,milestones'],
                 'period' => ['sometimes', 'in:week,month,all'],
-                'kind' => ['sometimes', 'in:challenge,news,community,insight,course'],
+                'kind' => ['sometimes', 'in:challenge,news,community'],
                 'page' => ['sometimes', 'integer', 'min:1', 'max:100000'],
             ]);
             $member = $request->user();
@@ -44,13 +41,7 @@ final class DashboardController extends Controller
             'demo_plan' => ['nullable', 'in:free,premium,pro'],
             'tab' => ['nullable', 'in:all,for-you,following,mine,saved,hidden,private,restricted'],
             'private_before' => ['nullable', 'integer', 'min:1'],
-            // The same conversation filters as the Community page.
-            'topic' => ['nullable', Rule::in(['All', ...GrowthConversations::LEGACY, ...GrowthConversations::FORMATS])],
-            'tag' => ['nullable', 'string', 'max:80'],
-            'sort' => ['nullable', 'in:newest,liked'],
-            'search' => ['nullable', 'string', 'max:80'],
         ]);
-        $filters = array_intersect_key($validated, array_flip(['topic', 'tag', 'sort', 'search']));
 
         $user = $request->user();
         $rawTab = ($validated['tab'] ?? 'all') === 'for-you' ? 'all' : ($validated['tab'] ?? 'all');
@@ -67,10 +58,7 @@ final class DashboardController extends Controller
                 // This feed supplies its own identity. Other dashboard views still need the shared shell.
                 'memberShell' => null,
                 'dashboard' => fn () => $overview->identity($user, $validated['demo_plan'] ?? null, $plan()),
-                'feed' => fn () => $communityVisible ? $overview->feed($user, $tab, filters: $filters) : null,
-                'growthTopics' => fn () => $communityVisible ? GrowthConversations::topics() : [],
-                'growthFormats' => GrowthConversations::FORMATS,
-                'drafts' => fn () => $communityVisible ? Post::draftsFor($user->id) : [],
+                'feed' => fn () => $communityVisible ? $overview->feed($user, $tab) : null,
                 'postChecks' => fn () => $communityVisible ? $overview->checks($user, $before) : null,
                 'feedScopeCounts' => fn () => $communityVisible ? $overview->scopeCounts($user) : null,
                 'statistics' => Inertia::defer(fn () => $this->displaySummary(fn () => $overview->statistics($user, $plan())), 'dashboard-summary'),
@@ -86,11 +74,7 @@ final class DashboardController extends Controller
                 $tab,
                 privateBefore: $before,
                 includeCommunity: $communityVisible,
-                filters: $filters,
             ),
-            'growthTopics' => $communityVisible ? GrowthConversations::topics() : [],
-            'growthFormats' => GrowthConversations::FORMATS,
-            'drafts' => $communityVisible ? Post::draftsFor($user->id) : [],
             'flashStatus' => $request->session()->get('status'),
         ]);
     }

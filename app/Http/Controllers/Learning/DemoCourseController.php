@@ -101,7 +101,6 @@ final class DemoCourseController extends Controller
                 ...collect($record)->except('lessons')->all(),
                 'lessons' => collect($record['lessons'])->map(fn ($lesson) => [
                     'title' => $lesson['title'],
-                    'minutes' => $this->lessonMinutes($lesson),
                     'sectionTitle' => $lesson['section_title'] ?? null, 'topicTitle' => $lesson['topic_title'] ?? null,
                     'hasVideo' => ! empty($lesson['video_url']),
                     'hasPracticeScenario' => ! empty($lesson['practice_scenario']['question']) && ! empty($lesson['practice_scenario']['answer']),
@@ -202,14 +201,5 @@ final class DemoCourseController extends Controller
             ->where('course_slug', $course)->delete();
 
         return back();
-    }
-
-    /** Reading time (estimated from the text when the author left it blank) plus video length. */
-    private function lessonMinutes(array $lesson): ?int
-    {
-        $words = count(preg_split('/\s+/u', trim((string) ($lesson['body'] ?? '')), -1, PREG_SPLIT_NO_EMPTY) ?: []);
-        $reading = (int) ($lesson['read_minutes'] ?? ($words ? max(1, (int) ceil($words / 200)) : 0));
-
-        return $reading + (int) ceil((int) ($lesson['video_seconds'] ?? 0) / 60) ?: null;
     }
 }

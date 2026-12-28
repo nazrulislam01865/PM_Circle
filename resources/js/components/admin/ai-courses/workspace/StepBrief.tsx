@@ -12,7 +12,6 @@ import {
 } from '../AcsField';
 import { AcsApprovalWarning } from '../AcsLessonEditor';
 import { AcsActions, AcsButton, AcsCard } from '../AcsPrimitives';
-import { AcsTagInput } from '../AcsTagInput';
 import { useAcsToast } from '../AcsToast';
 import { acsUrl } from '../routes';
 import { BriefSummary } from './BriefSummary';
@@ -33,7 +32,6 @@ export function StepBrief({
         level: draft.level as string,
         audience: draft.audience,
         blurb: draft.blurb,
-        tags: draft.brief.tags,
     });
 
     if (!permissions.canEdit) {
@@ -51,20 +49,21 @@ export function StepBrief({
 
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        const { tags, ...fields } = form.data;
-        if (Object.values(fields).some((value) => !value.trim())) {
+        const values = Object.values(form.data).map((value) =>
+            String(value).trim(),
+        );
+        if (values.some((value) => !value)) {
             toast('Complete the required course fields.', 'error');
             return;
         }
-        form.transform(() => ({
-            ...Object.fromEntries(
-                Object.entries(fields).map(([key, value]) => [
+        form.transform((data) =>
+            Object.fromEntries(
+                Object.entries(data).map(([key, value]) => [
                     key,
-                    value.trim(),
+                    String(value).trim(),
                 ]),
             ),
-            tags,
-        }));
+        );
         form.put(acsUrl.brief(draft.id), stay);
     }
 
@@ -135,14 +134,6 @@ export function StepBrief({
                     onChange={(event) =>
                         form.setData('blurb', event.target.value)
                     }
-                />
-                <AcsTagInput
-                    label="Suggested tags (optional)"
-                    hint="Press Enter or comma after each tag. They help people find the course."
-                    value={form.data.tags}
-                    suggestions={options.tags}
-                    error={form.errors.tags}
-                    onChange={(tags) => form.setData('tags', tags)}
                 />
                 <AcsActions>
                     <AcsButton

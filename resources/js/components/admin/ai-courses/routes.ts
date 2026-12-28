@@ -21,7 +21,6 @@ export const acsUrl = {
     archiveRelease: (release: number) =>
         applicationUrl(`${acsBase}/releases/${release}/archive`),
     brief: (draft: number) => applicationUrl(`${acsBase}/${draft}/brief`),
-    details: (draft: number) => applicationUrl(`${acsBase}/${draft}/details`),
     outline: (draft: number) => applicationUrl(`${acsBase}/${draft}/outline`),
     lessons: (draft: number) => applicationUrl(`${acsBase}/${draft}/lessons`),
     lesson: (draft: number, lesson: number) =>

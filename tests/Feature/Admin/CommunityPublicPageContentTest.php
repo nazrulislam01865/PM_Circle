@@ -46,7 +46,7 @@ final class CommunityPublicPageContentTest extends TestCase
             'published_at' => now(),
         ]);
         $this->get('/community')->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('content.banner.title', 'Community')->where('content.banner.image', null)->has('posts.data', 1));
+            ->where('content.banner.title', 'Grow together')->where('content.banner.image', null)->has('posts.data', 1));
 
         $admin = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now()]);
         $this->actingAs($admin);

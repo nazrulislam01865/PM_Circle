@@ -158,12 +158,6 @@ final class EditorialImageConnection
         return self::price($model) !== null;
     }
 
-    /** OpenAI shut these down (gpt-image-1: 23 Oct 2026; the rest: 1 Dec 2026), so they can no longer be picked. */
-    public static function retired(string $model): bool
-    {
-        return preg_match('/^(?:gpt-image-1(?:\.5|-mini)?(?:-\d{4}-\d{2}-\d{2})?|chatgpt-image-latest)$/D', $model) === 1;
-    }
-
     public static function options(): array
     {
         $models = self::models();
@@ -171,7 +165,6 @@ final class EditorialImageConnection
         return array_map(function ($model) use ($prices) {
             $price = $prices->get($model);
             $ready = $price && (float) $price->input_usd_per_m >= 0 && (float) $price->output_usd_per_m > 0;
-            if (self::retired($model)) return ['value'=>$model,'label'=>$model.' · Shut down by OpenAI','disabled'=>true,'missing_prices'=>[], 'custom_size'=>false];
             return ['value'=>$model,'label'=>$model.($ready ? '' : ' · Model price required'),'disabled'=>!$ready,'missing_prices'=>$ready ? [] : [$model], 'custom_size'=>self::allowsCustomSize($model)];
         }, $models);
     }

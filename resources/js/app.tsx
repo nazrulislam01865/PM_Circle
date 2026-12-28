@@ -7,7 +7,6 @@ import AuthLayout from '@/layouts/auth-layout';
 import { NavigationSkeleton } from '@/components/loading/NavigationSkeleton';
 import { ensureFullPageStyles } from '@/lib/homepageStyles';
 import { prepareMemberPublicLayout, prepareMemberSiteHeader } from '@/layouts/pm/memberPublicLayoutLoader';
-import { revealActiveTabSoon } from '@/lib/reveal-active-tab';
 import type { ComponentType } from 'react';
 
 const appName = 'PMwaypoint';
@@ -30,7 +29,6 @@ if (typeof document !== 'undefined') {
             && page.component !== 'auth/admin-login' && !/^\/admin(?:\/|$)/.test(canonicalPath(path));
         if (frontend) document.documentElement.dataset.pmBrand = 'growth';
         else delete document.documentElement.dataset.pmBrand;
-        if (frontend) revealActiveTabSoon();
     });
 }
 

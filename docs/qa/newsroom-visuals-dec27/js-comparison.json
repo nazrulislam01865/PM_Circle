@@ -1,0 +1,22 @@
+{
+  "baseline": {
+    "tests": 1569,
+    "suites": 0,
+    "pass": 1168,
+    "fail": 401,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "updated": {
+    "tests": 1569,
+    "suites": 0,
+    "pass": 1168,
+    "fail": 401,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "new_failures": [],
+  "resolved_failures": []
+}

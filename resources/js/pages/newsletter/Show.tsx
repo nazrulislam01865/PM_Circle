@@ -60,7 +60,7 @@ function Reader({ issue, comments, related, pageCopy: c }: Props) {
     const lead = blocks[0] === 'summary';
     const hero = <StoryArt story={issue} index={1} />;
     const summary = <p data-reader-block="summary" className="growth-news-summary">{issue.summary}</p>;
-    const contents = issue.contents.length > 0 && (
+    const contents = issue.contents.length > 1 && (
         <details className="card">
             <summary>{c.reader.contents}</summary>
             <ol>
@@ -146,7 +146,7 @@ function Reader({ issue, comments, related, pageCopy: c }: Props) {
             {standard && <div data-reader-block="hero">{hero}</div>}
             <article className="growth-news-prose">
                 {(lead ? blocks.slice(1) : blocks)
-                    .filter((k) => !standard || k !== 'hero')
+                    .filter((k) => (!standard || k !== 'hero') && Boolean(parts[k]))
                     .map((k) => (
                         <div key={k} data-reader-block={k === 'summary' ? undefined : k}>
                             {parts[k]}
@@ -244,7 +244,7 @@ function Reader({ issue, comments, related, pageCopy: c }: Props) {
 }
 export default function NewsletterShow(props: Props) {
     return (
-        <GrowthLayout mainClassName="reader growth-news">
+        <GrowthLayout mainClassName={`reader growth-news growth-news-reader-${props.issue.presentation.layout}`}>
             <Reader key={props.issue.slug} {...props} />
         </GrowthLayout>
     );

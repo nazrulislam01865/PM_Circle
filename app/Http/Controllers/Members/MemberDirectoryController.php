@@ -3,8 +3,6 @@
 namespace App\Http\Controllers\Members;
 
 use App\Domain\Billing\Actions\SetTemporaryMembership;
-use App\Domain\Billing\Queries\CurrentMemberPlan;
-use App\Services\Learning\CourseLessonProgress;
 use App\Http\Controllers\Controller;
 use App\Support\Admin\PublicPageContent;
 use App\Support\Admin\PageVisibility;
@@ -16,7 +14,6 @@ use App\Domain\Identity\Services\ProfileFieldPrivacy;
 use App\Models\Profile;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -284,22 +281,8 @@ final class MemberDirectoryController extends Controller
             'posts' => $postPage,
             'network' => $directoryAvailable && in_array('connections', $project['visibleFields'], true) ? $social->network($member, $audienceViewer, $ownerScope, $filters['network'] ?? null, (int) ($filters['network_page'] ?? 1)) : null,
             'milestones' => in_array('earned_milestones', $project['visibleFields'], true) ? $social::awards($member, $audience) : [],
-            'learningCourses' => fn () => in_array($tab, ['overview', 'learning'], true) && in_array('learning_journey', $project['visibleFields'], true)
-                ? $this->learningCourses($member, $ownerScope) : [],
             'suggestions' => $directoryAvailable ? $social->suggestions($member, $audienceViewer) : [],
         ]);
-    }
-
-    /** Lesson progress stays with the owner. Other viewers see only which courses were taken and finished. */
-    private function learningCourses(User $member, bool $ownerScope): array
-    {
-        $courses = app(CourseLessonProgress::class)->enrolledCourses($member, app(CurrentMemberPlan::class)->code($member));
-
-        return array_map(static fn (array $course): array => [
-            ...Arr::only($course, ['slug', 'title', 'category', 'level', 'coverUrl']),
-            'finished' => $course['total'] > 0 && $course['completed'] === $course['total'],
-            ...($ownerScope ? ['progress' => Arr::only($course, ['percent', 'completed', 'total', 'next', 'eligible'])] : []),
-        ], $courses);
     }
 
     public function follow(Request $request, User $member)

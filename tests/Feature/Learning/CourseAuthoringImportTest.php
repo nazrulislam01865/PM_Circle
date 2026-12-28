@@ -84,7 +84,7 @@ final class CourseAuthoringImportTest extends TestCase
         $key = app(CourseLessonProgress::class)->lessons($course)[0]['key'];
         $member = $this->user();
         $url = '/learning/courses/'.$course->slug.'/lessons/1';
-        $this->actingAs($member)->get($url)->assertInertia(fn (Assert $page) => $page->where('canRead', false)->where('preview', true)->has('lesson.glossary', 2));
+        $this->actingAs($member)->get($url)->assertInertia(fn (Assert $page) => $page->where('canRead', false)->missing('lesson.glossary'));
         DB::table('learning_demo_course_enrollments')->insert(['user_id' => $member->id, 'course_slug' => $course->slug, 'created_at' => now(), 'updated_at' => now()]);
         $this->get($url)->assertInertia(fn (Assert $page) => $page->where('canRead', true)->has('lesson.glossary', 2)->where('lesson.glossary.0.term', 'Framework'));
         $data['lessons'] = $course->lessons;
@@ -112,8 +112,8 @@ final class CourseAuthoringImportTest extends TestCase
         \Illuminate\Support\Facades\Storage::disk('local')->assertExists($path);
         $url = '/learning/courses/'.$course->slug.'/lessons/1';
         $member = $this->user();
-        $this->actingAs($member)->get($url)->assertInertia(fn (Assert $page) => $page->where('canRead', false)->where('preview', true)->where('lesson.image_url', $url.'/image')->missing('lesson.image_path'));
-        $this->get($url.'/image')->assertOk();
+        $this->actingAs($member)->get($url)->assertInertia(fn (Assert $page) => $page->where('canRead', false)->missing('lesson.image_url'));
+        $this->get($url.'/image')->assertForbidden();
         DB::table('learning_demo_course_enrollments')->insert(['user_id' => $member->id, 'course_slug' => $course->slug, 'created_at' => now(), 'updated_at' => now()]);
         $this->get($url)->assertInertia(fn (Assert $page) => $page->where('lesson.image_url', $url.'/image')->missing('lesson.image_path'));
         $this->get($url.'/image')->assertOk()->assertHeader('Content-Type', 'image/png');

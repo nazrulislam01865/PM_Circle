@@ -3,7 +3,6 @@ import { applicationUrl } from '@/lib/application-url';
 import { ImageUploadField } from '@/components/pm/ImageUploadField';
 import { requestKey as newRequestKey } from '@/lib/request-key';
 import { Link, useForm } from '@inertiajs/react';
-import { useApplicationPage as usePage } from '@/hooks/use-application-page';
 import { useRef, useState } from 'react';
 import { LaunchCard, LaunchPage, SupportQuestions } from '@/components/billing/LaunchPanels';
 import { FormField } from '@/components/pm/FormField';
@@ -12,10 +11,7 @@ import { ProgressBar } from '@/components/pm/ProgressBar';
 import { ArrowLeft } from 'lucide-react';
 export default function ContactSupport({topics,copy}:{topics:string[];copy:Pick<typeof import('@/data/public-support.json'), 'complaints' | 'questions' | 'memberForm' | 'helpContact'>}) {
     const [submissionKey] = useState(() => newRequestKey());
-    // A "Report an issue" link arrives with the topic and subject filled in.
-    const query = new URL(usePage().url, 'https://pmwaypoint.local').searchParams;
-    const topic = query.get('topic') ?? '';
-    const form=useForm({topic:topics.includes(topic)?topic:topics[0]??'',subject:(query.get('subject')??'').slice(0,100),details:'',screenshot:null as File|null,submission_key:submissionKey});
+    const form=useForm({topic:topics[0]??'',subject:'',details:'',screenshot:null as File|null,submission_key:submissionKey});
     const sending=useRef(false);
     return <LaunchPage policy title={copy.complaints.title} subtitle={copy.complaints.description}><PublicPageCover image={copy.complaints.image} alt={copy.complaints.imageAlt}/><p className="notice pm-launch-notice">{copy.complaints.notice}</p><div className="pm-launch-columns"><SupportQuestions copy={copy.questions}/><LaunchCard title={copy.complaints.formTitle}><form className="stack pm-launch-form pm-member-support-form" onSubmit={e=>{e.preventDefault();if(sending.current)return;sending.current=true;form.post(applicationUrl('/help-center/requests'),{forceFormData:true,onFinish:()=>{sending.current=false;}});}}>
         <FormField label={copy.memberForm.topic} htmlFor="topic" error={form.errors.topic}><PMDropdown id="topic" invalid={Boolean(form.errors.topic)} aria-describedby={form.errors.topic ? "topic-error" : undefined} value={form.data.topic} onValueChange={v=>form.setData('topic',v)} options={topics.map(t=>({value:t,label:t}))} placeholder={copy.memberForm.topicPlaceholder} required/></FormField>

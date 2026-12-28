@@ -38,48 +38,6 @@ final class CommunityComposerTest extends TestCase
         $this->assertSame(3, Post::query()->where('author_id', $member->id)->count());
     }
 
-    public function test_home_accepts_the_community_post_fields_and_filters_its_feed_like_community(): void
-    {
-        $member = User::factory()->create(['onboarding_step' => 3]);
-        $this->actingAs($member);
-        $this->post('/posts', ['body' => 'Agile sprint review tips.', 'title' => 'Sprint reviews', 'topic' => 'Question', 'growth_topic' => 'Agile', 'return_to' => 'dashboard'])
-            ->assertRedirect(route('dashboard'));
-        $this->post('/posts', ['body' => 'Leading a remote team.', 'topic' => 'Experience', 'growth_topic' => 'Leadership', 'return_to' => 'dashboard']);
-        $agile = Post::query()->where('title', 'Sprint reviews')->firstOrFail();
-        $this->assertSame(['Agile'], $agile->tags);
-
-        foreach ([false, true] as $progressive) {
-            config(['community.progressive_dashboard_enabled' => $progressive]);
-            $root = $progressive ? 'feed' : 'dashboard';
-            $this->get('/dashboard')->assertOk()->assertInertia(fn ($page) => $page->has($root.'.posts', 2)
-                ->where($root.'.feedFilters.sort', 'newest')->has('growthTopics')->has('growthFormats'));
-            foreach (['topic=Question', 'tag=Agile', 'search=sprint', 'tag=Agile&sort=liked'] as $query) {
-                $this->get('/dashboard?'.$query)->assertOk()->assertInertia(fn ($page) => $page
-                    ->has($root.'.posts', 1)->where($root.'.posts.0.id', $agile->id));
-            }
-        }
-        $this->get('/dashboard?sort=unknown')->assertSessionHasErrors('sort');
-    }
-
-    public function test_loading_more_on_home_keeps_the_selected_filters(): void
-    {
-        $member = User::factory()->create(['onboarding_step' => 3]);
-        foreach (range(1, 50) as $number) {
-            Post::query()->forceCreate(['author_id' => $member->id, 'body' => 'Post '.$number, 'topic' => 'Question', 'status' => 'published',
-                'visibility' => 'public', 'tags' => [$number % 2 ? 'Agile' : 'Leadership'], 'published_at' => now()->subMinutes($number)]);
-        }
-        config(['community.progressive_dashboard_enabled' => true]);
-        $cursor = null;
-        $this->actingAs($member)->get('/dashboard?tag=Agile')->assertInertia(function ($page) use (&$cursor) {
-            $cursor = $page->toArray()['props']['feed']['feedPage']['next_cursor'];
-
-            return $page->has('feed.posts', 20);
-        });
-        $more = $this->getJson('/community/feed-page?'.http_build_query(['context' => 'dashboard', 'tab' => 'all', 'topic' => 'All', 'tag' => 'Agile', 'cursor' => $cursor]))
-            ->assertOk()->assertJsonCount(5, 'data');
-        $this->assertSame([['Agile']], collect($more->json('data'))->pluck('tags')->unique()->values()->all());
-    }
-
     public function test_background_reads_do_not_exhaust_post_submission_quota(): void
     {
         $member = User::factory()->create(['onboarding_step' => 3]);

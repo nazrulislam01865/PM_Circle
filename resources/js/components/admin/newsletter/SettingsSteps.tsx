@@ -361,8 +361,8 @@ export function QualityStep({
                     <div>
                         <h4>AI-arranged details page</h4>
                         <p>
-                            The AI picks the page layout and block order for
-                            each article. Off uses the standard layout.
+                            The AI chooses which optional editorial blocks appear and
+                            their order for each story. Off uses the standard layout.
                         </p>
                     </div>
                     <Switch
@@ -414,8 +414,8 @@ export function QualityStep({
                     options={[
                         {
                             value: 'always',
-                            title: 'AI chooses (recommended)',
-                            detail: 'Use a useful visual, or keep the article entirely in prose',
+                            title: 'Always include a visual (recommended)',
+                            detail: 'AI chooses helpful tables, graphs or diagrams. Qualitative roadmap fallback if no visual is returned',
                         },
                         {
                             value: 'when_data',
@@ -432,7 +432,7 @@ export function QualityStep({
                 <p className="nl-note">
                     The story sets the structure. Comparisons, trends, shares and
                     relationships can use different visuals; numerical claims
-                    need supporting source figures. No article requires a chart.
+                    need supporting source figures. Evergreen stories use meaningful qualitative visuals rather than invented numbers.
                 </p>
             </Panel>
             <Panel>

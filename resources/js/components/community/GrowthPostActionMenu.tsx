@@ -9,7 +9,7 @@ import { lazy, useState } from 'react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { DeferredInteraction } from '@/components/loading/DeferredInteraction';
-import type { EditablePost, PostUpdate } from '@/components/community/PostComposerDialog';
+import type { EditablePost } from '@/components/community/PostComposerDialog';
 
 const PostComposerDialog = lazy(() => import('@/components/community/PostComposerDialog').then(module => ({ default: module.PostComposerDialog })));
 
@@ -21,17 +21,18 @@ type Props = {
     canInteract?: boolean;
     onJoin?: (action: string) => void;
     onRemoved?: () => void;
-    onUpdated?: (updated: PostUpdate) => void;
+    onUpdated?: (updated: { body: string; image_path: string | null; status?: string }) => void;
     onMuteChange?: (muted: boolean) => void;
     onHiddenChange?: (hidden: boolean) => void;
     authorName?: string;
     secondary?: PostSecondaryActions;
     readHref?: string;
+    onGrowthEdit?:()=>void;
     commentControl?:{closed:boolean;run:()=>void;busy:boolean};
     mobileOnly?: boolean;
 };
 
-export function GrowthPostActionMenu({ post, isOwner, muted = false, hidden = false, canInteract = true, onJoin, onRemoved, onUpdated, onMuteChange, onHiddenChange, authorName = 'a community member', secondary, readHref, commentControl, mobileOnly = false }: Props) {
+export function GrowthPostActionMenu({ post, isOwner, muted = false, hidden = false, canInteract = true, onJoin, onRemoved, onUpdated, onMuteChange, onHiddenChange, authorName = 'a community member', secondary, readHref, commentControl, onGrowthEdit, mobileOnly = false }: Props) {
     const isMobile = useIsMobile();
     const [reportOpen, setReportOpen] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
@@ -74,13 +75,13 @@ export function GrowthPostActionMenu({ post, isOwner, muted = false, hidden = fa
             <DropdownMenuTrigger asChild><button type="button" className="pm-post-menu-trigger" aria-label={`More options for post by ${authorName}`}><Ellipsis size={21} aria-hidden="true"/></button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={5} className="pm-post-menu-content">
                 {isMobile && secondary && <>
-                    {post.visibility !== 'only_me' && <DropdownMenuItem className="pm-post-menu-item pm-post-mobile-item" onSelect={() => { void secondary.share(); }}><Share2 size={17}/>{secondary.copied ? 'Copied' : 'Share'}</DropdownMenuItem>}
+                    <DropdownMenuItem className="pm-post-menu-item pm-post-mobile-item" onSelect={() => { void secondary.share(); }}><Share2 size={17}/>{secondary.copied ? 'Copied' : 'Share'}</DropdownMenuItem>
                     <DropdownMenuItem className="pm-post-menu-item pm-post-mobile-item" disabled={secondary.saveBusy} onSelect={() => { void secondary.toggleSave(); }}><Bookmark size={17}/>{secondary.saved ? 'Saved' : 'Save'}</DropdownMenuItem>
                     {readHref && <DropdownMenuItem className="pm-post-menu-item pm-post-mobile-item" onSelect={() => router.visit(applicationUrl(readHref))}><ArrowRight size={17}/>Read discussion</DropdownMenuItem>}
                     {!mobileOnly && <DropdownMenuSeparator className="pm-post-menu-separator pm-post-mobile-item"/>}
                 </>}
                 {!mobileOnly && <>
-                {isOwner && <DropdownMenuItem className="pm-post-menu-item" disabled={busy} onSelect={() => setEditOpen(true)}><Pencil size={17}/>Edit post</DropdownMenuItem>}
+                {isOwner && <DropdownMenuItem className="pm-post-menu-item" disabled={busy} onSelect={() => onGrowthEdit ? onGrowthEdit() : setEditOpen(true)}><Pencil size={17}/>Edit post</DropdownMenuItem>}
                 {isOwner&&commentControl&&<DropdownMenuItem className="pm-post-menu-item" disabled={commentControl.busy} onSelect={commentControl.run}>{commentControl.closed?'Enable comments':'Disable comments'}</DropdownMenuItem>}
                 <DropdownMenuItem className="pm-post-menu-item" onSelect={() => { void copyLink(); }}><Link2 size={17}/>Copy link</DropdownMenuItem>
                 {isOwner ? <>

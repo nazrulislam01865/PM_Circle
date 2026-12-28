@@ -64,10 +64,7 @@ final class CourseEditorMediaController extends Controller
     {
         abort_unless(in_array($scope, ['public', 'lesson'], true) && preg_match('/^[A-Za-z0-9]{40}\.(?:jpg|jpeg|png|webp)$/D', $filename), 404);
         $admin = \App\Support\Admin\StaffAccess::allows($request->user(), 'courses.view');
-        // Pictures placed in the first lesson's text are part of its preview.
-        $inPreview = $scope === 'lesson' && $access->canPreview($request->user(), $course, 1)
-            && str_contains((string) json_encode($course->lessons[0] ?? []), $filename);
-        abort_unless($admin || ($course->is_published && ($scope === 'public' || $inPreview || $access->canRead($request, $course, $plans))), 404);
+        abort_unless($admin || ($course->is_published && ($scope === 'public' || $access->canRead($request, $course, $plans))), 404);
         $path = "learning/editor-media/{$course->id}/{$scope}/{$filename}";
         $disk = Storage::disk('local');
         abort_unless($disk->exists($path), 404);

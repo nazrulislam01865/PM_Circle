@@ -58,11 +58,6 @@ final class CourseReviewWorkflow
         foreach (['knowledge_checks' => [], 'glossary' => [], 'scenario' => null, 'faq' => []] as $key => $empty) {
             $next[$key] = array_key_exists($key, $data) ? $rich[$key] : ($previous[$key] ?? $empty);
         }
-        foreach (['reading_heading', 'example', 'when_to_apply'] as $key) {
-            if (array_key_exists($key, $data)) {
-                $next[$key] = $text($key);
-            }
-        }
         $warning = null;
         $changes = [];
         if (json_encode($next) !== json_encode($lesson->content)) {

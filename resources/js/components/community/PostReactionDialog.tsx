@@ -59,7 +59,7 @@ export function PostReactionDialog({ postId, initialTotal, initialCounts, onClos
                         : 'Unable to load reactions. Please try again.');
             }
             const result = await response.json() as ReactionPage;
-            if (request.signal.aborted) return;
+            if (request.signal.aborted || controller.current !== request) return;
             setTotal(result.total);
             setCounts(result.counts);
             setUsers(previous => after === null ? result.data : [...previous, ...result.data]);
@@ -80,6 +80,19 @@ export function PostReactionDialog({ postId, initialTotal, initialCounts, onClos
         return () => { controller.current?.abort(); pending.current = false; };
     }, [tab, load]);
 
+    const selectTab = (filter: Tab) => {
+        if (filter === tab) return;
+        // Invalidate the old request immediately, not in a post-paint effect.
+        // The selected tab shows its own loading state from the very first render.
+        controller.current?.abort();
+        pending.current = false;
+        setUsers([]);
+        setNextCursor(null);
+        setError('');
+        setLoading(true);
+        setTab(filter);
+    };
+
     return <Dialog open onOpenChange={value => { if (!value) onClose(); }}>
         <DialogContent className="pm-post-reactions-dialog" aria-describedby="pm-post-reactions-description">
             <DialogHeader><DialogTitle>Reactions</DialogTitle>
@@ -98,10 +111,10 @@ export function PostReactionDialog({ postId, initialTotal, initialCounts, onClos
                     tabs[next]?.click();
                 }}>
                 <button type="button" role="tab" aria-selected={tab === 'all'} tabIndex={tab === 'all' ? 0 : -1}
-                    className={tab === 'all' ? 'is-selected' : ''} onClick={() => { if (tab !== 'all') { setUsers([]); setTab('all'); } }}>All {total}</button>
+                    className={tab === 'all' ? 'is-selected' : ''} onClick={() => selectTab('all')}>All {total}</button>
                 {options.filter(option => (counts[option.type] ?? 0) > 0).map(({ type, label }) =>
                     <button key={type} type="button" role="tab" aria-label={`${label} ${counts[type]}`} aria-selected={tab === type} tabIndex={tab === type ? 0 : -1}
-                        className={tab === type ? 'is-selected' : ''} onClick={() => { if (tab !== type) { setUsers([]); setTab(type); } }}>
+                        className={tab === type ? 'is-selected' : ''} onClick={() => selectTab(type)}>
                         <ReactionMark type={type} size={17}/>
                         <span>{counts[type]}</span>
                     </button>)}

@@ -4,7 +4,7 @@ namespace App\Domain\Newsletter\Services;
 
 /**
  * How an article's details page is arranged. The AI chooses from these building blocks only; it never supplies
- * HTML, CSS or links. The headline always comes first and the sources always close the page.
+ * HTML, CSS or links. The article body is never lost; other editorial presentation blocks are optional. Headline and source transparency remain page chrome.
  */
 final class NewsletterPresentation
 {
@@ -31,11 +31,14 @@ final class NewsletterPresentation
             return null;
         }
         $blocks = array_values(array_unique(array_filter((array) ($answer['blocks'] ?? []), static fn ($block) => in_array($block, self::BLOCKS, true))));
-        $missing = array_values(array_diff(self::STANDARD['blocks'], $blocks));
-        $blocks = [...array_diff($missing, ['body']), ...$blocks, ...array_intersect($missing, ['body'])];
-        $highlight = trim((string) ($answer['highlight'] ?? ''));
+        // A valid AI arrangement determines which optional blocks appear and where.
+        // Preserve only the article body if the provider accidentally omits it.
+        if (! in_array('body', $blocks, true)) {
+            $blocks[] = 'body';
+        }
+        $highlight = is_string($answer['highlight'] ?? null) ? trim($answer['highlight']) : '';
 
-        return ['layout' => $answer['layout'], 'blocks' => $blocks, 'highlight' => $highlight !== '' && mb_strlen($highlight) <= 300 ? $highlight : null];
+        return ['layout' => $answer['layout'], 'blocks' => $blocks, 'highlight' => in_array('highlight', $blocks, true) && $highlight !== '' && mb_strlen($highlight) <= 300 ? $highlight : null];
     }
 
     /** The arrangement to render. A highlight is shown only while the article still contains that exact sentence. */

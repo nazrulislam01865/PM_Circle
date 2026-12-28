@@ -14,7 +14,6 @@ import {
     AcsState,
 } from '../AcsPrimitives';
 import { acsPaths, acsUrl } from '../routes';
-import { CourseDetailsPreview } from './CourseDetailsCard';
 import { coverReady } from './cover-state';
 import { stay, type WorkspaceStepProps } from './types';
 
@@ -85,12 +84,6 @@ export function StepReview({
                 Check explanations, facts and referenced evidence, not just
                 whether the generation succeeded.
             </p>
-            {draft.lessons.length > 0 && (
-                <CourseDetailsPreview
-                    details={draft.details}
-                    tags={draft.brief.tags}
-                />
-            )}
             {draft.lessons.length ? (
                 draft.lessons.map((lesson) => (
                     <AcsLessonRow key={lesson.id} lesson={lesson}

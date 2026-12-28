@@ -616,7 +616,7 @@ final class NewsletterTest extends TestCase
         $this->assertStringContainsString('<span>Make &lt;b&gt;it&lt;/b&gt;</span>', NewsletterReview::html($this->pilotFlow('Make &lt;b&gt;it&lt;/b&gt;')));
     }
 
-    public function test_plain_article_can_publish_without_unnecessary_visual_rewrites(): void
+    public function test_always_visual_adds_a_safe_non_numeric_fallback_without_extra_paid_rewrites(): void
     {
         $this->settings(['visuals' => 'always', 'hero' => false, 'max_retries' => 2], true);
         $draft = $this->article(['body_markdown' => trim(str_repeat('Practical advice for delivery leaders. ', 140)),
@@ -625,7 +625,8 @@ final class NewsletterTest extends TestCase
         $this->assertSame('scheduled', $this->runSlot()->outcome);
         $this->assertCount(1, $this->provider->calls);
         $saved = DB::table('newsletter_issues')->sole();
-        $this->assertSame($draft['body_markdown'], $saved->body_markdown);
+        $this->assertStringStartsWith($draft['body_markdown'], $saved->body_markdown);
+        $this->assertStringContainsString('newsletter-visual-keypoints', NewsletterReview::html($saved->body_markdown));
         $this->assertSame($draft['presentation'], json_decode($saved->presentation, true));
     }
 
@@ -635,7 +636,9 @@ final class NewsletterTest extends TestCase
         $versions = DB::table('ai_prompt_versions')->where('feature_code', 'newsletter_write');
         $stock = (clone $versions)->where('evaluation_reference', 'newsletter-pipeline-v6')->sole();
         $v7 = (clone $versions)->where('evaluation_reference', 'newsletter-pipeline-v7')->sole();
-        $this->assertSame((int) $v7->version, (int) (clone $feature)->value('prompt_version'));
+        $v8 = (clone $versions)->where('evaluation_reference', 'newsletter-pipeline-v8')->sole();
+        $this->assertSame((int) $v8->version, (int) (clone $feature)->value('prompt_version'));
+        $this->assertStringContainsString('every other block is optional', $v8->template);
         $custom = 'Write in our approved editorial voice. Always add a table, a chart and two to five headings.';
         $feature->update(['prompt_version' => $stock->version]);
         (clone $versions)->where('version', $stock->version)->update(['template' => $custom]);
@@ -659,7 +662,9 @@ final class NewsletterTest extends TestCase
         $this->assertCount(1, $writer);
         $this->assertStringStartsWith($custom, $writer[0]['instructions']);
         $this->assertStringContainsString('supersedes any earlier fixed section count', $writer[0]['instructions']);
-        $this->assertSame($answer['body_markdown'], DB::table('newsletter_issues')->sole()->body_markdown);
+        $saved = DB::table('newsletter_issues')->sole()->body_markdown;
+        $this->assertStringStartsWith($answer['body_markdown'], $saved);
+        $this->assertTrue(NewsletterCallout::hasRenderableVisual($saved));
     }
 
     public function test_sourced_optional_pie_preserves_its_editorial_order_without_a_mandatory_table(): void
@@ -693,6 +698,69 @@ final class NewsletterTest extends TestCase
         $this->assertNull(NewsletterCallout::visualProblem($qualitative, [], 'always'));
         $this->assertNotNull(NewsletterCallout::visualProblem($qualitative, $data, 'when_data'));
         $this->assertNotNull(NewsletterCallout::visualProblem($qualitative, [], 'off'));
+    }
+
+    public function test_explicit_process_flow_and_checklist_render_as_safe_responsive_body_visuals(): void
+    {
+        $markdown = "## Delivery\n\n> [!FLOW]\n> Define the decision\n> Compare options\n> Record the choice\n\n> [!CHECKLIST]\n> Identify the stakeholder\n> Review the assumptions";
+        $html = NewsletterReview::html($markdown);
+        $this->assertStringContainsString('article-flow is-steps-3', $html);
+        $this->assertStringContainsString('newsletter-visual-checklist', $html);
+        $this->assertStringNotContainsString('[!FLOW]', $html);
+        $this->assertTrue(NewsletterCallout::hasRenderableVisual($markdown));
+        $this->assertNull(NewsletterCallout::visualProblem($markdown, [], 'always'));
+        $this->assertNotNull(NewsletterCallout::visualProblem($markdown, [], 'when_data'));
+        $this->assertNotNull(NewsletterCallout::visualProblem($markdown, [], 'off'));
+        $this->assertFalse(NewsletterCallout::hasRenderableVisual("> [!FLOW]\n> Only one step"));
+        $this->assertTrue(NewsletterCallout::malformedVisuals("> [!FLOW]\n> Only one step"));
+        $this->assertTrue(NewsletterCallout::malformedVisuals("> [!PIE]\n> A (%) | 42\n> B (%) | 17"));
+    }
+
+    public function test_fallback_process_uses_exact_existing_action_headings_and_never_adds_numbers(): void
+    {
+        $this->settings(['visuals' => 'always', 'hero' => false, 'max_retries' => 2], true);
+        $body = "A practical guide.\n\n## Start with the decision, not the debate\n\n".str_repeat('Planning and delivery require clear decisions. ', 34).
+            "\n\n## Sort evidence from assumptions\n\n".str_repeat('Keep project information clear and usable. ', 38).
+            "\n\n## Compare options against criteria\n\n".str_repeat('Use relevant information for a sound decision. ', 25);
+        $this->provider->queue = [$this->article(['body_markdown' => $body])];
+        $this->assertSame('scheduled', $this->runSlot()->outcome);
+        $this->assertCount(1, $this->provider->calls);
+        $saved = DB::table('newsletter_issues')->sole()->body_markdown;
+        $this->assertStringContainsString("> [!FLOW]\n> Start with the decision, not the debate\n> Sort evidence from assumptions\n> Compare options against criteria", $saved);
+        $this->assertStringContainsString('article-flow is-steps-3 is-column', NewsletterReview::html($saved));
+        $this->assertNull(NewsletterCallout::visualProblem($saved, [], 'always'));
+    }
+
+    public function test_fallback_never_turns_unrelated_sections_into_a_process_and_refuses_unsupported_numbers(): void
+    {
+        $plain = ['body_markdown' => "## Benefits\n\nSome text.\n\n## Trade-offs\n\nMore text.", 'takeaways' => []];
+        $body = NewsletterCallout::ensureVisual($plain, []);
+        $this->assertNotNull($body);
+        $this->assertStringContainsString("> [!OUTLINE]\n> Benefits\n> Trade-offs", $body);
+        $this->assertStringContainsString('newsletter-visual-outline', NewsletterReview::html($body));
+        $this->assertNull(NewsletterCallout::ensureVisual(['body_markdown' => "## 42% improved\n\n## 58% unchanged", 'takeaways' => []], []));
+        $this->assertNull(NewsletterCallout::ensureVisual(['body_markdown' => "> [!PIE]\n> A (%) | 42\n> B (%) | 17", 'takeaways' => ['A','B','C']], []));
+    }
+
+    public function test_nonvisual_modes_keep_plain_article_as_written_and_no_extra_requests(): void
+    {
+        $this->settings(['visuals' => 'when_data', 'hero' => false, 'max_retries' => 2], true);
+        $draft = $this->article(['body_markdown' => trim(str_repeat('Practical advice for delivery leaders. ', 140))]);
+        $this->provider->queue = [$draft];
+        $this->assertSame('scheduled', $this->runSlot()->outcome);
+        $this->assertCount(1, $this->provider->calls);
+        $this->assertSame($draft['body_markdown'], DB::table('newsletter_issues')->sole()->body_markdown);
+    }
+
+    public function test_always_visual_review_holds_a_plain_draft_when_no_safe_fallback_is_possible(): void
+    {
+        $this->settings(['visuals' => 'always', 'hero' => false, 'max_retries' => 0], true);
+        $draft = $this->article(['body_markdown' => trim(str_repeat('Practical advice for delivery leaders. ', 140)),
+            'takeaways' => ['42% improved','58% unchanged','90% complete']]);
+        $this->provider->queue = [$draft];
+        $this->assertSame('review', $this->runSlot()->outcome);
+        $this->assertCount(1, $this->provider->calls);
+        $this->assertStringContainsString('No usable body visual', DB::table('newsletter_issues')->sole()->review_reasons);
     }
 
     public function test_disallowed_visual_goes_to_review_instead_of_auto_publication(): void
@@ -1412,7 +1480,7 @@ final class NewsletterTest extends TestCase
         $this->postJson("/pmwayadmin/newsroom/issues/$issue->id/check", ['revision' => 1])->assertOk()->assertJsonPath('blocking', [])->assertJsonPath('issue.presentation.layout', 'guide');
         $this->postJson("/pmwayadmin/newsroom/issues/$issue->id/approve", ['revision' => 1, 'override' => true])->assertOk()->assertJsonPath('issue.status', 'published');
         auth()->logout();
-        $this->get('/newsroom/'.$issue->slug)->assertOk()->assertInertia(fn (Assert $page) => $page->where('issue.presentation', ['layout' => 'guide', 'blocks' => ['summary', 'hero', 'takeaways', 'contents', 'highlight', 'body'], 'highlight' => 'Good teams plan the cutover early.'])
+        $this->get('/newsroom/'.$issue->slug)->assertOk()->assertInertia(fn (Assert $page) => $page->where('issue.presentation', ['layout' => 'guide', 'blocks' => ['takeaways', 'contents', 'highlight', 'body'], 'highlight' => 'Good teams plan the cutover early.'])
             ->where('issue.contents', [['id' => 'section-1', 'text' => 'First step'], ['id' => 'section-2', 'text' => 'Second & last']])->etc());
     }
 
@@ -1436,7 +1504,7 @@ final class NewsletterTest extends TestCase
     public function test_the_ai_layout_is_limited_to_known_blocks_and_can_be_switched_off_or_changed(): void
     {
         $this->assertNull(NewsletterPresentation::normalize(['layout' => '<script>', 'blocks' => [], 'highlight' => null]));
-        $this->assertSame(['summary', 'hero', 'takeaways', 'body'], NewsletterPresentation::normalize(['layout' => 'feature', 'blocks' => ['<b>', 'takeaways'], 'highlight' => null])['blocks']);
+        $this->assertSame(['takeaways', 'body'], NewsletterPresentation::normalize(['layout' => 'feature', 'blocks' => ['<b>', 'takeaways'], 'highlight' => null])['blocks']);
         $this->assertNull(NewsletterPresentation::view('{"layout":"guide","blocks":["body"],"highlight":"An invented quotation."}', 'Real text.')['highlight']);
 
         $this->settings(['mode' => 'manual', 'hero' => false, 'ai_layout' => false]);
@@ -1450,6 +1518,38 @@ final class NewsletterTest extends TestCase
         $this->putJson("/pmwayadmin/newsroom/issues/$issue", $this->edit(1, ['layout' => 'rainbow']))->assertJsonValidationErrors('layout');
         $this->putJson("/pmwayadmin/newsroom/issues/$issue", $this->edit(1, ['layout' => 'standard']))->assertOk()->assertJsonPath('issue.presentation.layout', 'standard');
         $this->putJson("/pmwayadmin/newsroom/issues/$issue", $this->edit(2, ['layout' => 'briefing']))->assertOk()->assertJsonPath('issue.presentation.blocks.0', 'takeaways');
+    }
+
+    public function test_ai_can_omit_all_optional_reader_blocks_or_reorder_selected_blocks(): void
+    {
+        $this->assertSame(['body'], NewsletterPresentation::normalize(['layout' => 'guide', 'blocks' => ['body', 'body', 'invalid'], 'highlight' => null])['blocks']);
+        $this->assertSame(['hero', 'body', 'summary'], NewsletterPresentation::normalize(['layout' => 'feature', 'blocks' => ['hero', 'body', 'summary'], 'highlight' => null])['blocks']);
+        $this->assertSame(['contents', 'body'], NewsletterPresentation::normalize(['layout' => 'briefing', 'blocks' => ['contents'], 'highlight' => null])['blocks']);
+        $this->settings(['mode' => 'manual', 'hero' => false, 'ai_layout' => true]);
+        $this->actingAs($this->admin());
+        $draft = $this->article(['presentation' => ['layout' => 'guide', 'blocks' => ['body'], 'highlight' => null]]);
+        $this->assertSame('review', $this->draft([$draft])->outcome);
+        $issue = DB::table('newsletter_issues')->sole();
+        $this->assertSame(['body'], json_decode($issue->presentation, true)['blocks']);
+        $this->getJson("/pmwayadmin/newsroom/issues/$issue->id")->assertJsonPath('issue.presentation.blocks', ['body']);
+        // Publishing renders the same deliberately sparse arrangement, without mutating metadata.
+        DB::table('newsletter_issues')->where('id', $issue->id)->update(['status' => 'published', 'published_at' => now()]);
+        auth()->logout();
+        $this->get('/newsroom/'.$issue->slug)->assertOk()->assertInertia(fn (Assert $page) => $page->where('issue.presentation.blocks', ['body'])->etc());
+    }
+
+    public function test_adaptive_stock_revision_does_not_replace_a_selected_custom_prompt(): void
+    {
+        $feature = DB::table('ai_features')->where('code', 'newsletter_write');
+        $versions = DB::table('ai_prompt_versions')->where('feature_code', 'newsletter_write');
+        $stock = (clone $versions)->where('evaluation_reference', 'newsletter-pipeline-v7')->sole();
+        $custom = 'Preserve our approved wording; keep all summaries in every story.';
+        $feature->update(['prompt_version' => $stock->version]);
+        (clone $versions)->where('version', $stock->version)->update(['template' => $custom]);
+        $migration = require database_path('migrations/2026_12_27_040000_newsletter_adaptive_visual_presentation.php');
+        $migration->up();
+        $this->assertSame((int) $stock->version, (int) (clone $feature)->value('prompt_version'));
+        $this->assertSame($custom, (clone $versions)->where('version', $stock->version)->value('template'));
     }
 
     public function test_manual_research_uses_the_configured_freshness_and_retries(): void

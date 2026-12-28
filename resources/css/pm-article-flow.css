@@ -297,3 +297,20 @@
     margin: 0;
     align-self: center;
 }
+
+/* Trusted checklist / article roadmap: no artificial numbers or implied process order. */
+:is(.growth-ui .growth-news-prose .growth-news-body, .nl-article .nl-article-body, .growth-news-body) :is(.newsletter-visual-checklist, .newsletter-visual-outline, .newsletter-visual-keypoints) > ul {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: .65rem;
+}
+:is(.growth-ui .growth-news-prose .growth-news-body, .nl-article .nl-article-body, .growth-news-body) :is(.newsletter-visual-checklist, .newsletter-visual-outline, .newsletter-visual-keypoints) > ul > li {
+    display: flex;
+    align-items: flex-start;
+    gap: .65rem;
+    padding: .75rem;
+    border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+    border-radius: .4rem;
+    overflow-wrap: anywhere;
+}
+.newsletter-visual-checklist li::before { content: '✓' / ''; color: var(--nl-blue, #6652bb); flex: none; font-weight: 700; }
+:is(.newsletter-visual-outline,.newsletter-visual-keypoints) li::before { content: '•' / ''; color: var(--nl-blue, #6652bb); flex: none; font-weight: 700; }

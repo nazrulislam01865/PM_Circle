@@ -34,8 +34,7 @@ final class ActivityNotifier
         if (! $comment->isVisible() || $comment->trashed()) return;
         $comment->loadMissing('post:id,author_id,status,visibility,notifications_muted_at');
         $post = $comment->post;
-        // Nobody but the author can open an "Only me" post, so no one else is told about it.
-        if (! $post || $post->status !== 'published' || $post->visibility === \App\Models\Post::ONLY_ME) return;
+        if (! $post || $post->status !== 'published') return;
         $recipientId = $comment->parent_id
             ? (int) Comment::query()->whereKey($comment->parent_id)->value('author_id')
             : (int) $post->author_id;

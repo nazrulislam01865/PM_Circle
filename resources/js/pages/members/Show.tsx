@@ -2,7 +2,6 @@ import type directoryCopy from '@/data/member-directory.json';
 import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, router } from '@inertiajs/react';
 import { Share2 } from 'lucide-react';
-import { ProfileCourseList, ProfileLearningCourses, type ProfileCourse } from '@/components/profile/ProfileLearningCourses';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { useState } from 'react';
 import { GrowthDialog } from '@/components/profile/GrowthDialog';
@@ -27,14 +26,14 @@ type Props = {
     activeTab:ProfileTab; following:boolean; isOwnProfile:boolean; canFollow:boolean; canInteract:boolean;
     preview?:'owner'|'member'|'guest'|null; ownerRoute?:boolean; publicProfileUrl?:string|null;
     network?:{followers:number;following:number;people:Person[];kind:NetworkKind|null;page:number;more:boolean}|null;
-    milestones?:{name:string}[]; suggestions?:Person[]; learningCourses?:ProfileCourse[];
+    milestones?:{name:string}[]; suggestions?:Person[];
 };
 const tabKeys: ProfileTab[] = ['overview', 'posts', 'learning', 'background'];
 const initials=(name:string)=>name.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase()||'?';
 const safeLink=(s:unknown)=>typeof s==='string' && /^https?:\/\//i.test(s) ? s : '';
 const text=(s:unknown)=>typeof s==='string'||typeof s==='number'?String(s):'';
 const h=(v:string)=>applicationUrl(v);
-export default function Show({copy,member,overview,posts,activeTab,following,isOwnProfile,canFollow,canInteract,preview,ownerRoute=false,publicProfileUrl=null,network,milestones=[],suggestions=[],learningCourses=[]}:Props) {
+export default function Show({copy,member,overview,posts,activeTab,following,isOwnProfile,canFollow,canInteract,preview,ownerRoute=false,publicProfileUrl=null,network,milestones=[],suggestions=[]}:Props) {
     const profile=overview.profile, records=profile.editor_details?.records??{}, can=(key:string)=>overview.visibleFields.includes(key);
     const base='/members/'+member.id, editable=isOwnProfile&&(!preview||preview==='owner');
     // Only the member sees their own plan; visitors and previews as a visitor do not.
@@ -72,18 +71,17 @@ export default function Show({copy,member,overview,posts,activeTab,following,isO
                 <div className="row growth-profile-actions">{editable?<><Link href={h('/settings/profile?tab=edit')} className="btn outline">{copy.profileHeader.edit}</Link><Link href={h('/dashboard?growth=overview')} className="btn">{copy.profileHeader.growth}</Link>{available('/dashboard/resume-assistant')&&<Link href={h('/dashboard/resume-assistant')} className="btn outline">{copy.profileHeader.resume}</Link>}</>:
                 !isOwnProfile&&(canFollow||following)&&<button className="btn" onClick={()=>canInteract?router.visit(h(base+'/follow'),{method:following?'delete':'post',preserveScroll:true}):router.visit(h('/login'))}>{following?copy.profileHeader.following:copy.profileHeader.follow}</button>}
                 {publicProfileUrl&&available(base)&&<button type="button" className="icon" aria-label={copy.profileHeader.share} onClick={()=>setShare(true)}><Share2 size={18}/></button>}</div></div>
-                <div className="profile-identity"><div className="profile-identity-name"><h1 className="profile-identity-title">{profile.name}</h1>{editable&&plan&&<PlanBadge plan={plan} member/>}</div>{profession&&<p className="profile-profession">{profession}</p>}{location&&<p className="profile-location">{location}</p>}</div>
+                <div className="profile-identity"><div className="profile-identity-name"><h1>{profile.name}</h1>{editable&&plan&&<PlanBadge plan={plan} member/>}</div>{profession&&<p className="profile-profession">{profession}</p>}{location&&<p className="profile-location">{location}</p>}</div>
                 {network&&<div className="row growth-profile-network">{(['followers','following'] as const).map(k=><Link key={k} className="link" href={link(activeTab,{network:k})} preserveScroll>{network[k]} {k}</Link>)}</div>}
             </div></div>
-            <nav className="tabs" aria-label={copy.profileHeader.profileSections}>{tabKeys.map(key=><Link key={key} className={activeTab===key?'active':''} aria-current={activeTab===key?'page':undefined} href={link(key)} preserveScroll>{copy.profileHeader[key]}</Link>)}</nav>
+            <nav className="tabs" aria-label={copy.profileHeader.profileSections}>{tabKeys.map(key=><Link key={key} className={activeTab===key?'active':''} aria-current={activeTab===key?'page':undefined} href={link(key)}>{copy.profileHeader[key]}</Link>)}</nav>
             <div className="split"><div className="stack">
                 {activeTab==='overview'&&<><section className="card"><h3>{copy.profileOverview.about}</h3><p>{can('professional_summary')?profile.about||copy.profileOverview.notAdded:copy.profileOverview.notShared}</p></section>
-                    {can('learning_journey')&&<section className="card"><h3>{copy.profileOverview.journey}</h3><p>{copy.profileOverview.journeyDescription}</p><div className="chiprow" style={{marginTop:12}}><span className="tag green">{copy.profileOverview.journeyTag}</span></div>{learningCourses.length>0&&<ProfileCourseList courses={learningCourses} owner={editable}/>}</section>}
+                    {can('learning_journey')&&<section className="card"><h3>{copy.profileOverview.journey}</h3><p>{copy.profileOverview.journeyDescription}</p><div className="chiprow" style={{marginTop:12}}><span className="tag green">{copy.profileOverview.journeyTag}</span></div></section>}
                     <section className="card"><h3>{copy.profileOverview.contributions}</h3>{posts.data.length?posts.data.slice(0,2).map(post=><p key={post.id}><Link href={h('/posts/'+post.id)}>{post.title||post.body}</Link></p>):<p>{copy.profileOverview.contributionsEmpty}</p>}</section></>}
                 {activeTab==='posts'&&<>{posts.data.length?posts.data.map(post=><PostCard key={post.id} post={post} isGuest={!canInteract} onJoin={()=>router.visit(h('/login'))} onUpdated={()=>router.reload({only:['posts']})} onRemoved={()=>router.reload({only:['posts']})} onHiddenChange={()=>router.reload({only:['posts']})}/>):<div className="empty">{copy.profileOverview.contributionsEmpty}</div>}
                     <AdjacentPagination previous={posts.previous_cursor?link('posts',{cursor:posts.previous_cursor}):null} next={posts.next_cursor?link('posts',{cursor:posts.next_cursor}):null} label={copy.profileOverview.pagination} nextLabel={copy.profileOverview.olderPosts}/></>}
-                {activeTab==='learning'&&<><ProfileLearningCourses courses={learningCourses} shared={can('learning_journey')} owner={editable}
-                    recorded={can('courses_and_professional_development')?records.courses??[]:[]}/><section className="card"><h3>{copy.profileOverview.learning}</h3>{can('learning_journey')?<><p>{copy.profileOverview.topics}</p>{tags(skills,can('core_skills'))}<p>{copy.profileOverview.scoreNotice}</p></>:<p>{copy.profileOverview.learningPrivate}</p>}</section></>}
+                {activeTab==='learning'&&<section className="card"><h3>{copy.profileOverview.learning}</h3>{can('learning_journey')?<><p>{copy.profileOverview.topics}</p>{tags(skills,can('core_skills'))}<p>{copy.profileOverview.scoreNotice}</p></>:<p>{copy.profileOverview.learningPrivate}</p>}</section>}
                 {activeTab==='background'&&<>{backgroundGroups.map(([label,key,rows,field,details])=><section key={key} className="card"><h3>{label}</h3>{can(key)?list(rows,field,details,copy.profileOverview.notAdded):<p>{copy.profileBackground.notShared}</p>}</section>)}
                     {previousDetails.length>0&&<details className="card growth-full-professional"><summary>{copy.profileBackground.more}</summary><div className="stack">
                         <ProfileOverviewSections profile={{...profile,email:'',phone:''}} visibleFields={previousDetails}

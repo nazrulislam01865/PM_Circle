@@ -1,5 +1,4 @@
 import { Fragment } from 'react';
-import { LinkedReferences } from '@/components/learning/LinkedReferences';
 import type { AcsBrief } from '@/types/ai-courses';
 
 /** "View saved learning brief & generation inputs" panel. */
@@ -23,7 +22,6 @@ export function BriefSummary({
             ['Prerequisites', brief.prerequisites],
             ['Work context', brief.context],
             ['Must cover / avoid', brief.constraints],
-            ['Tags', brief.tags.join(', ')],
         ] as [string, string][]
     ).filter(([, value]) => value);
     return (
@@ -45,7 +43,11 @@ export function BriefSummary({
             </ul>
             <h3>References · not verified</h3>
             {brief.references.length ? (
-                <LinkedReferences text={brief.references} />
+                <ul>
+                    {brief.references.map((reference, index) => (
+                        <li key={index}>{reference}</li>
+                    ))}
+                </ul>
             ) : (
                 <p>None provided. Do not invent citations or statistics.</p>
             )}

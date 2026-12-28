@@ -1,0 +1,92 @@
+[
+  {
+    "width": 390,
+    "slug": "qa-flow",
+    "rendered": [
+      ".article-flow",
+      ".newsletter-visual-checklist",
+      ".newsletter-visual-map",
+      "table"
+    ],
+    "editorial_block_order": [
+      "body"
+    ],
+    "page_overflow": false,
+    "uncaught_errors": 0
+  },
+  {
+    "width": 390,
+    "slug": "qa-data",
+    "rendered": [
+      ".newsletter-callout-stat",
+      ".newsletter-visual-bar",
+      ".newsletter-visual-line",
+      ".newsletter-visual-pie",
+      "table"
+    ],
+    "editorial_block_order": [
+      "body",
+      "summary"
+    ],
+    "page_overflow": false,
+    "uncaught_errors": 0
+  },
+  {
+    "width": 390,
+    "slug": "qa-fallback",
+    "rendered": [
+      ".article-flow"
+    ],
+    "editorial_block_order": [
+      "summary",
+      "body"
+    ],
+    "page_overflow": false,
+    "uncaught_errors": 0
+  },
+  {
+    "width": 1440,
+    "slug": "qa-flow",
+    "rendered": [
+      ".article-flow",
+      ".newsletter-visual-checklist",
+      ".newsletter-visual-map",
+      "table"
+    ],
+    "editorial_block_order": [
+      "body"
+    ],
+    "page_overflow": false,
+    "uncaught_errors": 0
+  },
+  {
+    "width": 1440,
+    "slug": "qa-data",
+    "rendered": [
+      ".newsletter-callout-stat",
+      ".newsletter-visual-bar",
+      ".newsletter-visual-line",
+      ".newsletter-visual-pie",
+      "table"
+    ],
+    "editorial_block_order": [
+      "body",
+      "summary"
+    ],
+    "page_overflow": false,
+    "uncaught_errors": 0
+  },
+  {
+    "width": 1440,
+    "slug": "qa-fallback",
+    "rendered": [
+      ".article-flow"
+    ],
+    "editorial_block_order": [
+      "summary",
+      "body"
+    ],
+    "page_overflow": false,
+    "uncaught_errors": 0
+  }
+]

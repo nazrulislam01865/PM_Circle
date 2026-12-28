@@ -1,8 +1,7 @@
 import { applicationUrl } from '@/lib/application-url';
 import { Link, router, usePage } from '@inertiajs/react';
-import { Angry, CircleAlert, Frown, HandHeart, Heart, Laugh, MessageCircle, Share2, Smile, ThumbsUp } from 'lucide-react';
+import { Angry, CircleAlert, Frown, Hand, HandHeart, Heart, Laugh, MessageCircle, Share2, Smile, ThumbsUp } from 'lucide-react';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { ClapIcon } from '@/components/community/ClapIcon';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export type ReactionType = 'like' | 'love' | 'care' | 'haha' | 'wow' | 'sad' | 'angry' | (string & {});
@@ -192,7 +191,6 @@ export function ReactionPicker({ postCounts, endpoint, initial, total, version, 
     const clapEnabled = usePage().props.growthClapEnabled ?? allOptions.find(option => option.type === 'clap')?.active ?? true;
     const primary = postCounts && active === 'clap' ? null : active;
     const chosen = allOptions.find(reaction => reaction.type === primary);
-    const reactionTotal = Object.entries(postCounts ?? {}).reduce((sum, [type, value]) => type === 'clap' ? sum : sum + (value ?? 0), 0);
     const selectedType = primary ?? 'like';
     const archivedSelection = primary !== null && !options.some(option => option.type === active);
     return <><div data-feed-pin={busy || open || undefined} className="pm-home-reaction-root" ref={root} data-open={open ? 'true' : 'false'}>
@@ -203,10 +201,9 @@ export function ReactionPicker({ postCounts, endpoint, initial, total, version, 
             onClick={() => { if (touch.current) { setOpen(value => !value); touch.current = false; } else void react(postCounts && desired.current === 'clap' ? 'like' : desired.current ?? 'like'); }}>
             <ReactionGlyph type={selectedType} size={19} prototypeLikeIcon={prototypeIcon && !active}/>
             <span className="pm-home-reaction-label">{chosen?.label ?? buttonLabel ?? 'Like'}</span>
-            {postCounts && showCount && (reactionTotal > 0 || showZeroCount) && <span className="pm-home-reaction-count">{reactionTotal}</span>}
+            {postCounts && showCount && <span className="pm-home-reaction-count">{Object.entries(postCounts).reduce((sum, [type, total]) => type === 'clap' ? sum : sum + (total ?? 0), 0)}</span>}
             {!postCounts && showCount && (count > 0 || showZeroCount) && <span className="pm-home-reaction-count">{count}</span>}
         </button>
-        {afterLike}
         <div className="pm-home-reaction-options" data-many={options.length > 7 || archivedSelection ? 'true' : undefined} role="group" aria-label={`Choose reaction to ${label}`}>
             {options.map(({ type, label: name }) => <button key={type} type="button"
                 title={name} className={`pm-home-reaction-choice is-${type}`}
@@ -217,9 +214,9 @@ export function ReactionPicker({ postCounts, endpoint, initial, total, version, 
         </div>
         {error && <span className="pm-home-reaction-error" role="alert">{error}</span>}
     </div>
+    {afterLike}
     {postCounts && Boolean(clapEnabled) && <button type="button" className="pm-home-action pm-clap" aria-pressed={active === 'clap'} aria-busy={busy} onClick={() => void react('clap')}>
-        <ClapIcon size={19}/><span className="pm-home-reaction-label">Clap</span>
-        {Boolean(postCounts.clap) && <span className="pm-home-reaction-count">{postCounts.clap}</span>}
+        <Hand size={18} aria-hidden="true"/>Clap {postCounts.clap ?? 0}
     </button>}</>;
 }
 

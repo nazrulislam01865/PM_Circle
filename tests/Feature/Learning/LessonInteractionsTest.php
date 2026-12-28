@@ -85,7 +85,7 @@ final class LessonInteractionsTest extends TestCase
         $url = '/learning/courses/'.$course->slug.'/lessons/1';
 
         $this->actingAs($nonOwner)->get($url)
-            ->assertInertia(fn (Assert $page) => $page->where('canRead', false)->where('preview', true)->where('progress.lessons.0.readMinutes', null)->where('lesson.body', $course->lessons[0]['body']));
+            ->assertInertia(fn (Assert $page) => $page->where('canRead', false)->where('progress.lessons.0.readMinutes', null)->where('lesson.body', ''));
         $this->actingAs($owner)->get($url)
             ->assertInertia(fn (Assert $page) => $page->where('canRead', true)->where('progress.lessons.0.readMinutes', 7));
         $this->postJson($url.'/complete', ['lessonKey' => $lesson['key']])->assertOk();

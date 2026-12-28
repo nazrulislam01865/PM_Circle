@@ -13,12 +13,6 @@ class StorePostRequest extends FormRequest
         return $this->user()?->hasVerifiedEmail() && $this->user()?->onboarding_step >= 3;
     }
 
-    protected function prepareForValidation(): void
-    {
-        // A post nobody else can see has no identity to hide and needs no anonymous review.
-        if ($this->input('visibility') === \App\Models\Post::ONLY_ME) $this->merge(['is_anonymous' => false]);
-    }
-
     public function rules(): array
     {
         return [
@@ -38,7 +32,7 @@ class StorePostRequest extends FormRequest
                     return ! \App\Domain\Billing\Queries\ModuleAccess::enabled($plan, 'anonymous', in_array($plan, ['plus','pro'], true));
                 }),
             ],
-            'visibility' => ['sometimes', Rule::in(['public', 'members', \App\Models\Post::ONLY_ME])],
+            'visibility' => ['sometimes', Rule::in(['public', 'members'])],
             'poll_options' => ['required_if:topic,Poll', 'array', 'min:2', 'max:4'],
             'poll_options.*' => ['required', 'string', 'max:120', 'distinct'],
             'return_to' => ['sometimes', Rule::in(['dashboard', 'community'])],

@@ -3,71 +3,46 @@ import type { AcsCourseCover, AcsStage } from '@/types/ai-courses';
 import { router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import { AcsConfirmDialog } from '../AcsConfirmDialog';
-import { AcsTextarea } from '../AcsField';
 import { AcsActions, AcsButton, AcsCard, AcsLink, AcsSpinner, AcsState } from '../AcsPrimitives';
 import { acsPaths } from '../routes';
 import { coverAction, coverPending, coverReady } from './cover-state';
 import { stay } from './types';
 
-export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen, planBlocker, onPreview }: {
+export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen, onPreview }: {
     cover: AcsCourseCover;
     title: string;
     stage: AcsStage;
     draftId: number;
     step: number;
     canReopen: boolean;
-    /** Why the lesson plan is not ready yet; null once a cover can be made from it. */
-    planBlocker: string | null;
     onPreview: (version: string | null) => void;
 }) {
-    // The description waiting for the author to confirm a replacement; null while no confirmation is open.
-    const [confirm, setConfirm] = useState<string | null>(null);
+    const [confirm, setConfirm] = useState(false);
     const [busy, setBusy] = useState(false);
     const [requestError, setRequestError] = useState('');
     const [failedPreview, setFailedPreview] = useState<string | null>(null);
-    const [prompt, setPrompt] = useState(cover.prompt);
     const sending = useRef(false);
     const action = coverAction(cover);
     const locked = stage === 'approved' || stage === 'published';
     const preview = coverReady(cover) && cover.previewUrl ? applicationUrl(cover.previewUrl) : null;
-    // The buttons stay on screen when they cannot be used yet, with the reason beside them.
-    const offered = !locked && !coverPending(cover) && cover.status !== 'unknown';
-    const replacing = action === 'regenerate';
-    const blocked = action ? null : !cover.enabled ? 'Cover generation is switched off. Set up the image connection in AI settings, then come back here.'
-        : planBlocker ? `${planBlocker} The cover is made from your lesson plan.` : 'You do not have permission to generate a cover for this course.';
-    const send = (direction: string) => {
+    const send = () => {
         if (!action || sending.current) return;
         sending.current = true;
         setBusy(true);
-        setConfirm(null);
+        setConfirm(false);
         setRequestError('');
         router.post(applicationUrl(cover.generateUrl), {
             regenerate: action === 'regenerate',
-            prompt: direction,
             ...(action === 'regenerate' && cover.version ? { cover_version: cover.version } : {}),
         }, {
             ...stay,
-            onError: (errors) => setRequestError(String(errors.cover ?? errors.prompt ?? Object.values(errors)[0] ?? 'Could not queue the cover.')),
+            onError: (errors) => setRequestError(String(errors.cover ?? Object.values(errors)[0] ?? 'Could not queue the cover.')),
             onFinish: () => { sending.current = false; setBusy(false); },
         });
     };
-
-    const remove = () => {
-        if (sending.current) return;
-        sending.current = true;
-        setBusy(true);
-        setRequestError('');
-        router.delete(applicationUrl(cover.removeUrl), {
-            ...stay,
-            onError: (errors) => setRequestError(String(errors.cover ?? 'Could not remove the cover.')),
-            onFinish: () => { sending.current = false; setBusy(false); },
-        });
-    };
-
-    const request = (direction: string) => replacing ? setConfirm(direction) : send(direction);
 
     return (
-        <AcsCard title="Course cover (optional)">
+        <AcsCard title="Course cover">
             {preview && (
                 failedPreview === preview ? (
                     <AcsState tone="warning" role="status">
@@ -93,9 +68,14 @@ export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen
                 ) : preview ? (
                     <p className="pm-acs-small">Check that the image represents this course before approving it.</p>
                 ) : (
-                    <p>{cover.required ? 'Your automatic cover is made when the lesson plan is ready.' : 'No cover yet. Generate one, or publish without a cover.'}</p>
+                    <p>No cover has been generated for this draft.</p>
                 )}
             </div>
+            {!cover.enabled && (
+                <p>The course image connection is not enabled.{' '}
+                    {cover.setupHref ? <AcsLink href={cover.setupHref}>Open Course AI Setup</AcsLink> : 'Ask an administrator to configure it in Course AI Setup.'}
+                </p>
+            )}
             {cover.enabled && cover.status === 'failed' && cover.setupHref && <p><AcsLink href={cover.setupHref}>Check Course AI Setup</AcsLink></p>}
             {locked && !coverPending(cover) && !preview && (
                 <p className="pm-acs-small">
@@ -105,33 +85,15 @@ export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen
                 </p>
             )}
             {requestError && <AcsState tone="warning" role="alert">{requestError}</AcsState>}
-            {offered && (
-                <div className="pm-acs-form pm-acs-stack">
-                    <AcsTextarea label="Describe the cover you want (optional)" name="coverPrompt" maxLength={600} value={prompt} disabled={busy}
-                        placeholder="E.g. A small team around a warehouse map, flat illustration, calm blue tones"
-                        onChange={(event) => setPrompt(event.target.value)} />
-                    <p className="pm-acs-small">{prompt.length}/600. Auto generate lets AI choose from the course information.</p>
-                </div>
-            )}
-            {offered && blocked && (
-                <AcsState tone="warning" role="status">
-                    {blocked}{' '}
-                    {!cover.enabled && (cover.setupHref ? <AcsLink href={cover.setupHref}>Open AI settings</AcsLink> : 'Ask an administrator to set it up.')}
-                </AcsState>
-            )}
-            {(offered || cover.canRemove) && (
+            {action && (
                 <AcsActions>
-                    {cover.canRemove && <AcsButton disabled={busy} onClick={remove}>{preview ? 'Remove cover' : 'Continue without a cover'}</AcsButton>}
-                    {offered && <AcsButton disabled={busy || !action} onClick={() => request('')}>
-                        {replacing ? 'Auto regenerate' : 'Auto generate'}
-                    </AcsButton>}
-                    {offered && <AcsButton variant="primary" disabled={busy || !action || !prompt.trim()} onClick={() => request(prompt.trim())}>
-                        {busy ? 'Requesting cover…' : replacing ? 'Regenerate from prompt' : 'Generate from prompt'}
-                    </AcsButton>}
+                    <AcsButton disabled={busy} onClick={() => action === 'generate' ? send() : setConfirm(true)}>
+                        {busy ? 'Requesting cover…' : action === 'retry' ? 'Retry cover generation' : action === 'regenerate' ? 'Regenerate cover' : 'Generate cover'}
+                    </AcsButton>
                 </AcsActions>
             )}
-            <AcsConfirmDialog open={confirm !== null && !!action} title="Request a new course cover?" confirmLabel="Generate new cover"
-                busy={busy} onConfirm={() => send(confirm ?? '')} onClose={() => setConfirm(null)}>
+            <AcsConfirmDialog open={confirm && !!action} title="Request a new course cover?" confirmLabel="Generate new cover"
+                busy={busy} onConfirm={send} onClose={() => setConfirm(false)}>
                 <p>This sends a new image request using the course cover budget. The course text and published versions are unchanged.</p>
             </AcsConfirmDialog>
         </AcsCard>

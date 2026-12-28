@@ -31,14 +31,6 @@ final class AiCourseGenerationController extends Controller
         return back()->with('status', $this->message($job, 'Lesson drafting queued. Existing edits are kept.'));
     }
 
-    /** Fill the course page fields that are still blank. Saved text is kept. */
-    public function details(GenerateAiCourseRequest $request, AiCourseDraft $draft, CourseGenerationService $generation): RedirectResponse
-    {
-        $job = $generation->queue($draft, 'details', $request->user(), $request->boolean('retry'));
-
-        return back()->with('status', $this->message($job, 'Writing the missing course page details.'));
-    }
-
     private function message(AiCourseJob $job, string $queued): string
     {
         return match ($job->status) {

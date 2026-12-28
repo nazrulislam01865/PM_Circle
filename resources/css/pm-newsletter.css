@@ -484,9 +484,7 @@
 .nl-article.is-feature .nl-takeaways { border-top: 3px solid var(--nl-blue); }
 .nl-article.is-briefing .nl-takeaways { border-left: 4px solid var(--nl-blue); background: var(--nl-blue-soft); }
 .nl-article.is-briefing .nl-article-body h2 { padding-top: var(--s4); border-top: 1px solid var(--nl-line); }
-.nl-article.is-guide .nl-article-body { counter-reset: nl-section; }
-.nl-article.is-guide .nl-article-body h2 { counter-increment: nl-section; }
-.nl-article.is-guide .nl-article-body h2::before { content: counter(nl-section) ". "; color: var(--nl-blue-text); }
+.nl-article.is-guide .nl-article-body h2 { padding-inline-start: var(--s3); border-inline-start: 3px solid var(--nl-blue); }
 .nl-connection-actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s2); }
 .nl-article-sources span { color: var(--nl-muted); font-size: var(--text-ui); }
 .nl-article :is(.nl-article-sources, .nl-article-references) li { margin-top: var(--s2); }

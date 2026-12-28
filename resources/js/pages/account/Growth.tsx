@@ -1,21 +1,18 @@
 import { Head, Link, router } from "@inertiajs/react";
-import { Bookmark, BookOpen, Grid2X2, List, Target, Newspaper, MessageCircle } from "lucide-react";
+import { Bookmark, BookOpen, Grid2X2, List, Target, Newspaper, MessageCircle, Check } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { applicationUrl } from "@/lib/application-url";
 import { GrowthLayout } from "@/layouts/pm/GrowthLayout";
 import "./growth-workspace.css";
-import { WeekCalendar } from "@/components/growth/WeekCalendar";
 
 type Tab = "overview" | "activity" | "progress" | "saved" | "milestones";
 type Kind = "challenge" | "news" | "community";
-/** Saved content also holds bookmarks that never appear in the activity history. */
-type SavedKind = Kind | "insight" | "course" | "path";
-type Filters = { growth: Tab; kind?: Exclude<SavedKind, "path"> | null; period?: string; page?: number };
+type Filters = { growth: Tab; kind?: Kind | null; period?: string; page?: number };
 type Entry = {
   id: string;
   href: string;
   media: string | null;
-  kind: SavedKind;
+  kind: Kind;
   title: string;
   detail: string;
   date: string;
@@ -35,7 +32,7 @@ type Workspace = {
   tab: Tab;
   allowed: Record<string, boolean>;
   period: "week" | "month" | "all";
-  kind: Exclude<SavedKind, "path"> | null;
+  kind: Kind | null;
   page: number;
   today: string;
   locked?: boolean;
@@ -66,13 +63,10 @@ const names: Record<Kind, string> = {
   news: "Article read",
   community: "Post published",
 };
-const types: Record<SavedKind, string> = {
+const types: Record<Kind, string> = {
   challenge: "Challenges",
   news: "Articles",
   community: "Community posts",
-  insight: "Insights",
-  course: "Courses",
-  path: "Courses",
 };
 const ideas: Record<Kind, [string, string]> = {
   challenge: ["Think through a real scenario", "Daily Challenge"],
@@ -136,20 +130,18 @@ function Kinds({ w, saved = false }: { w: Workspace; saved?: boolean }) {
       value={w.kind ?? ""}
       onChange={(e) =>
         router.get(
-          address({ growth: w.tab, kind: e.target.value as Exclude<SavedKind, "path"> }),
+          address({ growth: w.tab, kind: e.target.value as Kind }),
           {},
           { preserveScroll: true, preserveState: true },
         )
       }
     >
       <option value="">{saved ? "All items" : "All activities"}</option>
-      {(saved ? (["challenge", "news", "community", "insight", "course"] as const) : (["challenge", "news", "community"] as const))
-        .filter((k) => saved
-          ? ({ challenge: w.allowed.challengeSaved, news: w.allowed.news, community: w.allowed.postSaved, insight: w.allowed.insightSaved, course: w.allowed.savedCourses })[k]
-          : w.allowed[k])
+      {(Object.keys(types) as Kind[])
+        .filter((k) => w.allowed[k] && (!saved || k === "news" || (k === "challenge" ? w.allowed.challengeSaved : w.allowed.postSaved)))
         .map((k) => (
           <option key={k} value={k}>
-            {saved ? types[k] : names[k as Kind]}
+            {saved ? types[k] : names[k]}
           </option>
         ))}
     </select>
@@ -163,7 +155,7 @@ function Stream({ w }: { w: Workspace }) {
       <div className="between gw-activity" key={r.id}>
         <div>
           <b>{r.title}</b>
-          <p className="small">{names[r.kind as Kind]}</p>
+          <p className="small">{names[r.kind]}</p>
         </div>
         <NavLink to={r.href}>View</NavLink>
       </div>
@@ -257,8 +249,38 @@ function Overview({ w, completion }: { w: Workspace; completion: number | null }
             <Stream w={w} />
           </div>
           <div className="card">
-            <WeekCalendar title="Your calendar" todayLabel="Today" reload="workspace"
-              days={(w.week ?? []).map((day) => ({ date: day.date, number: day.number, today: day.today, done: day.done, href: day.href ? applicationUrl(day.href) : null }))} />
+            <h3>This week</h3>
+            <div className="spacer" />
+            <div className="week">
+              {w.week?.map((day) => {
+                const body = (
+                  <>
+                    <small>{day.day}</small>
+                    <b>{day.number}</b>
+                    {day.today ? (
+                      "Today"
+                    ) : day.done ? (
+                      <Check className="ico" aria-label="Completed habit" />
+                    ) : (
+                      "·"
+                    )}
+                  </>
+                );
+                return day.href ? (
+                  <Link
+                    className={"day " + (day.today ? "active" : "")}
+                    key={day.date}
+                    href={applicationUrl(day.href)}
+                  >
+                    {body}
+                  </Link>
+                ) : (
+                  <span className={"day " + (day.today ? "active" : "")} key={day.date}>
+                    {body}
+                  </span>
+                );
+              })}
+            </div>
           </div>
         </div>
         <aside className="sidebar stack">
@@ -390,7 +412,7 @@ function Progress({ w }: { w: Workspace }) {
 }
 function SavedVisual({ item, index }: { item: Entry; index: number }) {
   const [failed, setFailed] = useState(false);
-  const Icon = item.kind === "community" ? MessageCircle : item.kind === "challenge" ? Target : item.kind === "course" || item.kind === "path" ? BookOpen : Newspaper;
+  const Icon = item.kind === "community" ? MessageCircle : item.kind === "challenge" ? Target : Newspaper;
   if (item.kind === "community" && (!item.media || failed)) return null;
   return (
     <Link href={applicationUrl(item.href)} className={"art m" + (index % 5)} aria-label={item.title}>
@@ -424,7 +446,7 @@ function SavedCard({ item, index, removing, onRemove }: { item: Entry; index: nu
       </div>
       <h3><Link href={applicationUrl(item.href)}>{item.title}</Link></h3>
       {item.detail && <p className={post ? "body" : undefined}>{item.detail}</p>}
-      {(item.kind === "challenge" || item.kind === "course" || item.kind === "path") && (item.level || item.minutes != null) && (
+      {item.kind === "challenge" && (item.level || item.minutes != null) && (
         <div className="meta">{[item.level, item.minutes != null && item.minutes > 0 ? item.minutes + " min" : null].filter(Boolean).join(" · ")}</div>
       )}
       {post && cover}
@@ -455,17 +477,8 @@ function Saved({ w }: { w: Workspace }) {
       });
       return;
     }
-    if (entry.kind === "course" || entry.kind === "path") {
-      const slug = entry.href.split("/").pop() ?? "";
-      router.delete(applicationUrl((entry.kind === "course" ? "/learning/courses/" : "/learning/") + slug + "/save"), {
-        only: ["workspace"], preserveScroll: true, preserveState: true,
-        onSuccess: page => page.component === "account/Growth" ? done() : fail(),
-        onError: fail, onFinish: finish,
-      });
-      return;
-    }
     try {
-      const endpoint = entry.href + (entry.kind === "news" || entry.kind === "insight" ? "/bookmark" : "/save");
+      const endpoint = entry.href + (entry.kind === "news" ? "/bookmark" : "/save");
       const response = await fetch(applicationUrl(endpoint), {
         method: "DELETE", credentials: "same-origin", redirect: "error",
         headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest",
@@ -545,7 +558,6 @@ export default function Growth({
             <Link
               key={k}
               href={address({ growth: k })}
-              preserveScroll
               className={w.tab === k ? "violet bold" : "muted"}
               aria-current={w.tab === k ? "page" : undefined}
             >

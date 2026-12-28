@@ -158,14 +158,7 @@ final class AiFeatureCatalog
             self::TRANSLATION => $object(['translations' => ['type' => 'array', 'items' => $object(['id' => $str(), 'text' => $str()])]]),
             self::COURSE_OUTLINE => $object(['lessons' => ['type' => 'array', 'items' => $object([
                 'title' => $str(), 'module' => $str(), 'outcome' => $str(), 'minutes' => ['type' => 'integer'],
-            ])],
-                // Version 2: the course page text of the course library.
-                ...($version >= 2 ? [
-                    'overview' => $str(), 'tags' => $strings(),
-                    'faq' => ['type' => 'array', 'items' => $object(['question' => $str(), 'answer' => $str()])],
-                    'module_summaries' => ['type' => 'array', 'items' => $object(['module' => $str(), 'summary' => $str()])],
-                    'course_note' => $str(),
-                ] : [])]),
+            ])]]),
             self::COURSE_LESSON => $object(['module' => $str(),
                 'blocks' => ['type' => 'array', 'items' => $object(['title' => $str(), 'text' => $str()])],
                 'takeaways' => $strings(), 'prompt' => $str(),
@@ -180,19 +173,10 @@ final class AiFeatureCatalog
                         'prompt' => $str(), 'scenario_text' => $optionalText,
                         'options' => $object(['A' => $optionalText, 'B' => $optionalText, 'C' => $optionalText, 'D' => $optionalText]),
                         'correct_option' => $str(), 'explanation' => $str(),
-                        ...($version >= 3 ? [
-                            'option_explanations' => $object(['A' => $optionalText, 'B' => $optionalText, 'C' => $optionalText, 'D' => $optionalText]),
-                            'review_block' => ['type' => 'integer'],
-                        ] : []),
                     ])],
                     'glossary' => ['type' => 'array', 'items' => $object(['term' => $str(), 'meaning' => $str()])],
                     'scenario' => $object(['question' => $str(), 'answer' => $str()]),
                     'faq' => ['type' => 'array', 'items' => $object(['question' => $str(), 'answer' => $str()])],
-                ] : []),
-                // Version 3: the remaining course library lesson fields.
-                ...($version >= 3 ? [
-                    'reading_heading' => $str(), 'example' => $str(), 'when_to_apply' => $str(),
-                    'reference_numbers' => ['type' => 'array', 'items' => ['type' => 'integer']],
                 ] : []),
             ]),
             default => throw new AiFailure('FEATURE_UNAVAILABLE', 404),
@@ -230,12 +214,8 @@ final class AiFeatureCatalog
         }
         if ($feature === self::COURSE_LESSON) {
             $options = $result['quiz']['options'];
-            foreach (['blocks' => 12, 'takeaways' => 8] as $field => $max) {
-                if (count($result[$field]) < 1 || count($result[$field]) > $max) {
-                    throw new AiFailure('INVALID_AI_RESPONSE', 503, details: ['field' => $field]);
-                }
-            }
-            if (count($options) !== 3 || count(array_unique(array_map(fn (string $option) => mb_strtolower(trim($option)), $options))) !== 3
+            if (count($result['blocks']) < 1 || count($result['blocks']) > 12 || count($result['takeaways']) < 1 || count($result['takeaways']) > 8
+                || count($options) !== 3 || count(array_unique(array_map(fn (string $option) => mb_strtolower(trim($option)), $options))) !== 3
                 || $result['quiz']['correct'] < 0 || $result['quiz']['correct'] > 2) {
                 throw new AiFailure('INVALID_AI_RESPONSE', 503, details: ['field' => 'quiz']);
             }
@@ -355,11 +335,9 @@ final class AiFeatureCatalog
                 if (is_string($check['scenario_text'] ?? null) && trim($check['scenario_text']) === '') {
                     $check['scenario_text'] = null;
                 }
-                foreach (['options', 'option_explanations'] as $map) {
-                    foreach (is_array($check[$map] ?? null) ? $check[$map] : [] as $letter => $option) {
-                        if (is_string($option) && trim($option) === '') {
-                            $check[$map][$letter] = null;
-                        }
+                foreach (is_array($check['options'] ?? null) ? $check['options'] : [] as $letter => $option) {
+                    if (is_string($option) && trim($option) === '') {
+                        $check['options'][$letter] = null;
                     }
                 }
             }

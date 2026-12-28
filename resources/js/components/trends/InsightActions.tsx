@@ -65,6 +65,6 @@ export function InsightActions({article,settings,bookmark,detail=false,top=false
     const commentLabel=<><MessageCircle size={16}/>{n} {n===1?'comment':'comments'}</>;
     const comments=settings.commentsEnabled && (detail ? <a className="pm-home-action" href="#report-comments">{commentLabel}</a> : <Link className="pm-home-action" href={applicationUrl(`${href}#report-comments`)}>{commentLabel}</Link>);
     return <><EngagementActionBar className={`pm-insight-actions${top?' is-top':''}`}>
-        {top ? <>{save}{share}<button type="button" className="pm-home-action" onClick={()=>window.print()}><Printer size={16}/>Print</button>{comments}</> : <><ReactionPicker endpoint={`${href}/reaction`} initial={article.viewerReaction} total={article.reactionCount??0} canInteract={Boolean(user)} onJoin={insightLogin} label="article"/>{comments}{!detail&&share}{save}{detail&&share}</>}
+        {top ? <>{save}{share}<button type="button" className="pm-home-action" onClick={()=>window.print()}><Printer size={16}/>Print</button>{comments}</> : <><ReactionPicker endpoint={`${href}/reaction`} initial={article.viewerReaction} total={article.reactionCount??0} canInteract={Boolean(user)} onJoin={insightLogin} label="article" showZeroCount buttonLabel="likes"/>{comments}{!detail&&share}{save}{detail&&share}</>}
     </EngagementActionBar>{bookmark.error&&<p className="pm-insight-error" role="alert">{bookmark.error}</p>}</>;
 }

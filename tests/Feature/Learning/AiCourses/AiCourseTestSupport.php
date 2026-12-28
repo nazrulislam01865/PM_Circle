@@ -83,19 +83,7 @@ trait AiCourseTestSupport
     /** @return array{lessons: list<array{title: string, module: string, outcome: string, minutes: int}>} */
     protected function outline(int $count = 4): array
     {
-        return [...$this->courseDetails(), 'lessons' => array_map(fn (int $i): array => ['title' => "Lesson $i: risk practice", 'module' => $i <= 2 ? 'Foundations' : 'Practice', 'outcome' => "Apply risk step $i", 'minutes' => 7], range(1, $count))];
-    }
-
-    /** Course page text of outline schema version 2. @return array<string, mixed> */
-    protected function courseDetails(): array
-    {
-        return [
-            'overview' => "Learn to spot risks early.\n\n### What you will practise\n- Naming causes\n- Scoring **impact**",
-            'tags' => ['Risk management', 'risk management', '#Planning'],
-            'faq' => [['question' => 'Who is this course for?', 'answer' => 'New project coordinators.'], ['question' => 'What should I know first?', 'answer' => 'Nothing special.']],
-            'module_summaries' => [['module' => 'Foundations', 'summary' => 'What a risk is.'], ['module' => 'Practice', 'summary' => 'Apply it to a register.'], ['module' => 'Core lessons', 'summary' => 'Build a first register.']],
-            'course_note' => 'The workplace examples are fictional.',
-        ];
+        return ['lessons' => array_map(fn (int $i): array => ['title' => "Lesson $i: risk practice", 'module' => $i <= 2 ? 'Foundations' : 'Practice', 'outcome' => "Apply risk step $i", 'minutes' => 7], range(1, $count))];
     }
 
     /** @return array<string, mixed> */
@@ -112,8 +100,6 @@ trait AiCourseTestSupport
             'glossary' => [['term' => 'Risk', 'meaning' => 'An uncertain event that affects objectives.'], ['term' => 'Impact', 'meaning' => 'The effect if the risk happens.']],
             'scenario' => ['question' => 'Your supplier warns of a two-week delay. Write the risk entry.', 'answer' => 'Cause: supplier capacity. Event: late delivery. Impact: launch slips two weeks.'],
             'faq' => [['question' => 'Is every issue a risk?', 'answer' => 'No. An issue has already happened.'], ['question' => 'Who owns a risk?', 'answer' => 'The person best placed to act on it.']],
-            'reading_heading' => 'Spot the risk before it spots you', 'example' => 'A Dhaka warehouse waits for one supplier.',
-            'when_to_apply' => 'Use it at the start of planning.', 'reference_numbers' => [],
         ];
     }
 
@@ -122,7 +108,7 @@ trait AiCourseTestSupport
     {
         $none = ['A' => null, 'B' => null, 'C' => null, 'D' => null];
 
-        return $this->withFeedback([
+        return [
             ['kind' => 'question', 'difficulty' => 'Easy', 'question_type' => 'single_choice', 'prompt' => 'Which part of a risk entry names why it may happen?', 'scenario_text' => null,
                 'options' => ['A' => 'Cause', 'B' => 'Owner', 'C' => 'Date', 'D' => 'Status'], 'correct_option' => 'A', 'explanation' => 'The cause explains why.'],
             ['kind' => 'scenario', 'difficulty' => 'Moderate', 'question_type' => 'multiple_choice', 'prompt' => 'Which two belong in the entry?', 'scenario_text' => 'A supplier warns of a delay.',
@@ -133,16 +119,7 @@ trait AiCourseTestSupport
                 'options' => $none, 'correct_option' => '2', 'explanation' => '0.5 × 4 = 2.'],
             ['kind' => 'question', 'difficulty' => 'Moderate', 'question_type' => 'fill_blank', 'prompt' => 'The person who acts on a risk is the risk ____.', 'scenario_text' => null,
                 'options' => $none, 'correct_option' => "owner\nrisk owner", 'explanation' => 'The owner acts on the risk.'],
-        ]);
-    }
-
-    /** Adds the lesson schema version 3 fields of a check. @return list<array<string, mixed>> */
-    protected function withFeedback(array $checks): array
-    {
-        return array_map(fn (array $check): array => $check + [
-            'option_explanations' => array_map(fn (?string $option): ?string => $option === null || $option === '' ? null : "About $option.", $check['options']),
-            'review_block' => 1,
-        ], $checks);
+        ];
     }
 
     /** One valid knowledge check in the lesson content PUT shape. @return array<string, mixed> */

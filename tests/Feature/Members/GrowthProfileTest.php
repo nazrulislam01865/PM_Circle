@@ -2,10 +2,8 @@
 
 namespace Tests\Feature\Members;
 
-use App\Models\LearningCourse;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 final class GrowthProfileTest extends TestCase
@@ -111,32 +109,6 @@ final class GrowthProfileTest extends TestCase
             ->assertInertia(fn ($p) => $p->where('isOwnProfile', true)->where('publicProfileAvailable', false)->where('publicProfileUrl', null));
         $this->actingAs($this->member())->get(route('members.show', $owner->id))->assertOk()
             ->assertInertia(fn ($p) => $p->where('isOwnProfile', false)->where('publicProfileAvailable', false)->where('publicProfileUrl', null));
-    }
-
-    public function test_learning_tab_lists_joined_courses_without_sharing_lesson_progress(): void
-    {
-        $owner = $this->member(['field_visibility' => ['learning_journey' => 'community']]);
-        $lesson = fn (string $title) => ['title' => $title, 'body' => $title.' text'];
-        foreach (['joined' => true, 'not-joined' => true, 'withdrawn' => false] as $slug => $published) {
-            LearningCourse::query()->create(['slug' => $slug, 'title' => $slug.' course', 'summary' => 'Summary', 'overview' => 'Overview',
-                'category' => 'Agile', 'level' => 'Beginner', 'minutes' => 10, 'access_tier' => 'free', 'objectives' => [], 'outline' => [],
-                'lessons' => [$lesson('One'), $lesson('Two')], 'sort_order' => 1, 'is_published' => $published]);
-        }
-        foreach (['joined', 'withdrawn'] as $slug) {
-            DB::table('learning_demo_course_enrollments')->insert(['user_id' => $owner->id, 'course_slug' => $slug, 'created_at' => now(), 'updated_at' => now()]);
-        }
-        $entry = route('profile.edit', ['view' => 'owner', 'profile_tab' => 'learning']);
-        $this->actingAs($owner)->get($entry)->assertOk()->assertInertia(fn ($p) => $p->has('learningCourses', 1)
-            ->where('learningCourses.0.slug', 'joined')->where('learningCourses.0.finished', false)->where('learningCourses.0.progress.total', 2));
-        $this->get(route('profile.edit', ['view' => 'owner']))->assertInertia(fn ($p) => $p->has('learningCourses', 1));
-        $this->get(route('profile.edit', ['view' => 'owner', 'profile_tab' => 'background']))->assertInertia(fn ($p) => $p->has('learningCourses', 0));
-
-        $public = route('members.show', ['member' => $owner->id, 'tab' => 'learning']);
-        $this->actingAs($this->member())->get($public)->assertOk()->assertInertia(fn ($p) => $p->has('learningCourses', 1)->missing('learningCourses.0.progress'));
-        auth()->logout();
-        $this->get($public)->assertOk()->assertInertia(fn ($p) => $p->has('learningCourses', 0));
-        $owner->profile()->update(['field_visibility' => ['learning_journey' => 'private']]);
-        $this->actingAs($this->member())->get($public)->assertOk()->assertInertia(fn ($p) => $p->has('learningCourses', 0));
     }
 
     public function test_owner_guest_preview_and_other_member_cannot_expand_visibility(): void

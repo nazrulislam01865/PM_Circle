@@ -11,7 +11,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\AiCourses\ApproveAiCourseRequest;
 use App\Http\Requests\Admin\AiCourses\StoreAiCourseRequest;
 use App\Http\Requests\Admin\AiCourses\UpdateAiCourseBriefRequest;
-use App\Http\Requests\Admin\AiCourses\UpdateAiCourseDetailsRequest;
 use App\Http\Requests\Admin\AiCourses\UpdateAiCourseSettingsRequest;
 use App\Models\AiCourseDraft;
 use App\Models\AiCourseSettings;
@@ -32,11 +31,6 @@ final class AiCourseDraftController extends Controller
     public function updateBrief(UpdateAiCourseBriefRequest $request, AiCourseDraft $draft, CourseBriefService $briefs): RedirectResponse
     {
         return $this->saved($briefs->update($draft, $request->validated()), 'Course brief saved.');
-    }
-
-    public function updateDetails(UpdateAiCourseDetailsRequest $request, AiCourseDraft $draft, CourseBriefService $briefs): RedirectResponse
-    {
-        return $this->saved($briefs->updateDetails($draft, $request->validated()), 'Course page details saved.');
     }
 
     public function checks(AiCourseDraft $draft, CourseStructureCheck $checks): RedirectResponse

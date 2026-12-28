@@ -86,7 +86,7 @@ export function PostCard({
                     <PostAuthorLink href={authorHref} name={post.author.name} avatar unavailable={authorUnavailable}><Avatar name={post.author.name} src={post.author.profile?.avatar_path} size={40} /></PostAuthorLink>
                     <div className="pm-author-meta">
                         <strong><PostAuthorLink href={authorHref} name={post.author.name} unavailable={authorUnavailable}>{post.author.name}</PostAuthorLink></strong>
-                        <small>{useCommunityAppearance ? communityPostByline(post) : <>Posted {formattedDate}{categoryLabel && <> · <span className="pm-post-category-inline">{categoryLabel}</span></>}{post.visibility === 'only_me' && <> · <span>Only me</span></>}</>}</small>
+                        <small>{useCommunityAppearance ? communityPostByline(post) : <>Posted {formattedDate}{categoryLabel && <> · <span className="pm-post-category-inline">{categoryLabel}</span></>}</>}</small>
                     </div>
                 </div>
                 {(!isGuest || !post.viewer_hidden) && <PostActionMenu post={{ id: post.id, body: post.body, image_path: post.image_path, topic: post.topic, is_anonymous: post.is_anonymous, visibility: post.visibility }} isOwner={Boolean(post.viewer_is_author)} muted={Boolean(post.viewer_muted)} hidden={Boolean(post.viewer_hidden)} authorName={post.author.name} mobileOnly={isGuest} canInteract={!isGuest} onJoin={onJoin} secondary={post.viewer_hidden ? undefined : secondary} readHref={mode === 'feed' ? `/posts/${post.id}` : undefined}
@@ -118,7 +118,7 @@ export function PostCard({
             <footer className="pm-card-action-bar">
                 {post.viewer_hidden ? <span className="pm-post-hidden-hint">Hidden post · Use the post menu to unhide before interacting.</span> : <PostEngagementActions postId={post.id} initial={post.viewer_reaction}
                     total={post.reactions_count ?? post.likes_count ?? 0} breakdown={post.reaction_breakdown} version={post.engagement_version} comments={post.comments_count}
-                    canInteract={!isGuest} onJoin={onJoin} onReactionChange={onReactionChange} onCommentAdded={onCommentAdded} showSave secondary={secondary} shareable={post.visibility !== 'only_me'} inlineComments={mode === 'feed' && !post.comments_closed} />}
+                    canInteract={!isGuest} onJoin={onJoin} onReactionChange={onReactionChange} onCommentAdded={onCommentAdded} showSave secondary={secondary} inlineComments={mode === 'feed' && !post.comments_closed} />}
                 {isGuest && mode === 'feed' && <Link href={applicationUrl(`/posts/${post.id}`)} className="pm-read-discussion-link">Read discussion →</Link>}
             </footer>
         </article>

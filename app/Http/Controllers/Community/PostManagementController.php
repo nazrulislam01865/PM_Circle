@@ -29,7 +29,6 @@ final class PostManagementController extends Controller
         abort_unless($post->status === 'published' && (
             $post->visibility === 'public'
             || ($post->visibility === 'members' && $request->user()?->onboarding_step >= 3)
-            || ($post->visibility === Post::ONLY_ME && $request->user()?->id === $post->author_id)
         ), 404);
     }
 
@@ -52,9 +51,9 @@ final class PostManagementController extends Controller
         $oldImage = $post->getRawOriginal('image_path');
         $newImage = null;
         $manualReview = (bool) $post->is_anonymous;
-        $disk = ($manualReview || Post::hasPrivateMedia($post->visibility)) ? 'local' : 'public';
+        $disk = ($manualReview || $post->visibility === 'members') ? 'local' : 'public';
         if ($request->hasFile('image')) {
-            $newImage = $request->file('image')->store($manualReview ? 'post-check-images' : (Post::hasPrivateMedia($post->visibility) ? 'post-images-private' : 'post-images'), $disk);
+            $newImage = $request->file('image')->store($manualReview ? 'post-check-images' : ($post->visibility === 'members' ? 'post-images-private' : 'post-images'), $disk);
             abort_unless($newImage, 422, 'Unable to save the uploaded image.');
         }
 
@@ -64,7 +63,7 @@ final class PostManagementController extends Controller
             if (array_key_exists('growth_topic', $data) && ($post->tags[0]??null) !== $data['growth_topic']) $post->tags=$data['growth_topic']?[$data['growth_topic']]:[];
             $post->body = trim((string) ($data['body'] ?? ''));
             if ($newImage) {
-                $post->image_path = $manualReview ? '/posts/'.$post->id.'/check-media/'.basename($newImage) : (Post::hasPrivateMedia($post->visibility) ? '/posts/'.$post->id.'/media/'.basename($newImage) : '/post-media/'.basename($newImage));
+                $post->image_path = $manualReview ? '/posts/'.$post->id.'/check-media/'.basename($newImage) : ($post->visibility === 'members' ? '/posts/'.$post->id.'/media/'.basename($newImage) : '/post-media/'.basename($newImage));
             } elseif ($request->boolean('remove_image')) {
                 $post->image_path = null;
             }

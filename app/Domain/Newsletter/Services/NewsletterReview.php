@@ -217,6 +217,13 @@ final class NewsletterReview
         if ($row->status !== 'published' && in_array($issue->cover_status, ['failed', 'unknown'], true)) {
             $blocking[] = 'The hero visual is missing. Regenerate it or use the fallback cover first.';
         }
+        // AI-authored issues in the required-visual mode may only be manually
+        // released without a real body visual after an explicit editorial override.
+        // Historical published articles and truly manual records are not rewritten.
+        if ($row->status !== 'published' && $row->run_id !== null && $settings['visuals'] === 'always'
+            && ! NewsletterCallout::hasRenderableVisual($issue->body_markdown)) {
+            $warnings[] = 'No usable body visual is present. Add an appropriate visual or explicitly confirm this editorial exception.';
+        }
         if ($issue->confidence < $settings['confidence']) {
             $warnings[] = "Confidence $issue->confidence% is below the $settings[confidence]% gate.";
         }

@@ -151,7 +151,7 @@ final class NewsletterFlowDiagram
     }
 
     /** @param list<string> $steps */
-    private static function render(\DOMDocument $dom, array $steps, bool $column, string $label): \DOMElement
+    public static function render(\DOMDocument $dom, array $steps, bool $column, string $label): \DOMElement
     {
         $figure = $dom->createElement('figure');
         $figure->setAttribute('class', self::CLASS_NAME.' is-steps-'.count($steps).($column ? ' is-column' : ''));

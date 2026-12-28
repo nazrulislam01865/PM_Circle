@@ -357,12 +357,3 @@
     .pm-browse-course-footer .pm-browse-course-access { flex: 1 1 100%; }
     .pm-guide-public-shell .pm-browse-course-footer .pm-browse-course-details { flex: 1 1 100%; margin-inline-start: 0; }
 }
-
-/* Long category names wrap onto their own line instead of being cut off. */
-.pm-browse-course-card .pm-browse-course-tags { flex-wrap: wrap; height: auto; max-height: none; overflow: visible; }
-.pm-browse-course-card .pm-browse-course-tag.is-category { white-space: normal; overflow: visible; max-width: 100%; }
-/* A course without a cover shows a book mark instead of an empty block. */
-.pm-browse-course-cover .pm-learn-v3-course-image:empty { display: grid; place-items: center; background: var(--pm-guide-pale); }
-.pm-browse-course-cover .pm-learn-v3-course-image:empty::before { content: ""; width: 56px; height: 56px; background: var(--pm-guide-blue); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z'/%3E%3C/svg%3E") center / contain no-repeat; }
-@media (max-width: 560px) { .pm-browse-course-cover .pm-learn-v3-course-image:empty { aspect-ratio: 16 / 7; } }
-.pm-learn-v3 .co-ai-note { margin: 0 0 var(--s4); padding: 10px 14px; border-radius: 10px; background: var(--pm-guide-pale); }

@@ -256,7 +256,7 @@ final class NewsletterPipeline
             }
             $draft = $response['result'];
             $problems = $this->problems($draft, $settings, $memory, $plan);
-            // Missing tags or a malformed chart may merit a rewrite. A story without visuals is complete.
+            // Missing tags or malformed visuals may merit a bounded rewrite. Missing visuals alone use the safe fallback below.
             $missing = self::enrichment($draft, $settings);
             $fixes = [...$problems, ...$missing];
             $this->stage('Stage 2: write', $fixes ? 'Draft needs changes: '.implode(' ', $fixes) : 'Article written and checked.', $response['tokens'], (bool) $fixes);
@@ -266,6 +266,19 @@ final class NewsletterPipeline
         }
         if ($missing) {
             $this->stage('Enrichment', 'Kept without: '.implode(' ', $missing).' Tags and references fall back to the topic when missing.', null, true);
+        }
+        // Default visual policy: no extra paid call just because a valid draft has
+        // no visual. Retain the actual article, add a trusted qualitative roadmap
+        // from the existing text, or flag it for review if no safe visual is possible.
+        if ($settings['visuals'] === 'always' && ! NewsletterCallout::hasRenderableVisual($draft['body_markdown'])) {
+            $enriched = $problems === [] ? NewsletterCallout::ensureVisual($draft, $plan['sources']) : null;
+            if ($enriched !== null) {
+                $draft['body_markdown'] = $enriched;
+                $this->stage('Article visuals', 'The writer returned no body visual. Added a qualitative visual using the article’s own text.');
+            } else {
+                $problems[] = 'No usable body visual was returned. Add a relevant table, diagram, chart or checklist before release.';
+                $this->stage('Article visuals', 'No safe visual was available. Sent to editorial review.', null, true);
+            }
         }
         // Remaining problems never discard a paid draft; a person decides.
         $reasons = [...$plan['reasons'], ...$problems];
@@ -340,6 +353,9 @@ final class NewsletterPipeline
         // An SVG namespace declaration is not a link; anything else that looks like one is.
         if (preg_match('~https?://|www\.|!\[~i', preg_replace('~\sxmlns(?::\w+)?="[^"]*"~i', '', $draft['body_markdown']) ?? '')) {
             $problems[] = 'Remove links and images from the body.';
+        }
+        if ($settings['visuals'] !== 'off' && NewsletterCallout::malformedVisuals($draft['body_markdown'])) {
+            $problems[] = 'A structured visual did not render. Follow the exact Markdown marker format and valid row limits.';
         }
         if ($reason = NewsletterCallout::visualProblem($draft['body_markdown'], $plan['sources'], $settings['visuals'])) {
             $problems[] = $reason;

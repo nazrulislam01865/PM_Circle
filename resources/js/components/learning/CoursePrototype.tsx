@@ -14,21 +14,24 @@ export function CourseSurface({children, compactMemberIntro = false}: {children:
 export function CourseIntro({title,description}:{title:string;description:string}) {
     return <header className="intro"><h1>{title}</h1><p>{description}</p></header>;
 }
-export function CourseLink({to,children,kind='link',current,keepScroll}:{to:string;children:ReactNode;kind?:string;current?:boolean;keepScroll?:boolean}) {
-    return <Link href={applicationUrl(to)} preserveScroll={keepScroll} className={kind} aria-current={current?'page':undefined}>{children}</Link>;
+export function CourseLink({to,children,kind='link',current}:{to:string;children:ReactNode;kind?:string;current?:boolean}) {
+    return <Link href={applicationUrl(to)} className={kind} aria-current={current?'page':undefined}>{children}</Link>;
 }
 export function CourseNav({root,active}:{root:string;active?:'catalog'|'learning'|'notes'}) {
-    return <nav className="co-nav" aria-label="Courses">{([['catalog',root,'Explore courses'],['learning',root+'/my-learning','My Learning'],['notes',root+'/my-learning?view=notes','Highlights & notes']] as const).map(([key,to,label])=><CourseLink key={key} to={to} kind={key===active?'active':''} current={key===active} keepScroll>{label}</CourseLink>)}</nav>;
+    return <nav className="co-nav" aria-label="Courses">{([['catalog',root,'Explore courses'],['learning',root+'/my-learning','My Learning'],['notes',root+'/my-learning?view=notes','Highlights & notes']] as const).map(([key,to,label])=><CourseLink key={key} to={to} kind={key===active?'active':''} current={key===active}>{label}</CourseLink>)}</nav>;
 }
 export function LibraryTabs({root,active}:{root:string;active:'progress'|'saved'|'done'|'notes'}) {
-    return <nav className="co-nav co-library-tabs" aria-label="Learning library">{([['progress',root+'/my-learning','In progress'],['saved','/saved-courses','Saved courses'],['done',root+'/my-learning?view=done','Completed'],['notes',root+'/my-learning?view=notes','Highlights & notes']] as const).map(([key,to,label])=><CourseLink key={key} to={to} kind={key===active?'active':''} current={key===active} keepScroll>{label}</CourseLink>)}</nav>;
+    return <nav className="co-nav co-library-tabs" aria-label="Learning library">{([['progress',root+'/my-learning','In progress'],['saved','/saved-courses','Saved courses'],['done',root+'/my-learning?view=done','Completed'],['notes',root+'/my-learning?view=notes','Highlights & notes']] as const).map(([key,to,label])=><CourseLink key={key} to={to} kind={key===active?'active':''} current={key===active}>{label}</CourseLink>)}</nav>;
 }
 export const tierLabel=(tier:string)=>tier==='free'?'Free':tier==='pro'?'Pro':tier==='plus'?'Plus':'Paid';
 export function durationLabel(m:number) { return m<1?'':m<60?tr('{0} min',[m]):tr('{0} hr',[Math.floor(m/60)])+(m%60?' '+tr('{0} min',[m%60]):''); }
 export function CourseArt({src,fallbackIcon,hero=false,topic,tier}:{src?:string|null;fallbackIcon?:string;hero?:boolean;topic:string;tier:DemoCourseData['accessTier']}) {
+    if (src) {
+        return <div className={'co-ref-art'+(hero?' is-hero':'')} aria-hidden="true"><BookOpen/><CourseCoverImage src={src} lazy={!hero}/></div>;
+    }
     const icon = fallbackIcon ? <img src={applicationUrl(fallbackIcon)} alt="" className="ico" style={{objectFit:'contain'}}/> : <BookOpen className="ico"/>;
-    // The 16:9 space is always kept: the cover sits over the placeholder, which shows when there is none or it fails to load.
-    return <div className={'co-cover '+(tier==='free'?'mint':'violet')+(hero?' is-hero':'')} aria-hidden="true">{icon}<span>{topic}</span><CourseCoverImage src={src} lazy={!hero}/></div>;
+    if (hero) return <div className="co-course-icon" aria-hidden="true">{icon}</div>;
+    return <div className={'co-art '+(tier==='free'?'mint':'violet')} aria-hidden="true">{icon}<span>{topic}</span></div>;
 }
 type TileData=Pick<DemoCourseData,'title'|'summary'|'level'|'accessTier'|'coverUrl'|'minutes'|'lessonCount'|'category'>;
 export function CourseTile({course,to,action,actionTo=to,extra,progress,library=false,fallbackCover,fallbackIcon}:{course:TileData;fallbackCover?:string;fallbackIcon?:string;to:string;action:string;actionTo?:string;extra?:ReactNode;library?:boolean;progress?:{percent:number;completed:number;total:number}}) {

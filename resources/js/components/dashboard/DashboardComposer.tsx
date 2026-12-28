@@ -2,15 +2,12 @@ import { usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { DashboardAvatar } from '@/components/dashboard/DashboardAvatar';
 import { PostComposerCard } from '@/components/community/PostComposerCard';
-import { PostComposerDialog, type PostDraft } from '@/components/community/PostComposerDialog';
+import { PostComposerDialog } from '@/components/community/PostComposerDialog';
 import type { PostComposerTopic } from '@/components/community/postComposerTypes';
 import type { DashboardPlan } from '@/types/dashboard';
 
-/** The card's quick choices open the matching Community post type. Sent to the server, so i18n-skip. */
-const startingType: Record<PostComposerTopic, string> = { 'From my project': 'General Post', 'Ask the community': 'Question', Poll: 'Poll' };
-
 /** Connect the shared composer card to the member identity and post editor. */
-export function DashboardComposer({ name, plan, demo, blockedUntil = null, formats = [], topics = [], drafts = [] }: { drafts?: PostDraft[]; formats?: string[]; topics?: string[]; name: string; plan: DashboardPlan; demo: boolean; blockedUntil?: string | null }) {
+export function DashboardComposer({ name, plan, demo, blockedUntil = null, returnTo = 'dashboard' }: { name: string; plan: DashboardPlan; demo: boolean; blockedUntil?: string | null; returnTo?: 'dashboard' | 'community' }) {
     const blocked = Boolean(blockedUntil && new Date(blockedUntil).getTime() > Date.now());
     const { auth } = usePage<{ auth?: { user?: { avatar_path?: string | null } | null } }>().props;
     const [open, setOpen] = useState(false);
@@ -25,8 +22,7 @@ export function DashboardComposer({ name, plan, demo, blockedUntil = null, forma
             selectedTopic={topic}
             disabled={blocked}
             onCompose={compose}
-            showSend
         />
-        <PostComposerDialog open={open && !blocked} onClose={() => setOpen(false)} plan={plan} initialType={startingType[topic]} formats={formats} topics={topics} drafts={drafts}/>
+        <PostComposerDialog open={open && !blocked} onClose={() => setOpen(false)} plan={plan} initialTopic={topic} returnTo={returnTo}/>
     </>;
 }

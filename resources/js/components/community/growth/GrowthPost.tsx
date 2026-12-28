@@ -1,11 +1,10 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { Bookmark, MessageCircle, Share2 } from 'lucide-react';
 import { useEffect, useState, type ComponentProps } from 'react';
 import { applicationUrl } from '@/lib/application-url';
 import { Avatar } from '@/components/pm/Avatar';
 import { useGrowthPostSecondaryActions } from '../useGrowthPostSecondaryActions';
 import { GrowthPostActionMenu } from '../GrowthPostActionMenu';
-import { GrowthEdit } from './GrowthCompose';
 import { PostContent } from '../PostContent';
 import { PostEngagementActions } from '../PostEngagementActions';
 import { PostPoll } from '../PostPoll';
@@ -33,7 +32,6 @@ export function GrowthFollow({post, canInteract, onJoin}: {post: GrowthPostPrevi
 export function GrowthPost(props: Omit<ComponentProps<typeof PostCard>, 'post'> & { post: GrowthPostPreview }) {
     const {post,isGuest=true,onJoin=()=>{},mode='feed'}=props;
     const [state,setState]=useState({reaction:post.viewer_reaction,counts:post.reaction_breakdown??{},saved:Boolean(post.viewer_saved)});
-    const [editing,setEditing]=useState(false);
     const [busy,setBusy]=useState(false),[error,setError]=useState('');
     useEffect(()=>{setState({reaction:post.viewer_reaction,counts:post.reaction_breakdown??{},saved:Boolean(post.viewer_saved)});},[post.id,post.viewer_reaction,post.reaction_breakdown,post.viewer_saved]);
     const secondary=useGrowthPostSecondaryActions({publicShare:post.visibility!=='members',postId:post.id,canInteract:!isGuest,onJoin,saved:state.saved,onSavedChange:v=>{setState(s=>({...s,saved:v}));props.onSavedChange?.(v);}});
@@ -45,7 +43,7 @@ export function GrowthPost(props: Omit<ComponentProps<typeof PostCard>, 'post'> 
     return <article className={`card post${mode==='feed'?' pm-community-feed-card':''}`}>
         <div className="between"><div className="author row"><PostAuthorLink href={href} name={post.author.name} avatar unavailable={unavailable}><Avatar src={post.author.profile?.avatar_path} name={post.author.name} disableDemoFallback/></PostAuthorLink>
         <div><strong><PostAuthorLink href={href} unavailable={unavailable} name={post.author.name}>{post.author.name}</PostAuthorLink></strong><div className="small">{communityPostByline(post)}</div></div></div>
-        <div className="row"><GrowthFollow post={post} canInteract={!isGuest} onJoin={onJoin}/><GrowthPostActionMenu onGrowthEdit={()=>setEditing(true)} commentControl={{closed,busy,run:()=>void toggleComments()}} post={post} isOwner={Boolean(auth?.user && post.viewer_is_author)} authorName={post.author.name} canInteract={!isGuest} onJoin={onJoin} muted={Boolean(post.viewer_muted)} hidden={Boolean(post.viewer_hidden)} secondary={secondary} onRemoved={props.onRemoved} onUpdated={props.onUpdated} onMuteChange={props.onMuteChange} onHiddenChange={props.onHiddenChange}/></div></div>
+        <div className="row"><GrowthFollow post={post} canInteract={!isGuest} onJoin={onJoin}/><GrowthPostActionMenu commentControl={{closed,busy,run:()=>void toggleComments()}} post={post} isOwner={Boolean(auth?.user && post.viewer_is_author)} authorName={post.author.name} canInteract={!isGuest} onJoin={onJoin} muted={Boolean(post.viewer_muted)} hidden={Boolean(post.viewer_hidden)} secondary={secondary} onRemoved={props.onRemoved} onUpdated={props.onUpdated} onMuteChange={props.onMuteChange} onHiddenChange={props.onHiddenChange}/></div></div>
         {!!post.tags?.length && <div className="chiprow gc-post-tags">{post.tags.map(tag=><span key={tag} className="tag ink">{tag}</span>)}</div>}
         {post.title && (mode==='detail'?<h3>{post.title}</h3>:<h3>{post.viewer_hidden?post.title:<Link href={url(postUrl)}>{post.title}</Link>}</h3>)}
         <div className="gc-body">{mode==='detail'||post.viewer_hidden?<PostContent body={post.body} image={post.image_path}/>:<Link href={url(postUrl)}><PostContent body={post.body} image={post.image_path}/></Link>}</div>
@@ -54,7 +52,7 @@ export function GrowthPost(props: Omit<ComponentProps<typeof PostCard>, 'post'> 
         {!post.viewer_hidden && !isGuest && mode === 'feed' && <PostEngagementActions
             postId={post.id} initial={post.viewer_reaction} total={post.reactions_count ?? post.likes_count ?? 0}
             version={post.engagement_version} breakdown={post.reaction_breakdown} comments={post.comments_count}
-            canInteract onJoin={onJoin} showSave secondary={secondary} inlineComments={!closed}
+            canInteract onJoin={onJoin} showSave secondary={secondary} shareable={post.visibility !== 'only_me'} inlineComments={!closed}
             onReactionChange={props.onReactionChange} onCommentAdded={props.onCommentAdded}/>}
         {!post.viewer_hidden && (isGuest || mode !== 'feed') && <div className="postactions">
           <ReactionPicker key={post.id} endpoint={postUrl+'/reactions'} initial={state.reaction}
@@ -66,9 +64,8 @@ export function GrowthPost(props: Omit<ComponentProps<typeof PostCard>, 'post'> 
                   props.onReactionChange?.(reaction,count,counts,version);
               }}/>
           <Link href={url(postUrl+'#post-comments')} aria-label={post.comments_count+' comments'}><MessageCircle/>{post.comments_count}</Link>
-          <button aria-pressed={state.saved} className={state.saved?'on':''} disabled={secondary.saveBusy} onClick={()=>void secondary.toggleSave()}><Bookmark/><span className="pm-action-label">{state.saved?'Saved':'Save'}</span></button><button onClick={()=>void secondary.share()}><Share2/><span className="pm-action-label">{secondary.copied?'Copied':'Share'}</span></button>
+          <button aria-pressed={state.saved} className={state.saved?'on':''} disabled={secondary.saveBusy} onClick={()=>void secondary.toggleSave()}><Bookmark/><span className="pm-action-label">{state.saved?'Saved':'Save'}</span></button>{post.visibility!=='only_me'&&<button onClick={()=>void secondary.share()}><Share2/><span className="pm-action-label">{secondary.copied?'Copied':'Share'}</span></button>}
         </div>}
-        {editing&&<GrowthEdit post={post} close={()=>setEditing(false)} updated={value=>{props.onUpdated?.(value);if(!props.onUpdated)router.reload();}}/>}
         {(error||secondary.saveError||secondary.error)&&<p role="alert">{error||secondary.saveError||secondary.error}</p>}
     </article>;
 }

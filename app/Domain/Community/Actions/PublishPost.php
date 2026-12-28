@@ -46,7 +46,7 @@ class PublishPost
                     'image_path' => $file ? '/posts/'.$post->id.'/check-media/'.basename($file) : null,
                 ]);
                 if ($file && $post->status === 'published') {
-                    $disk = $post->visibility === 'members' ? 'local' : 'public';
+                    $disk = Post::hasPrivateMedia($post->visibility) ? 'local' : 'public';
                     $target = ($disk === 'local' ? 'post-images-private/' : 'post-images/').basename($file);
                     if (! Storage::disk($disk)->put($target, Storage::disk('local')->get($file))) throw new RuntimeException('The post image could not be stored.');
                     $post->image_path = $disk === 'local' ? '/posts/'.$post->id.'/media/'.basename($file) : '/post-media/'.basename($file);
@@ -68,6 +68,7 @@ class PublishPost
 
     private function announce(User $user, Post $post): void
     {
+        if ($post->visibility === Post::ONLY_ME) return;
         if (\App\Domain\Notifications\ActivityPreferences::topicEnabled($user->account_preferences ?? [], 'communityNotify')) {
             DB::afterCommit(static fn () => app(\App\Domain\Notifications\ActivityNotifier::class)->forOwnPublishedPost($post));
         }
@@ -82,7 +83,7 @@ class PublishPost
         $image = $data['image'] ?? null;
         $storedPath = null;
         if ($image instanceof UploadedFile) {
-            $private = ($data['visibility'] ?? 'public') === 'members';
+            $private = Post::hasPrivateMedia($data['visibility'] ?? 'public');
             $storedPath = $image->store($held ? 'post-check-images' : ($private ? 'post-images-private' : 'post-images'), ($held || $private) ? 'local' : 'public');
             if (! is_string($storedPath) || $storedPath === '') {
                 throw new RuntimeException('The post image could not be stored.');
@@ -97,7 +98,7 @@ class PublishPost
                     'title' => $data['title'] ?? null,
                     'tags' => isset($data['growth_topic']) ? [$data['growth_topic']] : null,
                     'is_anonymous' => (bool) ($data['is_anonymous'] ?? false),
-                    'image_path' => $storedPath && ! $held && ($data['visibility'] ?? 'public') !== 'members' ? '/post-media/'.basename($storedPath) : null,
+                    'image_path' => $storedPath && ! $held && ! Post::hasPrivateMedia($data['visibility'] ?? 'public') ? '/post-media/'.basename($storedPath) : null,
                     'visibility' => $data['visibility'] ?? 'public',
                     'status' => $draft ? 'draft' : ($anonymous ? 'pending_review' : 'published'),
                     'published_at' => $held ? null : now(),
@@ -106,7 +107,7 @@ class PublishPost
                 if ($storedPath && $held) {
                     $post->image_path = '/posts/'.$post->id.'/check-media/'.basename($storedPath);
                     $post->save();
-                } elseif ($storedPath && $post->visibility === 'members') {
+                } elseif ($storedPath && Post::hasPrivateMedia($post->visibility)) {
                     $post->image_path = '/posts/'.$post->id.'/media/'.basename($storedPath);
                     $post->save();
                 }
@@ -118,7 +119,7 @@ class PublishPost
                     }
                 }
                 if ($storedPath && ! $held) {
-                    $disk = $post->visibility === 'members' ? 'local' : 'public';
+                    $disk = Post::hasPrivateMedia($post->visibility) ? 'local' : 'public';
                     DB::afterCommit(static fn () => app(CommunityImageVariants::class)->queue($disk, $storedPath));
                 }
                 if ($post->status === 'published') $this->announce($user, $post);
@@ -126,7 +127,7 @@ class PublishPost
             });
         } catch (Throwable $exception) {
             if ($storedPath) {
-                Storage::disk(($held || ($data['visibility'] ?? 'public') === 'members') ? 'local' : 'public')->delete($storedPath);
+                Storage::disk(($held || Post::hasPrivateMedia($data['visibility'] ?? 'public')) ? 'local' : 'public')->delete($storedPath);
             }
 
             throw $exception;

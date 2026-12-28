@@ -13,6 +13,15 @@ class Post extends Model
 {
     use SoftDeletes;
 
+    /** Audience for a post that only its author can open. */
+    public const ONLY_ME = 'only_me';
+
+    /** Attachments for these audiences stay on the private disk. */
+    public static function hasPrivateMedia(?string $visibility): bool
+    {
+        return in_array($visibility, ['members', self::ONLY_ME], true);
+    }
+
     protected $fillable = [
         'author_id',
         'title',
@@ -50,6 +59,12 @@ class Post extends Model
 
     protected static function booted(): void
     {
+        // Every Eloquent read hides "Only me" posts from everyone but the author, administrators included.
+        static::addGlobalScope('onlyMe', function (Builder $query): void {
+            $query->where(fn (Builder $allowed) => $allowed->where('posts.visibility', '!=', self::ONLY_ME)
+                ->orWhere('posts.author_id', auth()->id() ?? 0));
+        });
+
         static::created(function (self $post): void {
             \App\Domain\Community\Services\EngagementStats::ensureRow($post->id);
         });
@@ -72,6 +87,13 @@ class Post extends Model
             \App\Domain\Community\Services\EngagementStats::lockPost($this->id);
             return parent::delete();
         });
+    }
+
+    /** The member's own saved drafts for the post form. */
+    public static function draftsFor(int $userId): \Illuminate\Database\Eloquent\Collection
+    {
+        return self::query()->where('author_id', $userId)->where('status', 'draft')->latest('updated_at')->limit(30)
+            ->get(['id', 'title', 'body', 'topic', 'tags', 'is_anonymous', 'visibility', 'image_path', 'updated_at']);
     }
 
     /** Mask author details before serializing anonymous public posts. */
@@ -110,7 +132,8 @@ class Post extends Model
         $query->notReportedBy($viewerId)->where('posts.status', 'published')
             ->where(function (Builder $visible) use ($viewerId): void {
                 $visible->where('posts.visibility', 'public');
-                if ($viewerId) $visible->orWhere('posts.visibility', 'members');
+                if ($viewerId) $visible->orWhere('posts.visibility', 'members')
+                    ->orWhere(fn (Builder $own) => $own->where('posts.visibility', self::ONLY_ME)->where('posts.author_id', $viewerId));
             });
         if ($viewerId && $tab === 'hidden') {
             return $query->whereExists(fn ($hidden) => $hidden->selectRaw('1')

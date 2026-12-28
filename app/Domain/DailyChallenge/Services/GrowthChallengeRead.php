@@ -6,17 +6,19 @@ use App\Domain\Billing\Queries\ModuleAccess;
 use App\Models\Scenario;
 use App\Models\ScenarioResponse;
 use App\Models\User;
-use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 final class GrowthChallengeRead
 {
-    /** One query for the visible week, independent of library filters and pagination. */
+    /** How many earlier months the calendar can show. */
+    public const PAST_MONTHS = 5;
+
+    /** One query for the calendar (earlier months plus the current one), independent of library filters and pagination. */
     public static function week(?int $viewerId = null): array
     {
         $today = now('Asia/Dhaka')->startOfDay();
-        $start = $today->copy()->startOfWeek(CarbonInterface::SUNDAY);
-        $end = $start->copy()->addDays(7);
+        $start = $today->copy()->startOfMonth()->subMonths(self::PAST_MONTHS);
+        $end = $today->copy()->startOfMonth()->addMonth();
         $rows = Scenario::query()->select(['id', 'slug', 'daily_slot', 'published_at'])
             ->when($viewerId, fn ($q) => $q->withExists(['responses as completed' => fn ($r) => $r->whereNull('parent_id')->where('user_id', $viewerId)]))
             ->whereIn('status', ['published', 'closed'])->where('published_at', '<=', now())
@@ -26,8 +28,7 @@ final class GrowthChallengeRead
             ->latest('published_at')->orderByDesc('id')->get()
             ->groupBy(fn ($s) => $s->daily_slot ?: $s->published_at->setTimezone('Asia/Dhaka')->toDateString());
         $week = [];
-        for ($i = 0; $i < 7; $i++) {
-            $day = $start->copy()->addDays($i);
+        for ($day = $start->copy(); $day->lt($end); $day = $day->copy()->addDay()) {
             $scenario = $rows->get($day->toDateString())?->first();
             $week[] = ['date' => $day->toDateString(), 'weekday' => $day->format('D'), 'number' => $day->day,
                 'today' => $day->equalTo($today), 'slug' => $scenario?->slug, 'completed' => (bool) $scenario?->completed];

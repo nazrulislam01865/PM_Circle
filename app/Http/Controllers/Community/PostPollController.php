@@ -15,6 +15,7 @@ final class PostPollController extends Controller
     {
         abort_unless($post->topic === 'Poll' && $post->status === 'published' && (
             $post->visibility === 'public' || $post->visibility === 'members'
+            || ($post->visibility === Post::ONLY_ME && $post->author_id === $request->user()->id)
         ), 404);
         $data = $request->validate([
             'option_id' => ['required', 'integer', Rule::exists('post_poll_options', 'id')->where('post_id', $post->id)],

@@ -3,7 +3,7 @@ import { employmentTypes } from './profileResumeFields';
 import { ResumePeriodField } from './ResumePeriodField';
 import { ResumeRewriteActions } from './ResumeRewriteActions';
 import { FormField } from '@/components/pm/FormField';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { ResumeIconButton } from './ResumeIconButton';
 
@@ -21,11 +21,23 @@ export function ResumeRepeatableSection({ section, hiddenFields = [], rows, onCh
     onSuggest?: (index: number, field: ResumeLongField, label: string, text: string, tailor?: boolean) => void;
     renderSuggestion?: (index: number, field: ResumeLongField) => ReactNode;
 }) {
-    const experienceOrder = ['subtitle','title','employment_type','period','location','description','technical','soft'];
+    // Adding or removing an entry moves focus with it, so keyboard users are not sent back to the top of the page.
+    const list = useRef<HTMLDivElement>(null);
+    const focusEntry = useRef<number|null>(null);
+    useEffect(()=>{
+        if (focusEntry.current===null) return;
+        const entry = list.current?.querySelectorAll('.pm-resume-entry-editor')[focusEntry.current];
+        const target = entry?.querySelector<HTMLElement>('input,textarea,[role="combobox"]') ?? list.current?.querySelector<HTMLElement>('.pm-resume-add');
+        focusEntry.current = null;
+        target?.focus();
+    },[rows.length]);
+    const remove = (index:number)=>{ focusEntry.current = Math.min(index,rows.length-2); if (focusEntry.current<0) focusEntry.current = 0; onChange(rows.filter((_,i)=>i!==index)); };
+    const add = ()=>{ focusEntry.current = rows.length; onChange([...rows,{}]); };
+    const experienceOrder = ['subtitle','title','employment_type','location','period','description','technical','soft'];
     const fields = (section.id === 'experience' ? [...section.fields].sort((a,b)=>experienceOrder.indexOf(a[0])-experienceOrder.indexOf(b[0])) : section.fields).filter(([key])=>!hiddenFields.includes(key));
-    return <>
+    return <div ref={list} className="pm-resume-entry-list">
         {rows.map((row,index)=><div key={index} className="pm-resume-entry-editor">
-            <div className="pm-resume-builder-row"><strong>{section.title} {index+1}</strong><ResumeIconButton className="pm-resume-remove-entry" disabled={disabled} onClick={()=>onChange(rows.filter((_,i)=>i!==index))} label={`Remove ${section.title} entry ${index+1}`}><Trash2 aria-hidden="true"/></ResumeIconButton></div>
+            <div className="pm-resume-builder-row"><strong>{section.title} {index+1}</strong><ResumeIconButton className="pm-resume-remove-entry" disabled={disabled} onClick={()=>remove(index)} label={`Remove ${section.title} entry ${index+1}`}><Trash2 aria-hidden="true"/></ResumeIconButton></div>
             <div className="pm-resume-field-grid">{fields.map(([key,label])=>{
                 const id=`resume-${section.id}-${index}-${key}`;
                 const error=errors[`document.${section.id}.${index}.${key}`];
@@ -37,7 +49,7 @@ export function ResumeRepeatableSection({ section, hiddenFields = [], rows, onCh
                 const datePeriod=key==='period'&&(section.id==='experience'||section.id==='education');
                 const suggestion=multiline?renderSuggestion?.(index,key as ResumeLongField):null;
                 const choices=key==='employment_type'?[...new Set([...employmentTypes,...(value?[value]:[])])]:[];
-                return <div className={multiline||datePeriod||(section.id==='experience'&&key==='location')?'pm-resume-field-wide':undefined} key={key}>
+                return <div className={multiline||datePeriod||(section.id==='education'&&key==='subtitle')?'pm-resume-field-wide':undefined} key={key}>
                     <FormField label={label} htmlFor={id} error={error} labelActions={aiActions}>
                         {multiline?(suggestion?<div id={id} role="group" aria-label={label}>{suggestion}</div>:<textarea id={id} className="pm-textarea" rows={4} maxLength={4000} disabled={disabled} value={value} aria-invalid={!!error} onChange={e=>update(e.target.value)}/>)
                         :key==='employment_type'?<PMDropdown id={id} value={value} onValueChange={update} options={choices.map(v=>({value:v,label:v}))} placeholder="Select employment type" disabled={disabled} invalid={!!error}/>
@@ -47,6 +59,6 @@ export function ResumeRepeatableSection({ section, hiddenFields = [], rows, onCh
                 </div>;
             })}</div>
         </div>)}
-        <button type="button" className="pm-button pm-button-outline pm-resume-add" disabled={disabled||rows.length>=20} onClick={()=>onChange([...rows,{}])}><Plus aria-hidden="true"/> {section.id==='experience'?'Add experience':`Add ${section.title.toLowerCase()} entry`}</button>
-    </>;
+        <button type="button" className="pm-button pm-button-outline pm-resume-add" disabled={disabled||rows.length>=20} onClick={add}><Plus aria-hidden="true"/> {section.id==='experience'?'Add experience':`Add ${section.title.toLowerCase()} entry`}</button>
+    </div>;
 }

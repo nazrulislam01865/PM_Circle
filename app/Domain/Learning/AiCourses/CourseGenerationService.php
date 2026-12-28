@@ -33,11 +33,14 @@ final class CourseGenerationService
     /** Minutes without progress after which a queued or running job is treated as stalled. */
     public const STALE_MINUTES = 5;
 
+    /** Tokens for the course page text: description, tags, Q&A, module summaries and note. */
+    public const DETAILS_ESTIMATE = 1200;
+
     public function __construct(private readonly CourseAi $ai, private readonly CourseBriefService $briefs) {}
 
     public static function outlineEstimate(int $count): int
     {
-        return 300 + 55 * $count;
+        return self::DETAILS_ESTIMATE + 300 + 55 * $count;
     }
 
     public static function draftEstimate(int $pending): int
@@ -79,17 +82,26 @@ final class CourseGenerationService
             if ($retry && (! $prior || $prior->step !== $step || $prior->status !== 'timed_out' || $prior->attempts > $settings->retries)) {
                 throw ValidationException::withMessages(['draft' => 'Only the latest timed-out job can be retried, within the retry limit.']);
             }
+            if ($step === 'details') {
+                if (! in_array($draft->stage, ['draft', 'outline', 'lessons'], true)) {
+                    throw ValidationException::withMessages(['draft' => 'Reopen this course before generating its course page details.']);
+                }
+                if (! $draft->lessons()->exists() || CourseDetails::missing($draft, $draft->lessons()->get()) === []) {
+                    throw ValidationException::withMessages(['draft' => 'There are no missing course page details to generate.']);
+                }
+            }
             $target = $retry ? $prior->lesson_id : $lessonId;
             $pending = $step === 'lessons' ? self::pending($draft, $target) : collect();
             if ($step === 'lessons' && $pending->isEmpty()) {
                 throw ValidationException::withMessages(['draft' => 'There are no missing lesson drafts to generate.']);
             }
             CourseStage::requireStep($draft, $step === 'outline' ? 2 : 3);
+            $lessonStep = $step === 'lessons';
             $count = $step === 'outline' ? max(1, (int) ($draft->brief['count'] ?? 1)) : $draft->lessons()->count();
-            $units = $step === 'outline' ? self::outlineEstimate($count) : self::draftEstimate($pending->count());
+            $units = $lessonStep ? self::draftEstimate($pending->count()) : self::outlineEstimate($count);
             $job = $retry ? $prior : new AiCourseJob(['draft_id' => $draft->id, 'step' => $step, 'lesson_id' => $target, 'created_by' => $user->id, 'attempts' => 0]);
             $job->fill(['attempts' => $job->attempts + 1, 'estimate_tokens' => $units, 'status' => 'queued', 'error_code' => null, 'started_at' => null, 'finished_at' => null]);
-            $code = $step === 'outline' ? AiFeatureCatalog::COURSE_OUTLINE : AiFeatureCatalog::COURSE_LESSON;
+            $code = $lessonStep ? AiFeatureCatalog::COURSE_LESSON : AiFeatureCatalog::COURSE_OUTLINE;
             if ($paused = CourseAi::paused($code)) {
                 $job->fill(['status' => 'provider_paused', 'error_code' => $paused, 'finished_at' => now()]);
             } elseif ($count > $settings->max_lessons || $units > $settings->max_tokens) {
@@ -157,6 +169,9 @@ final class CourseGenerationService
                     'outcome' => trim($row['outcome']), 'minutes' => min(120, max(1, (int) $row['minutes'])), 'seed' => 'ai',
                 ], $index + 1);
             }
+            if (isset($answer['result']['overview'])) {
+                CourseDetails::fill($draft, $answer['result']);
+            }
             CourseStage::move($draft, 'outline');
             $this->finish($job, 'completed', null, $answer);
         }, 3);
@@ -182,8 +197,20 @@ final class CourseGenerationService
             return;
         }
         $draft = $job->draft;
+        if ($job->step === 'details') {
+            $failure = $this->runDetails($job, $draft);
+            $failure === null ? $this->finish($job, 'completed') : $this->finish($job, self::failureStatus($failure), mb_substr($failure->safeCode, 0, 64));
+
+            return;
+        }
         $lesson = self::pending($draft, $job->lesson_id)->reject(fn (AiCourseLesson $lesson): bool => in_array($lesson->id, $skipped, true))->first();
         if (! $lesson) {
+            // Every lesson is written: complete the course page. The lessons are saved either way, and the
+            // Course page details card offers the missing fields again if this one call did not work.
+            if ($continuation && $outcome === null && self::needsDetails($draft)) {
+                AiCourseJob::query()->whereKey($job->id)->update(['current_lesson_id' => null, 'updated_at' => now()]);
+                $this->runDetails($job, $draft);
+            }
             $outcome === null ? $this->finish($job, 'completed') : $this->finish($job, $outcome['status'], $outcome['code']);
 
             return;
@@ -219,7 +246,8 @@ final class CourseGenerationService
             return;
         }
         $this->record($job, $answer);
-        $drafted = DB::transaction(function () use ($lesson, $answer): bool {
+        $brief = $draft->brief ?? [];
+        $drafted = DB::transaction(function () use ($lesson, $answer, $brief): bool {
             $locked = AiCourseLesson::query()->whereKey($lesson->id)->lockForUpdate()->first();
             // Saved edits are never overwritten: a lesson that gained content meanwhile is skipped.
             if (! $locked || $locked->content !== null) {
@@ -229,13 +257,20 @@ final class CourseGenerationService
             $locked->forceFill([
                 'content' => [
                     'module' => $locked->module,
-                    'blocks' => array_map(fn (array $block): array => ['title' => mb_substr(trim($block['title']), 0, 100), 'text' => mb_substr(trim($block['text']), 0, 2600)], $result['blocks']),
-                    'takeaways' => array_values(array_map(fn (string $item): string => trim($item), $result['takeaways'])),
-                    'prompt' => mb_substr(trim($result['prompt']), 0, 1600),
+                    'blocks' => array_map(fn (array $block): array => ['title' => CourseRichText::plain($block['title'], 100), 'text' => CourseRichText::format($block['text'], 4000)], $result['blocks']),
+                    'takeaways' => array_values(array_map(fn (string $item): string => CourseRichText::plain($item, 800), $result['takeaways'])),
+                    'prompt' => CourseRichText::simple($result['prompt'], 1600),
                     'cue' => ['front' => mb_substr(trim($result['cue']['front']), 0, 240), 'back' => mb_substr(trim($result['cue']['back']), 0, 400)],
                     'quiz' => ['q' => mb_substr(trim($result['quiz']['q']), 0, 350), 'options' => array_map(fn (string $option): string => mb_substr(trim($option), 0, 300), $result['quiz']['options']),
                         'correct' => (int) $result['quiz']['correct'], 'why' => mb_substr(trim($result['quiz']['why']), 0, 900)],
                     ...self::richContent($result),
+                    // Schema version 3: the remaining course library lesson fields.
+                    ...(isset($result['example']) ? [
+                        'reading_heading' => CourseRichText::plain((string) $result['reading_heading'], 200),
+                        'example' => CourseRichText::simple((string) $result['example'], 2600),
+                        'when_to_apply' => CourseRichText::simple((string) $result['when_to_apply'], 1600),
+                        'references' => array_values(array_unique(array_filter($result['reference_numbers'], fn (int $number): bool => $number >= 1 && $number <= count($brief['references'] ?? [])))),
+                    ] : []),
                 ],
                 'starter' => null, 'reviewed_at' => null, 'reviewed_by' => null,
             ])->save();
@@ -246,12 +281,58 @@ final class CourseGenerationService
             CourseStage::move($draft->refresh(), 'lessons');
         }
         $remaining = self::pending($draft)->reject(fn (AiCourseLesson $lesson): bool => in_array($lesson->id, $skipped, true));
-        if ($job->lesson_id === null && $remaining->isNotEmpty()) {
+        if (($job->lesson_id === null && $remaining->isNotEmpty()) || ($outcome === null && self::needsDetails($draft))) {
             DraftCourseLessons::dispatch($job->id, true, 0, $skipped, $outcome);
 
             return;
         }
         $outcome === null ? $this->finish($job, 'completed') : $this->finish($job, $outcome['status'], $outcome['code']);
+    }
+
+    /** The finished lessons still lack course page text that the active prompt can write. */
+    private static function needsDetails(AiCourseDraft $draft): bool
+    {
+        $lessons = $draft->lessons()->get();
+
+        return $lessons->isNotEmpty() && $lessons->every(fn (AiCourseLesson $lesson): bool => $lesson->content !== null)
+            && CourseDetails::missing($draft->refresh(), $lessons) !== [] && self::detailsPrompt();
+    }
+
+    private static function detailsPrompt(): bool
+    {
+        return DB::table('ai_features as f')->join('ai_prompt_versions as p', fn ($join) => $join->on('p.feature_code', '=', 'f.code')->on('p.version', '=', 'f.prompt_version'))
+            ->where('f.code', AiFeatureCatalog::COURSE_OUTLINE)->whereNotNull('p.published_at')->get(['p.schema_version'])
+            ->contains(fn (object $row): bool => (int) $row->schema_version >= 2);
+    }
+
+    /** One call that writes the blank course page fields from the saved lesson plan. Returns the failure, if any. */
+    private function runDetails(AiCourseJob $job, AiCourseDraft $draft): ?AiFailure
+    {
+        if (! self::detailsPrompt()) {
+            return new AiFailure('PROMPT_NOT_PUBLISHED', 503);
+        }
+        $lessons = $draft->lessons()->get();
+        try {
+            $answer = $this->ai->call(AiFeatureCatalog::COURSE_OUTLINE, [
+                'course' => $this->courseContext($draft), 'requested_lessons' => min(20, $lessons->count()), 'target_minutes' => (int) ($draft->brief['minutes'] ?? 7),
+                'approved_lessons' => $lessons->map(fn (AiCourseLesson $lesson): array => ['title' => $lesson->title, 'module' => $lesson->module,
+                    'outcome' => $lesson->outcome, 'minutes' => $lesson->minutes, 'key_points' => array_slice($lesson->content['takeaways'] ?? [], 0, 4)])->all(),
+            ], $job->id);
+        } catch (AiFailure $failure) {
+            $this->recordFailure($job, $failure);
+
+            return $failure;
+        }
+        $this->record($job, $answer);
+        DB::transaction(function () use ($draft, $answer): void {
+            $locked = AiCourseDraft::query()->whereKey($draft->id)->lockForUpdate()->first();
+            // A course sent to review meanwhile keeps exactly what its reviewer sees.
+            if ($locked && in_array($locked->stage, ['draft', 'outline', 'lessons'], true)) {
+                CourseDetails::fill($locked, $answer['result']);
+            }
+        }, 3);
+
+        return null;
     }
 
     /** Failures that belong to one lesson's answer, so the other lessons can still be drafted. */
@@ -365,7 +446,7 @@ final class CourseGenerationService
             'title' => $draft->title, 'topic' => $draft->topic, 'audience' => $draft->audience, 'level' => $draft->level,
             'description' => $draft->blurb, 'language' => $brief['language'] ?? 'English', 'learning_outcomes' => $brief['goals'] ?? [],
             'prerequisites' => $brief['prerequisites'] ?? '', 'work_context' => $brief['context'] ?? '', 'teaching_style' => $brief['tone'] ?? '',
-            'visual_direction' => $brief['visual'] ?? '', 'reference_notes' => $brief['references'] ?? [], 'must_cover_or_avoid' => $brief['constraints'] ?? '',
+            'visual_direction' => $brief['visual'] ?? '', 'reference_notes' => $brief['references'] ?? [], 'suggested_tags' => $brief['tags'] ?? [], 'must_cover_or_avoid' => $brief['constraints'] ?? '',
         ];
     }
 

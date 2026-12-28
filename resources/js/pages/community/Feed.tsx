@@ -1,30 +1,39 @@
-import { PMDropdown } from '@/components/pm/PMDropdown';
 import type communityPublic from '@/data/community-public.json';
 import { applicationUrl } from '@/lib/application-url';
 import { ContentSkeleton } from '@/components/loading/ContentSkeleton';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     AlertTriangle,
+    Bookmark,
     ChevronDown,
-    ChevronRight,
+    EyeOff,
+    LockKeyhole,
+    Pencil,
     RefreshCw,
+    UserRound,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, useCallback, useMemo, useState } from 'react';
 import { type PostPreview } from '@/components/community/PostCard';
 import { VirtualizedFeed } from '@/components/community/VirtualizedFeed';
 import { useSlidingFeed, type FeedPage } from '@/hooks/community/useSlidingFeed';
 import { JoinCommunityDialog } from '@/components/home/HomeEngagement';
-import { GrowthCompose, type PostDraft } from '@/components/community/growth/GrowthCompose';
-import { GrowthAside } from '@/components/community/growth/GrowthAside';
+import type { PostDraft } from '@/components/community/PostComposerDialog';
+import { DeferredInteraction } from '@/components/loading/DeferredInteraction';
+import { FeedFilters } from '@/components/community/FeedFilters';
+import { DiscussionRow } from '@/components/community/growth/DiscussionRow';
+import { GrowthAside, type FocusPost } from '@/components/community/growth/GrowthAside';
 import { GrowthPost } from '@/components/community/growth/GrowthPost';
+import { FeedPagination } from '@/components/community/FeedPagination';
 import '../../../css/pm-growth-community.css';
-import { FeedScopeTabs, type FeedScope, type FeedScopeCounts } from '@/components/community/FeedScopeTabs';
+import type { FeedScope, FeedScopeCounts } from '@/components/community/FeedScopeTabs';
 import { useFeedScopeCounts } from '@/hooks/community/useFeedScopeCounts';
 import { GrowthLayout } from '@/layouts/pm/GrowthLayout';
 
 import { PostCheckCard, PrivatePostPagination, type PostCheckFeedData } from '@/components/community/PostCheckCard';
 import { usePostCheckFeed } from '@/hooks/community/usePostCheckFeed';
-import type { DashboardShellData } from '@/types/dashboard';
+import type { DashboardShellData, FeedFilterValues } from '@/types/dashboard';
+
+const PostComposerDialog = lazy(() => import('@/components/community/PostComposerDialog').then(module => ({ default: module.PostComposerDialog })));
 
 const emptyChecks: PostCheckFeedData = {
     posts: [], restricted_count: 0, private_count: 0, violation_count: 0, blocked_until: null,
@@ -33,7 +42,7 @@ const emptyChecks: PostCheckFeedData = {
 
 type Props = {
     content: Omit<typeof communityPublic, 'banner'> & {banner: Omit<typeof communityPublic.banner, 'image'> & {image: string | null}};
-    posts: FeedPage<PostPreview>;
+    posts: FeedPage<PostPreview> & { current_page?: number; last_page?: number };
     activeTopic: string;
     virtualFeedEnabled: boolean;
     feedTab: FeedScope;
@@ -42,16 +51,10 @@ type Props = {
     postChecks?: PostCheckFeedData | null;
     flashStatus?: string | null;
     drafts?: PostDraft[];
-    growthTopics: string[]; growthFormats: string[]; growthFilters: {tag:string;sort:string;view:string}; growthNews?: {slug:string;title:string}|null;
-    todayScenario?: {
-        id: number;
-        slug: string;
-        title: string;
-        summary: string;
-    } | null;
+    growthTopics: string[]; growthFormats: string[]; topicCounts?: Record<string, number>; focusPost?: FocusPost | null; growthFilters: {tag:string;sort:string;view:string};
 };
 
-export default function Feed({ content, posts, activeTopic, feedTab, feedScopeCounts, search, growthTopics, growthFormats, growthFilters,growthNews,todayScenario, virtualFeedEnabled, postChecks, flashStatus, drafts = [] }: Props) {
+export default function Feed({ content, posts, activeTopic, feedTab, feedScopeCounts, search, growthTopics, growthFormats, growthFilters, topicCounts = {}, focusPost, virtualFeedEnabled, postChecks, flashStatus, drafts = [] }: Props) {
     const { auth, emailVerificationRequired, memberShell } = usePage<{
         memberShell?: DashboardShellData | null;
         emailVerificationRequired?: boolean;
@@ -68,11 +71,11 @@ export default function Feed({ content, posts, activeTopic, feedTab, feedScopeCo
 
     const isGuest = !auth?.user || auth.user.is_admin===true || (auth.user.status!=null && auth.user.status!=='active') || auth.user.onboarding_step < 3 || (emailVerificationRequired && !auth.user.email_verified_at);
     const [joinAction, setJoinAction] = useState<string | null>(null);
-    const [searchTerm, setSearchTerm] = useState(search ?? '');
+    const [composing, setComposing] = useState(false);
 
-    useEffect(() => setSearchTerm(search ?? ''), [search]);
-
-    const feed = useSlidingFeed(posts, { tab: feedTab, topic: activeTopic, search, context: 'community', tag:growthFilters.tag, sort:growthFilters.sort, growthView:growthFilters.view, viewerId: auth?.user?.id ?? 0 });
+    // Community is browsed page by page, so nothing is appended as the reader scrolls.
+    const onePage = useMemo(() => ({ ...posts, next_cursor: null, previous_cursor: null, has_more: false }), [posts]);
+    const feed = useSlidingFeed(onePage, { tab: feedTab, topic: activeTopic, search, context: 'community', tag:growthFilters.tag, sort:growthFilters.sort, growthView:growthFilters.view, viewerId: auth?.user?.id ?? 0 });
     const { counts, updateSaved, updateHidden } = useFeedScopeCounts(feedScopeCounts);
     const [newPostsAvailable, setNewPostsAvailable] = useState(false);
     const onCheckCompleted = useCallback(() => setNewPostsAvailable(true), []);
@@ -81,20 +84,28 @@ export default function Feed({ content, posts, activeTopic, feedTab, feedScopeCo
     const privateTab = feedTab === 'private';
     const visibleChecking = checks.posts.filter(post => privateTab
         ? true
-        : (feedTab === 'all' || feedTab === 'mine') && activeTopic === 'All' && !search && post.status !== 'restricted' && post.status !== 'rejected');
-    const params = (extra:Record<string,string> = {}) => Object.fromEntries(Object.entries({tab:feedTab,topic:activeTopic==='All'?'':activeTopic,search:search??'',tag:growthFilters.tag,sort:growthFilters.sort==='newest'?'':growthFilters.sort,view:growthFilters.view,...extra}).filter(([,v])=>v!==''));
-    const hrefFor = (tab:FeedScope) => '/community?'+new URLSearchParams(tab==='private'?{tab}:params({tab}));
-    const navigate = (extra:Record<string,string>) => router.get(applicationUrl('/community'),params(extra),{preserveState:true, preserveScroll:true,replace:true});
-    const searchTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
-    useEffect(()=>()=>clearTimeout(searchTimer.current),[feedTab,activeTopic,growthFilters.tag,growthFilters.sort,growthFilters.view]);
-    const chooseTopic=(t:string)=>navigate({tag:t,tab:privateTab?'all':feedTab});
-    const member=!isGuest&&memberShell&&postChecks?memberShell:null;
-    const showOwnTools=Boolean(member);
+        : feedTab === 'mine' && activeTopic === 'All' && !search && post.status !== 'restricted' && post.status !== 'rejected');
+    const view = ['top', 'unanswered'].includes(growthFilters.view) ? growthFilters.view : 'latest';
+    const params = (extra: Record<string, string> = {}) => Object.fromEntries(Object.entries({ tab: feedTab, topic: activeTopic, search: search ?? '', tag: growthFilters.tag, view, ...extra })
+        .filter(([key, value]) => value !== '' && !(key === 'tab' && value === 'all') && !(key === 'topic' && value === 'All') && !(key === 'view' && value === 'latest')));
+    const hrefFor = (next: Record<string, string>) => { const query = new URLSearchParams(next.tab === 'private' ? { tab: 'private' } : params(next)).toString(); return applicationUrl('/community' + (query ? `?${query}` : '')); };
+    const applyFilters = (next: FeedFilterValues) => router.get(hrefFor({ topic: next.topic, tag: next.tag, search: next.search }), {}, { preserveState: true, preserveScroll: true, replace: true });
+    const member = !isGuest && memberShell && postChecks ? memberShell : null;
+    const locked = Boolean(checks.blocked_until && new Date(checks.blocked_until).getTime() > Date.now());
+    const start = () => { if (member) setComposing(true); else setJoinAction('start a discussion'); };
+    // Browsing uses the compact list. A member's own lists keep full cards, so each post can be managed there.
+    const ownList = feedTab !== 'all';
+    const views = [['latest', content.filters.latestTab], ['top', content.filters.topTab], ['unanswered', content.filters.unansweredTab]];
+    const ownScopes = [
+        { tab: 'mine', label: 'My posts', icon: UserRound, count: 0 }, { tab: 'saved', label: 'Saved', icon: Bookmark, count: counts.saved },
+        { tab: 'hidden', label: 'Hidden', icon: EyeOff, count: counts.hidden }, { tab: 'private', label: 'Private', icon: LockKeyhole, count: checks.private_count },
+    ];
     return (
         <GrowthLayout mainClassName="gc-community">
             <Head title="Community · PMwaypoint" />
             <div className="wrap">
-                <div className="intro"><h1>{content.banner.title}</h1><p>{content.banner.description}</p></div>
+                <div className="intro gc-head"><div><h1>{content.banner.title}</h1><p>{content.banner.description}</p></div>
+                    <button type="button" className="btn" aria-haspopup="dialog" disabled={locked} onClick={start}><Pencil size={18} aria-hidden="true"/>{locked ? 'Posting is temporarily paused' : content.feed.startLabel}</button></div>
                 {isGuest && (
                     <figure className="gc-guest-editorial">
                         <div className="gc-guest-editorial-media">
@@ -104,23 +115,17 @@ export default function Feed({ content, posts, activeTopic, feedTab, feedScopeCo
                         </div>
                     </figure>
                 )}
-                <div className="split"><div className="stack gc-stream">
-                    {!privateTab && <GrowthCompose drafts={drafts} member={member} locked={Boolean(checks.blocked_until&&new Date(checks.blocked_until).getTime()>Date.now())} topics={growthTopics} formats={growthFormats} onJoin={setJoinAction}/>}
-                    {showOwnTools && <CommunityComposer postChecks={checks} flashStatus={flashStatus} privateTab={privateTab}/>}
-                    <nav className="tabs" aria-label={content.filters.viewsLabel}>{(isGuest?[['latest',content.filters.latestTab]]:[['for-you',content.filters.forYouTab],['latest',content.filters.latestTab],['following',content.filters.followingTab]]).map(([v,label])=><button key={v} className={(feedTab==='following'?v==='following':feedTab==='all'&&v===(growthFilters.view||(!isGuest?'for-you':'latest')))?'active':''} onClick={()=>navigate({tab:v==='following'?'following':'all',view:v==='following'?'latest':v})}>{label}</button>)}</nav>
-                    {!privateTab && <form role="search" className="filters" onSubmit={e=>{e.preventDefault();clearTimeout(searchTimer.current);navigate({search:searchTerm.trim()});}}>
-                        <input type="search" maxLength={80} aria-label={content.filters.searchLabel} placeholder={content.filters.searchLabel} value={searchTerm} onChange={e=>{const next=e.target.value;setSearchTerm(next);clearTimeout(searchTimer.current);searchTimer.current=setTimeout(()=>navigate({search:next.trim()}),350);}}/>
-                        <PMDropdown id="community-filter-format" aria-label={content.filters.postTypeLabel} value={activeTopic}
-                            onValueChange={topic=>navigate({topic})} placeholder={content.filters.allPostTypes} required
-                            options={[{value:'All',label:content.filters.allPostTypes},...Array.from(new Set([...growthFormats,'Poll',...(activeTopic!=='All'?[activeTopic]:[])])).filter(x=>x!=='All').map(x=>({value:x,label:x}))]}/>
-                        <PMDropdown id="community-filter-topic" aria-label={content.filters.topicLabel} value={growthFilters.tag?'topic:'+growthFilters.tag:'all'}
-                            onValueChange={value=>chooseTopic(value==='all'?'':value.slice(6))} placeholder={content.filters.allTopics} required
-                            options={[{value:'all',label:content.filters.allTopics},...Array.from(new Set([...growthTopics,...(growthFilters.tag?[growthFilters.tag]:[])])).filter(Boolean).map(t=>({value:'topic:'+t,label:t}))]}/>
-                        <PMDropdown id="community-filter-sort" aria-label={content.filters.sortLabel} value={growthFilters.sort}
-                            onValueChange={sort=>navigate({sort})} placeholder={content.filters.newestLabel} required
-                            options={[{value:'newest',label:content.filters.newestLabel},{value:'liked',label:content.filters.likedLabel}]}/>
-                    </form>}
-                    {showOwnTools && (privateTab || ['mine','saved','hidden'].includes(feedTab)) && <FeedScopeTabs active={feedTab} counts={{...counts,private:checks.private_count}} showPrivate hrefFor={hrefFor}/>}
+                <div className="gc-columns">
+                    <div className="gc-side">
+                        <nav className="card gc-side-nav gc-topics" aria-label={content.sidebar.topicsTitle}><h2>{content.sidebar.topicsTitle}</h2>
+                            {['', ...growthTopics].map(topic => { const active = !ownList && growthFilters.tag === topic; return <Link key={topic || 'all'} href={hrefFor({ tab: 'all', tag: topic })} preserveState preserveScroll className={active ? 'active' : ''} aria-current={active ? 'page' : undefined}><span>{topic || content.filters.allTopics}</span><small>{topicCounts[topic || 'All'] ?? 0}</small></Link>; })}</nav>
+                        {member && <nav className="card gc-side-nav gc-own" aria-label={content.sidebar.yourPostsTitle}><h2>{content.sidebar.yourPostsTitle}</h2>
+                            {ownScopes.map(({ tab, label, icon: Icon, count }) => <Link key={tab} href={hrefFor({ tab, view: '', tag: '', topic: '', search: '' })} preserveState preserveScroll className={feedTab === tab ? 'active' : ''} aria-current={feedTab === tab ? 'page' : undefined}><span><Icon aria-hidden="true"/>{label}</span>{count > 0 && <small>{count}</small>}</Link>)}</nav>}
+                    </div>
+                    <div className="stack gc-stream">
+                    {member && <PostingNotices postChecks={checks} flashStatus={flashStatus} privateTab={privateTab}/>}
+                    <nav className="tabs" aria-label={content.filters.viewsLabel}>{views.map(([value, label]) => { const active = !ownList && view === value; return <Link key={value} href={hrefFor({ tab: 'all', view: value })} preserveState preserveScroll className={active ? 'active' : ''} aria-current={active ? 'page' : undefined}>{label}</Link>; })}</nav>
+                    {!privateTab && <FeedFilters labels={content.filters} sortable={false} values={{ topic: activeTopic, tag: growthFilters.tag, sort: 'newest', search: search ?? '' }} formats={growthFormats} topics={growthTopics} onChange={applyFilters}/>}
                         {!isGuest && !privateTab && newPostsAvailable && <div className="pm-load-more-center"><button type="button" className="pm-btn-load-more" onClick={() => {
                             router.reload({ only: ['posts', 'feedScopeCounts', 'postChecks', 'flashStatus'], onSuccess: () => setNewPostsAvailable(false) });
                         }}>{content.feed.refreshLabel}</button></div>}
@@ -128,13 +133,13 @@ export default function Feed({ content, posts, activeTopic, feedTab, feedScopeCo
                             {visibleChecking.map(post => <PostCheckCard key={post.id} post={post}
                                 owner={memberShell.member} blockedUntil={checks.blocked_until} onRefresh={() => { void refreshCheckFeed(); }}/>)}
                         </div>}
-                        {privateTab && visibleChecking.length === 0 && <div className="pm-panel pm-empty"><p>{content.feed.privateEmptyText}</p><Link href={applicationUrl(hrefFor('all'))} className="pm-button pm-button-sm">{content.feed.viewAllLabel}</Link></div>}
-                        {privateTab && <PrivatePostPagination checks={checks} href={hrefFor('private')}/>}
+                        {privateTab && visibleChecking.length === 0 && <div className="pm-panel pm-empty"><p>{content.feed.privateEmptyText}</p><Link href={hrefFor({ tab: 'all' })} className="pm-button pm-button-sm">{content.feed.viewAllLabel}</Link></div>}
+                        {privateTab && <PrivatePostPagination checks={checks} href="/community?tab=private"/>}
                         {/* Server-hydrated, measured sliding window. */}
                         {!privateTab && (feed.items.length ? (
                             <VirtualizedFeed items={feed.items} onNearEnd={feed.loadMore}
-                                className="gc-post-list" enabled={virtualFeedEnabled}
-                                renderItem={post => <>
+                                className={ownList ? 'gc-post-list' : 'gc-rows'} estimateHeight={ownList ? undefined : 112} enabled={virtualFeedEnabled}
+                                renderItem={post => !ownList ? <DiscussionRow post={post} needsReplyLabel={content.feed.needsReplyLabel}/> : <>
                                     <GrowthPost post={post} isGuest={isGuest} onJoin={setJoinAction}
                                         onReactionChange={(reaction, count, counts, version) => feed.updateItem(post.id, current => version != null && current.engagement_version != null && version < current.engagement_version ? {} : { viewer_reaction: reaction, reactions_count: count, reaction_breakdown: counts, engagement_version: version ?? current.engagement_version })}
                                         onCommentAdded={count => feed.updateItem(post.id, current => ({ comments_count: count ?? current.comments_count + 1 }))}
@@ -164,29 +169,20 @@ export default function Feed({ content, posts, activeTopic, feedTab, feedScopeCo
                         ) : visibleChecking.length === 0 ? (
                             <div className="pm-panel pm-empty"><p>{feedTab === 'saved' ? content.feed.savedEmptyText : feedTab === 'hidden' ? content.feed.hiddenEmptyText : content.feed.emptyText}</p></div>
                         ) : null)}
-                        {!privateTab && (feed.hasMore || feed.loading || feed.error) && (
-                            <div className="pm-load-more-center" aria-live="polite">
-                                {feed.error ? (
-                                    <button type="button" className="pm-btn-load-more" onClick={feed.retry}>
-                                        <RefreshCw size={16} /> {feed.restart ? "Refresh feed" : "Retry loading posts"}
-                                    </button>
-                                ) : feed.loading ? <ContentSkeleton fragment="post-more" label="Loading discussions" />
-                                    : <button type="button" className="pm-btn-load-more" onClick={feed.loadMore}>
-                                        {content.feed.loadMoreLabel} <ChevronDown size={16} />
-                                    </button>}
-                            </div>
-                        )}
+                        {!privateTab && <FeedPagination current={posts.current_page ?? 1} last={posts.last_page ?? 1} href={page => hrefFor(page > 1 ? { page: String(page) } : {})}/>}
                     </div>
 
-                    <GrowthAside content={content} posts={privateTab||feedTab==='hidden'?[]:feed.items} member={member} topics={growthTopics} choose={chooseTopic} scenario={todayScenario} story={growthNews} onJoin={setJoinAction}/>
-                </div>{showOwnTools&&<details className="gc-manage"><summary>{content.feed.manageLabel}</summary><FeedScopeTabs active={feedTab} counts={{...counts,private:checks.private_count}} showPrivate hrefFor={hrefFor}/></details>}<div className="spacer"/></div>
+                    <GrowthAside content={content} browsing={!ownList} focus={focusPost} posts={ownList ? [] : feed.items} member={member} onJoin={setJoinAction}/>
+                </div><div className="spacer"/></div>
+            {composing && member && !locked && <DeferredInteraction overlay label="post form" onClose={() => setComposing(false)}><PostComposerDialog open onClose={() => setComposing(false)} plan={member.plan}
+                initialType="Discussion" initialSubject={growthFilters.tag} returnTo="community" formats={growthFormats} topics={growthTopics} drafts={drafts}/></DeferredInteraction>}
             <JoinCommunityDialog action={joinAction} onClose={() => setJoinAction(null)} hasAccount={Boolean(auth?.user)} />
         </GrowthLayout>
     );
 }
 
-/** Reuse the homepage composer and retain the existing posting restriction policy. */
-function CommunityComposer({ postChecks, flashStatus, privateTab }: {
+/** The result of the last action, and the posting restriction policy while it applies. */
+function PostingNotices({ postChecks, flashStatus, privateTab }: {
     postChecks: PostCheckFeedData;
     flashStatus?: string | null;
     privateTab: boolean;

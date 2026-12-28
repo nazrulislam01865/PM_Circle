@@ -1,3 +1,4 @@
+import { LessonFormattedText } from '@/components/learning/LessonFormattedText';
 import { selectedLetters } from '@/components/learning/questionAnswerTypes';
 import { Fragment } from 'react';
 import type {
@@ -50,6 +51,12 @@ function KnowledgeCheck({
                                     <b>· Correct</b>
                                 </>
                             )}
+                            {check.optionExplanations?.[letter] && (
+                                <small className="pm-acs-small">
+                                    {' '}
+                                    {check.optionExplanations[letter]}
+                                </small>
+                            )}
                         </li>
                     ))}
                 </ol>
@@ -92,10 +99,15 @@ export function AcsLessonPreview({
                 <b>Outcome:</b> {lesson.outcome}
             </p>
             <h3>Reading</h3>
+            {content.readingHeading && (
+                <p>
+                    <b>{content.readingHeading}</b>
+                </p>
+            )}
             {content.blocks.map((block, index) => (
                 <Fragment key={index}>
                     <h4>{block.title}</h4>
-                    <p>{block.text}</p>
+                    <LessonFormattedText text={block.text} />
                 </Fragment>
             ))}
             <h3>Key takeaways</h3>
@@ -104,8 +116,20 @@ export function AcsLessonPreview({
                     <li key={index}>{item}</li>
                 ))}
             </ul>
+            {content.example && (
+                <>
+                    <h3>Example</h3>
+                    <LessonFormattedText text={content.example} />
+                </>
+            )}
+            {content.whenToApply && (
+                <>
+                    <h3>When to apply</h3>
+                    <LessonFormattedText text={content.whenToApply} />
+                </>
+            )}
             <h3>Practice</h3>
-            <p>{content.prompt}</p>
+            <LessonFormattedText text={content.prompt} />
             <h3>Cue card</h3>
             <p>{content.cue.front}</p>
             <details>

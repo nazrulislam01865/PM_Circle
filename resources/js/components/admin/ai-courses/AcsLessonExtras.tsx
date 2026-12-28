@@ -98,6 +98,7 @@ export function AcsKnowledgeCheckFields({
                                 type,
                             ),
                             correct_option: '',
+                            option_explanations: undefined,
                         });
                     }}
                 />
@@ -145,6 +146,8 @@ export function AcsKnowledgeCheckFields({
                                             ...value.options,
                                             [letter]: event.target.value,
                                         },
+                                        // The written reason described the old option.
+                                        option_explanations: undefined,
                                     })
                                 }
                             />
@@ -173,6 +176,7 @@ export function AcsKnowledgeCheckFields({
                                         value.correct_option,
                                         letter,
                                     ),
+                                    option_explanations: undefined,
                                 })
                             }
                         >
@@ -199,7 +203,10 @@ export function AcsKnowledgeCheckFields({
                     ]}
                     value={value.correct_option}
                     onChange={(event) =>
-                        patch({ correct_option: event.target.value })
+                        patch({
+                            correct_option: event.target.value,
+                            option_explanations: undefined,
+                        })
                     }
                 />
             ) : type === 'numeric' ? (

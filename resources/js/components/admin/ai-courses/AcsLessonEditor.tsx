@@ -1,5 +1,6 @@
+import { LessonFormatField } from '@/components/admin/learning/LessonFormatField';
 import { useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import type {
     AcsFormOptions,
     AcsGlossaryTerm,
@@ -75,7 +76,10 @@ export function AcsLessonEditor({
             title: block.title,
             text: block.text,
         })),
+        reading_heading: content?.readingHeading ?? '',
         takeaways: content?.takeaways.join('\n') ?? '',
+        example: content?.example ?? '',
+        when_to_apply: content?.whenToApply ?? '',
         prompt: content?.prompt ?? '',
         front: content?.cue.front ?? '',
         back: content?.cue.back ?? '',
@@ -99,12 +103,16 @@ export function AcsLessonEditor({
             answer,
         })) as AcsQuestionAnswer[],
     });
+    const [uploading, setUploading] = useState(false);
     const fieldError = (key: string) =>
         (form.errors as Record<string, string | undefined>)[key];
     const set =
         (
             key:
+                | 'reading_heading'
                 | 'takeaways'
+                | 'example'
+                | 'when_to_apply'
                 | 'prompt'
                 | 'front'
                 | 'back'
@@ -173,7 +181,10 @@ export function AcsLessonEditor({
         // Body agreed in the contract: flat fields, takeaways newline separated.
         const payload = {
             blocks: nextBlocks,
+            reading_heading: trim(d.reading_heading),
             takeaways: takeaways.join('\n'),
+            example: trim(d.example),
+            when_to_apply: trim(d.when_to_apply),
             prompt: trim(d.prompt),
             front: trim(d.front),
             back: trim(d.back),
@@ -221,6 +232,13 @@ export function AcsLessonEditor({
                 {resetWarning && (
                     <AcsApprovalWarning>{resetWarning}</AcsApprovalWarning>
                 )}
+                <AcsInput
+                    label="Reading heading (optional)"
+                    name="readingHeading"
+                    maxLength={200}
+                    value={form.data.reading_heading}
+                    onChange={set('reading_heading')}
+                />
                 {form.data.blocks.map((block, index) => (
                     <fieldset key={index}>
                         <legend>Reading block {index + 1}</legend>
@@ -234,25 +252,38 @@ export function AcsLessonEditor({
                                 setBlock(index, 'title', event.target.value)
                             }
                         />
-                        <AcsTextarea
+                        <LessonFormatField
                             label="Reading text"
-                            name={`body${index}`}
-                            maxLength={2600}
-                            required
                             value={block.text}
-                            onChange={(event) =>
-                                setBlock(index, 'text', event.target.value)
-                            }
+                            rows={6}
+                            maxLength={6000}
+                            error={fieldError(`blocks.${index}.text`)}
+                            onUploadBusyChange={(_, busy) => setUploading(busy)}
+                            onChange={(next) => setBlock(index, 'text', next)}
                         />
                     </fieldset>
                 ))}
                 <AcsTextarea
                     label="Key takeaways (one per line)"
                     name="takeaways"
-                    maxLength={800}
+                    maxLength={6000}
                     required
                     value={form.data.takeaways}
                     onChange={set('takeaways')}
+                />
+                <AcsTextarea
+                    label="Worked example (optional)"
+                    name="example"
+                    maxLength={2600}
+                    value={form.data.example}
+                    onChange={set('example')}
+                />
+                <AcsTextarea
+                    label="When to apply (optional)"
+                    name="whenToApply"
+                    maxLength={1600}
+                    value={form.data.when_to_apply}
+                    onChange={set('when_to_apply')}
                 />
                 <AcsTextarea
                     label="Practice prompt"
@@ -442,7 +473,7 @@ export function AcsLessonEditor({
                     <AcsButton
                         type="submit"
                         variant="primary"
-                        disabled={form.processing}
+                        disabled={form.processing || uploading}
                     >
                         Save lesson content
                     </AcsButton>

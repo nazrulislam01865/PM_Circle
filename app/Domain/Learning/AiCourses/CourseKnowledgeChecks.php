@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Validator;
  */
 final class CourseKnowledgeChecks
 {
-    public const FIELDS = ['kind', 'difficulty', 'question_type', 'prompt', 'scenario_text', 'options', 'correct_option', 'explanation'];
+    public const FIELDS = ['kind', 'difficulty', 'question_type', 'prompt', 'scenario_text', 'options', 'correct_option', 'explanation', 'option_explanations', 'revisit_section_order'];
 
     public const LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -83,7 +83,9 @@ final class CourseKnowledgeChecks
      * Trim a check into the stored shape. Unused options become ''. A plain question drops scenario text unless $dropScenario is false (then the editor rule reports it).
      *
      * @param  array<string, mixed>  $check
-     * @return array{kind: string, difficulty: string, question_type: string, prompt: string, scenario_text: string, options: array{A: string, B: string, C: string, D: string}, correct_option: string, explanation: string}
+     * Per-option explanations and the reading section to revisit are present only when they are filled.
+     *
+     * @return array{kind: string, difficulty: string, question_type: string, prompt: string, scenario_text: string, options: array{A: string, B: string, C: string, D: string}, correct_option: string, explanation: string, option_explanations?: array<string, string>, revisit_section_order?: int}
      */
     public static function normalize(array $check, bool $dropScenario = true): array
     {
@@ -99,11 +101,20 @@ final class CourseKnowledgeChecks
             };
         }
         $kind = $text($check['kind'] ?? '');
+        $reasons = [];
+        if (QuestionAnswers::choices($type)) {
+            foreach ($type === 'true_false' ? ['A', 'B'] : self::LETTERS as $letter) {
+                $reasons[$letter] = $text(is_array($check['option_explanations'] ?? null) ? $check['option_explanations'][$letter] ?? '' : '');
+            }
+        }
+        $section = filter_var($check['review_block'] ?? $check['revisit_section_order'] ?? null, FILTER_VALIDATE_INT);
 
         return [
             'kind' => $kind, 'difficulty' => $text($check['difficulty'] ?? ''), 'question_type' => $type,
             'prompt' => $text($check['prompt'] ?? ''), 'scenario_text' => $dropScenario && $kind === 'question' ? '' : $text($check['scenario_text'] ?? ''),
             'options' => $letters, 'correct_option' => $text($check['correct_option'] ?? ''), 'explanation' => $text($check['explanation'] ?? ''),
+            ...(array_filter($reasons) !== [] ? ['option_explanations' => $reasons] : []),
+            ...(is_int($section) && $section >= 1 && $section <= 40 ? ['revisit_section_order' => $section] : []),
         ];
     }
 
@@ -142,8 +153,18 @@ final class CourseKnowledgeChecks
         $choices ??= self::choices();
         $valid = [];
         foreach ($checks as $check) {
-            if (is_array($check) && self::errors(self::normalize($check), $choices) === []) {
-                $valid[] = self::normalize($check);
+            if (! is_array($check)) {
+                continue;
+            }
+            $check = self::normalize($check);
+            $errors = self::errors($check, $choices);
+            if ($errors !== [] && array_filter(array_keys($errors), fn (string $field): bool => ! str_starts_with($field, 'option_explanations')) === []) {
+                // Incomplete option explanations never cost the question itself.
+                unset($check['option_explanations']);
+                $errors = self::errors($check, $choices);
+            }
+            if ($errors === []) {
+                $valid[] = $check;
             }
         }
 
@@ -166,6 +187,7 @@ final class CourseKnowledgeChecks
             'prompt' => $check['prompt'], 'scenario_text' => $check['scenario_text'],
             'options' => QuestionAnswers::choices($check['question_type']) ? $options : null,
             'correct_option' => $check['correct_option'], 'explanation' => $check['explanation'],
+            'option_explanations' => $check['option_explanations'] ?? null, 'revisit_section_order' => $check['revisit_section_order'] ?? null,
         ], fn (mixed $value): bool => $value !== '' && $value !== null);
     }
 

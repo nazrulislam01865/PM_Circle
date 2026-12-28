@@ -32,7 +32,8 @@ class PostInteractionController extends Controller
     {
         abort_unless(! $post->trashed() && $post->status === 'published' && ($post->visibility === 'public' || ($post->visibility === 'members' && $request?->user()?->onboarding_step >= 3
                 && $request?->user()?->status === 'active' && ! $request?->user()?->is_admin
-                && $request?->user()?->hasVerifiedEmail())), 404);
+                && $request?->user()?->hasVerifiedEmail())
+                || ($post->visibility === Post::ONLY_ME && $request?->user()?->id === $post->author_id)), 404);
         if ($request?->user()) abort_unless(Post::query()->whereKey($post->id)->notHiddenBy($request->user()->id)->exists(), 404);
     }
 

@@ -151,7 +151,9 @@ final class CourseAiSettings
                 return $this->ai->call($stage, $context, null)['tokens'];
             } finally { $lock->release(); }
         } catch (AiFailure $failure) {
-            throw ValidationException::withMessages(['course_generation' => self::message($failure->safeCode)]);
+            $field = (string) ($failure->details['field'] ?? '');
+            $part = $field === '' ? '' : ' Part that failed: '.str_replace('_', ' ', $field).'.';
+            throw ValidationException::withMessages(['course_generation' => self::message($failure->safeCode).$part]);
         }
     }
 

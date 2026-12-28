@@ -272,6 +272,9 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix(ApplicationPath::ADM
         Route::get('/{draft}/{step?}', [$pages, 'workspace'])->whereNumber(['draft', 'step'])->name('workspace');
         Route::put('/{draft}/brief', [$drafts, 'updateBrief'])->whereNumber('draft')->middleware($courseEdit)->name('brief.update');
         Route::post('/{draft}/cover', [AiCourseCoverController::class, 'generate'])->whereNumber('draft')->middleware($courseGenerate)->name('cover.generate');
+        Route::delete('/{draft}/cover', [AiCourseCoverController::class, 'remove'])->whereNumber('draft')->middleware($courseEdit)->name('cover.remove');
+        Route::put('/{draft}/details', [$drafts, 'updateDetails'])->whereNumber('draft')->middleware($courseEdit)->name('details.update');
+        Route::post('/{draft}/details', [$generation, 'details'])->whereNumber('draft')->middleware($courseGenerate)->name('details.generate');
         Route::get('/{draft}/cover', [AiCourseCoverController::class, 'preview'])->whereNumber('draft')->name('cover.preview');
         Route::post('/{draft}/outline', [$generation, 'outline'])->whereNumber('draft')->middleware($courseGenerate)->name('outline.generate');
         Route::post('/{draft}/lessons', [$lessons, 'store'])->whereNumber('draft')->middleware($courseEdit)->name('lessons.store');

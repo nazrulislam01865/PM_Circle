@@ -9,6 +9,8 @@ use App\Models\Post;
 use App\Models\User;
 use App\Services\Learning\CourseLessonProgress;
 use App\Support\Admin\PageVisibility;
+use App\Domain\DailyChallenge\Services\GrowthChallengeRead;
+use App\Domain\Trends\TrendReports;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +35,7 @@ final class GrowthWorkspace
             'milestones' => PageVisibility::available('/dashboard/features/achievements') && ModuleAccess::enabled($plan, 'activity', MemberFeatureAccess::allows($plan, 'plus')),
             'challengeSaved' => $challenge && PageVisibility::blocked(PageVisibility::rules(), '/dashboard/daily-challenge', ['tab' => 'saved']) === null,
             'postSaved' => $community && PageVisibility::available('/saved-posts'),
+            'insightSaved' => $section('trends', '/insights') && PageVisibility::available('/insights/example'),
             'resumeBuilder' => $section('resume', '/dashboard/resume-assistant'),
             'interviewPrep' => MemberFeatureAccess::interviewCounts($plan) !== [] && PageVisibility::available('/interview-preparation'),
             'aiUsage' => PageVisibility::available('/membership'),
@@ -78,6 +81,20 @@ final class GrowthWorkspace
             $sources['community'] = $q->selectRaw("posts.id, 'community' AS kind, CAST(posts.id AS TEXT) AS handle, posts.title, SUBSTR(posts.body,1,240) AS detail, posts.image_path AS media, posts.topic, NULL AS level, NULL AS minutes, ".($saved ? 'b.created_at' : 'posts.published_at').' AS occurred_at');
         }
 
+        // The navbar's Saved content holds everything a member can bookmark, not only posts.
+        if ($saved && $a['insightSaved']) {
+            $sources['insight'] = TrendReports::published()->join('trend_bookmarks as b', 'b.article_id', '=', 'trend_articles.id')->where('b.user_id', $id)
+                ->selectRaw("trend_articles.id, 'insight' AS kind, trend_articles.slug AS handle, trend_articles.title, trend_articles.summary AS detail, NULL AS media, trend_articles.category AS topic, NULL AS level, NULL AS minutes, b.created_at AS occurred_at");
+        }
+        if ($saved && $a['savedCourses']) {
+            $sources['course'] = DB::table('learning_demo_course_saves as b')->join('learning_courses as c', 'c.slug', '=', 'b.course_slug')
+                ->where('b.user_id', $id)->where('c.is_published', true)->whereNull('c.deleted_at')
+                ->selectRaw("c.id, 'course' AS kind, c.slug AS handle, c.title, c.summary AS detail, NULL AS media, c.category AS topic, c.level, c.minutes, b.created_at AS occurred_at");
+            $sources['path'] = DB::table('learning_path_saves as b')->join('learning_paths as c', 'c.id', '=', 'b.learning_path_id')
+                ->where('b.user_id', $id)->where('c.is_published', true)
+                ->selectRaw("c.id, 'path' AS kind, c.slug AS handle, c.title, c.summary AS detail, NULL AS media, NULL AS topic, c.level, NULL AS minutes, b.created_at AS occurred_at");
+        }
+
         return $sources;
     }
 
@@ -108,7 +125,8 @@ final class GrowthWorkspace
 
     private function stream(array $sources, ?string $kind, int $per, int $page = 1, ?string $after = null, bool $saved = false): array
     {
-        $queries = $kind ? array_intersect_key($sources, [$kind => true]) : $sources;
+        // Learning paths are listed under Courses.
+        $queries = $kind ? array_intersect_key($sources, array_flip($kind === 'course' ? ['course', 'path'] : [$kind])) : $sources;
         if (! $queries) {
             return ['items' => [], 'hasMore' => false];
         }
@@ -127,7 +145,8 @@ final class GrowthWorkspace
                 'media' => self::media($r), 'detail' => Str::limit((string) $r->detail, 200), 'date' => $r->occurred_at,
                 ...($saved ? ['topic' => $r->kind === 'challenge' ? (json_decode($r->topic ?? '[]', true)[0] ?? null) : $r->topic, 'level' => $r->level, 'minutes' => $r->minutes] : []),
                 'href' => match ($r->kind) {
-                    'challenge' => '/dashboard/daily-challenge/', 'news' => '/newsroom/', default => '/posts/'
+                    'challenge' => '/dashboard/daily-challenge/', 'news' => '/newsroom/', 'insight' => '/insights/',
+                    'course' => '/dashboard/learning/courses/', 'path' => '/learning/', default => '/posts/'
                 }.rawurlencode($r->handle),
             ])->values()->all(), 'hasMore' => $rows->count() > $per,
         ];
@@ -185,19 +204,20 @@ final class GrowthWorkspace
             $savedCount += DB::query()->fromSub(clone $q, 'saved_count')->count();
         }
         $avg = $a['scores'] ? $this->answers($id)->avg('r.ai_score') : null;
-        $start = $today->startOfWeek(0);
-        $end = $start->addWeek();
+        // The calendar follows the Daily Challenge day and shows the same months.
+        $calendarToday = CarbonImmutable::today('Asia/Dhaka');
+        $start = $calendarToday->startOfMonth()->subMonths(GrowthChallengeRead::PAST_MONTHS);
+        $end = $calendarToday->startOfMonth()->addMonth();
         $days = DB::table('member_growth_habits')->where('user_id', $id)->whereBetween('day', [$start->toDateString(), $end->subDay()->toDateString()])->get(['day', 'habit']);
         $checked = $days->where('day', $today->toDateString())->pluck('habit')->values()->all();
         $week = [];
         $challengeByDay = $a['challenge'] ? DB::table('scenarios')->whereIn('status', ['published', 'closed'])->where('published_at', '<=', now())->whereBetween('daily_slot', [$start->toDateString(), $end->subDay()->toDateString()])->orderByDesc('published_at')->orderByDesc('id')->get(['daily_slot', 'slug'])->unique('daily_slot')->keyBy('daily_slot') : collect();
-        foreach (range(0, 6) as $i) {
-            $d = $start->addDays($i);
+        for ($d = $start; $d->lt($end); $d = $d->addDay()) {
             $date = $d->toDateString();
             $s = $challengeByDay->get($date);
-            $week[] = ['day' => $d->format('D'), 'date' => $date, 'number' => $d->day, 'today' => $d->isSameDay($today), 'done' => $days->contains('day', $date), 'href' => $s ? '/dashboard/daily-challenge/'.rawurlencode($s->slug) : null];
+            $week[] = ['day' => $d->format('D'), 'date' => $date, 'number' => $d->day, 'today' => $date === $calendarToday->toDateString(), 'done' => $days->contains('day', $date), 'href' => $s ? '/dashboard/daily-challenge/'.rawurlencode($s->slug) : null];
         }
-        $todayChallenge = $challengeByDay->get($today->toDateString());
+        $todayChallenge = $challengeByDay->get($calendarToday->toDateString());
         $latest = $a['news'] ? $this->issues()->orderByDesc('published_at')->orderByDesc('id')->value('slug') : null;
         $continue = null;
         if ($a['myLearning']) {

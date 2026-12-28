@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { AcsJob } from '@/types/ai-courses';
 import {
     AcsActions,
@@ -5,20 +6,45 @@ import {
     AcsLink,
     AcsSpinner,
     AcsState,
-    type AcsTone,
 } from './AcsPrimitives';
+import { jobProgress } from './acsJobProgress';
 
-const tone = (job: AcsJob): AcsTone =>
-    job.status === 'completed'
-        ? 'success'
-        : job.status === 'queued' || job.status === 'running'
-          ? 'neutral'
-          : 'error';
+/** Live progress of the queued or running job. The page reloads the job every few seconds. */
+function JobProgress({ job }: { job: AcsJob }) {
+    const step = `${job.status}-${job.progress?.done}-${job.progress?.elapsed}`;
+    const [waited, setWaited] = useState(0);
+    useEffect(() => {
+        const start = Date.now();
+        setWaited(0);
+        const timer = window.setInterval(
+            () => setWaited((Date.now() - start) / 1000),
+            1000,
+        );
+        return () => window.clearInterval(timer);
+    }, [step]);
+    const { percent, title, detail } = jobProgress(job, waited);
+    return (
+        <div className="pm-acs-progress">
+            <div className="pm-acs-progress-head">
+                <b role="status">
+                    <AcsSpinner>{title}</AcsSpinner>
+                </b>
+                <span>About {percent}%</span>
+            </div>
+            <progress max={100} value={percent} aria-label={title}>
+                {percent}%
+            </progress>
+            <p>{detail}</p>
+            <p className="pm-acs-small">
+                You can leave this page. Generation continues in the background.
+            </p>
+        </div>
+    );
+}
 
 /**
- * Latest generation job for a draft:
- * "Job AC-{id} · {name} · {status} · Attempt {n} · Estimate {units} tokens · Actual API tokens: {n}".
- * Completed is green; queued/running is neutral; every other status uses the error style.
+ * Latest generation job for a draft. An active job shows a progress bar; a finished one shows its
+ * result, with the technical numbers one tap away.
  */
 export function AcsJobBanner({
     job,
@@ -40,39 +66,41 @@ export function AcsJobBanner({
     const active = job.status === 'queued' || job.status === 'running';
     return (
         <>
-            <AcsState tone={tone(job)} role="status">
-                {active && (
-                    <>
-                        <AcsSpinner>
-                            <b>
-                                {job.status === 'queued'
-                                    ? 'Waiting for the queue worker…'
-                                    : job.step === 'outline'
-                                      ? 'Generating the lesson plan…'
-                                      : 'Generating lesson drafts…'}
-                            </b>
-                        </AcsSpinner>
-                        <br />
-                    </>
-                )}
-                Job {job.label} · {job.name} · {job.statusLabel} · Attempt{' '}
-                {job.attempts} · Estimate {job.estimateTokens.toLocaleString()}{' '}
-                tokens · Actual API tokens: {job.actualTokens.toLocaleString()}
-                {job.reason && (
-                    <>
-                        <br />
-                        {job.reason}
-                        {job.setupHref && (
-                            <>
-                                {' '}
-                                <AcsLink href={job.setupHref}>
-                                    Open course generation settings
-                                </AcsLink>
-                            </>
-                        )}
-                    </>
-                )}
-            </AcsState>
+            {active ? (
+                <JobProgress job={job} />
+            ) : (
+                <AcsState
+                    tone={job.status === 'completed' ? 'success' : 'error'}
+                    role="status"
+                >
+                    <b>
+                        {job.name} · {job.statusLabel}
+                    </b>
+                    {job.reason && (
+                        <>
+                            <br />
+                            {job.reason}
+                            {job.setupHref && (
+                                <>
+                                    {' '}
+                                    <AcsLink href={job.setupHref}>
+                                        Open course generation settings
+                                    </AcsLink>
+                                </>
+                            )}
+                        </>
+                    )}
+                </AcsState>
+            )}
+            <details className="pm-acs-jobinfo">
+                <summary>Job details</summary>
+                <p className="pm-acs-small">
+                    Job {job.label} · {job.name} · {job.statusLabel} · Attempt{' '}
+                    {job.attempts} · Estimate{' '}
+                    {job.estimateTokens.toLocaleString()} tokens · Actual API
+                    tokens: {job.actualTokens.toLocaleString()}
+                </p>
+            </details>
             {canRetry && job.canRetry && (
                 <AcsActions>
                     <AcsButton disabled={busy} onClick={onRetry}>

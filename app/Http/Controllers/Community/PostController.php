@@ -33,8 +33,10 @@ class PostController extends Controller
             'topic' => ['nullable', \Illuminate\Validation\Rule::in(['All', ...\App\Domain\Community\Queries\GrowthConversations::LEGACY, ...\App\Domain\Community\Queries\GrowthConversations::FORMATS])],
             'tag' => ['nullable', 'string', 'max:80'],
             'sort' => ['nullable', 'in:newest,liked'],
-            'view' => ['nullable', 'in:latest,for-you'],
+            // "for-you" is accepted for old links and opens Latest.
+            'view' => ['nullable', 'in:latest,for-you,top,unanswered'],
             'search' => ['nullable', 'string', 'max:80'],
+            'page' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'tab' => ['nullable', 'in:all,following,mine,saved,hidden,private,restricted'],
             'private_before' => ['nullable', 'integer', 'min:1'],
         ]);
@@ -52,22 +54,21 @@ class PostController extends Controller
         return Inertia::render('community/Feed', [
             'content' => fn () => PublicPageContent::load('community-public'),
             'growthClapEnabled' => fn () => in_array('clap', \App\Support\Community\ReactionIconCatalog::activeTypes(true), true),
-            'drafts' => fn () => $canCompose ? Post::query()->where('author_id', $viewer->id)->where('status', 'draft')->latest('updated_at')->limit(30)
-                ->get(['id', 'title', 'body', 'topic', 'tags', 'is_anonymous', 'image_path', 'updated_at']) : [],
+            'drafts' => fn () => $canCompose ? Post::draftsFor($viewer->id) : [],
             'postChecks' => fn () => $canCompose ? app(PostCheckFeed::class)->forMember($viewer->id, $tab === 'private' && isset($validated['private_before']) ? (int) $validated['private_before'] : null) : null,
             'flashStatus' => fn () => $canCompose ? $request->session()->get('status') : null,
             'posts' => $tab === 'private'
                 ? ['data' => [], 'next_cursor' => null, 'previous_cursor' => null, 'has_more' => false]
-                : $feed->page($tab, $topic, $search, $request->user(), growthTag: $validated['tag'] ?? '', growthSort: $validated['sort'] ?? 'newest', growthView: $validated['view'] ?? ''),
+                : $feed->page($tab, $topic, $search, $request->user(), growthTag: $validated['tag'] ?? '', growthSort: $validated['sort'] ?? 'newest', growthView: $validated['view'] ?? '', pageNumber: (int) ($validated['page'] ?? 1)),
             'growthFilters' => ['tag' => $validated['tag'] ?? '', 'sort' => $validated['sort'] ?? 'newest', 'view' => $validated['view'] ?? ''],
             'growthTopics' => fn () => \App\Domain\Community\Queries\GrowthConversations::topics(),
+            'topicCounts' => fn () => \App\Domain\Community\Queries\GrowthConversations::topicCounts($canCompose ? $viewer->id : null),
+            'focusPost' => fn () => \App\Domain\Community\Queries\GrowthConversations::postInFocus($canCompose ? $viewer->id : null),
             'growthFormats' => \App\Domain\Community\Queries\GrowthConversations::FORMATS,
             'activeTopic' => $topic,
             'feedTab' => $tab,
             'feedScopeCounts' => app(FeedTabAvailability::class)->forViewer($request->user()),
             'search' => $search,
-            'todayScenario' => fn () => $this->todayScenario(),
-            'growthNews' => fn () => $this->latestStory(),
             'virtualFeedEnabled' => (bool) config('pmwaypoint.virtual_feed_enabled', true),
         ]);
     }
@@ -96,7 +97,8 @@ class PostController extends Controller
             'topic' => ['nullable', \Illuminate\Validation\Rule::in(['All', ...\App\Domain\Community\Queries\GrowthConversations::LEGACY, ...\App\Domain\Community\Queries\GrowthConversations::FORMATS])],
             'tag' => ['nullable', 'string', 'max:80'],
             'sort' => ['nullable', 'in:newest,liked'],
-            'view' => ['nullable', 'in:latest,for-you'],
+            // "for-you" is accepted for old links and opens Latest.
+            'view' => ['nullable', 'in:latest,for-you,top,unanswered'],
             'search' => ['nullable', 'string', 'max:80'],
             'cursor' => ['required', 'string', 'max:4096'],
             'context' => ['nullable', 'in:community,dashboard'],
@@ -109,7 +111,7 @@ class PostController extends Controller
         }
 
         $page = $feed->page($validated['tab'] ?? 'all', $validated['topic'] ?? 'All',
-            $validated['search'] ?? null, $request->user(), $validated['cursor'], $dashboard, growthTag: $dashboard ? '' : ($validated['tag'] ?? ''), growthSort: $dashboard ? 'newest' : ($validated['sort'] ?? 'newest'), growthView: $dashboard ? '' : ($validated['view'] ?? ''));
+            $validated['search'] ?? null, $request->user(), $validated['cursor'], $dashboard, growthTag: $validated['tag'] ?? '', growthSort: $validated['sort'] ?? 'newest', growthView: $dashboard ? '' : ($validated['view'] ?? ''));
         if ($dashboard) {
             $page['data'] = $feed->dashboardPosts($page['data']);
         }
@@ -121,7 +123,8 @@ class PostController extends Controller
     {
         abort_unless($post->status === 'published' && ($post->visibility === 'public' || ($post->visibility === 'members' && $request->user()?->onboarding_step >= 3
             && $request->user()?->status === 'active' && ! $request->user()?->is_admin
-            && $request->user()?->hasVerifiedEmail())), 404);
+            && $request->user()?->hasVerifiedEmail())
+            || ($post->visibility === Post::ONLY_ME && $request->user()?->id === $post->author_id)), 404);
         if ($request->user()) abort_unless(Post::query()->whereKey($post->id)->notHiddenBy($request->user()->id)->exists(), 404);
         $post->load([
             'author:id,name,status,is_admin,email_verified_at',
@@ -270,7 +273,7 @@ class PostController extends Controller
         abort_unless($request->user()?->onboarding_step >= 3 && $request->user()?->status === 'active'
             && ! $request->user()?->is_admin && $request->user()?->hasVerifiedEmail()
             && $post->status === 'published'
-            && $post->visibility === 'members'
+            && ($post->visibility === 'members' || ($post->visibility === Post::ONLY_ME && $request->user()->id === $post->author_id))
             && $post->image_path === '/posts/'.$post->id.'/media/'.$filename
             && preg_match('/\A[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)\z/iD', $filename), 404);
         if ($request->user()) abort_unless(Post::query()->whereKey($post->id)->notReportedBy($request->user()->id)->exists(), 404);

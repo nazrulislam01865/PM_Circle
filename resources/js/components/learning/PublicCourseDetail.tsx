@@ -3,6 +3,7 @@ import { SocialShareDialog } from '@/components/pm/SocialShareDialog';
 import { demoCourseHref } from '@/types/learning';
 import { applicationUrl } from '@/lib/application-url';
 import { LessonFormattedText } from './LessonFormattedText';
+import { LinkedReferences } from './LinkedReferences';
 import { CourseCoverImage } from './CourseCoverImage';
 import { Link } from '@inertiajs/react';
 import { Bookmark, Share2 } from 'lucide-react';
@@ -75,7 +76,7 @@ export function PublicCourseDetail(props: Props) {
 
                     <section className="pm-course-public-section" id="course-audience" aria-labelledby="course-audience-title">
                         <h2 id="course-audience-title">Who it’s for</h2>
-                        <p>{course.presentation?.audience || "People looking to build practical skills in this area. Bring a real or sample project to use in the exercises."}</p>{course.presentation?.language && <p className="pm-course-public-meta">Language: {courseLanguageLabel(course.presentation.language)}</p>}{course.presentation?.source_attribution && <p className="pm-course-public-meta">{course.presentation.source_attribution}</p>}
+                        <p>{course.presentation?.audience || "People looking to build practical skills in this area. Bring a real or sample project to use in the exercises."}</p>{course.presentation?.language && <p className="pm-course-public-meta">Language: {courseLanguageLabel(course.presentation.language)}</p>}{course.presentation?.source_attribution && <div className="pm-course-public-meta"><LinkedReferences text={course.presentation.source_attribution}/></div>}
                     </section>
 
                     {isMember && <div className="pm-course-public-member-tools">

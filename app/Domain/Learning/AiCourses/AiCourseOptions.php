@@ -51,6 +51,8 @@ final class AiCourseOptions
             'languages' => $plain(self::LANGUAGES),
             'tones' => $plain(self::TONES),
             'visuals' => $plain(self::VISUALS),
+            // Tags already used in the course library, offered as suggestions.
+            'tags' => $plain(CourseDetails::suggestions()),
             // Knowledge check choices: active course master data (questionTypes, difficulties, questionKinds).
             ...CourseKnowledgeChecks::options(),
         ];

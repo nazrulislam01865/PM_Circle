@@ -42,6 +42,24 @@ final class CourseLearningWorkspaceTest extends TestCase
         DB::table('learning_demo_course_enrollments')->insert(['user_id' => $member->id, 'course_slug' => $course->slug, 'created_at' => now(), 'updated_at' => now()]);
     }
 
+    public function test_previewing_a_paid_course_checks_answers_without_saving_anything(): void
+    {
+        $course = $this->course('paid');
+        $question = LearningCourseQuestion::query()->create(['course_id' => $course->id, 'code' => 'PREVIEW-1', 'section_title' => 'Introduction', 'topic_title' => 'First lesson',
+            'kind' => 'mcq', 'difficulty' => 'easy', 'prompt' => 'Pick A', 'options' => ['A' => 'Yes', 'B' => 'No'], 'correct_option' => 'A', 'explanation' => 'A is right.', 'is_published' => true]);
+        $keys = array_column(app(CourseLessonProgress::class)->lessons($course), 'key');
+        $url = '/learning/courses/'.$course->slug.'/lessons/';
+
+        $this->actingAs($this->member());
+        $this->get($url.'1')->assertInertia(fn (Assert $page) => $page->where('preview', true)->where('questions.0.id', $question->id)->missing('questions.0.correctOption')->missing('questions.0.explanation'));
+        $this->postJson($url.'1/check', ['lessonKey' => $keys[0], 'question' => $question->id, 'option' => 'A'])->assertOk()->assertJsonPath('correct', true);
+        $this->assertDatabaseCount('learning_lesson_checks', 0);
+        $this->postJson($url.'2/check', ['lessonKey' => $keys[1], 'question' => $question->id, 'option' => 'A'])->assertForbidden();
+        $this->postJson($url.'1/complete', ['lessonKey' => $keys[0]])->assertForbidden();
+        $this->postJson($url.'1/notes', ['lessonKey' => $keys[0], 'notes' => 'x'])->assertForbidden();
+        $this->get($url.'2')->assertInertia(fn (Assert $page) => $page->where('lesson.body', ''));
+    }
+
     public function test_saved_courses_are_private_persistent_and_visible_on_course_cards(): void
     {
         $course = $this->course('paid');
@@ -89,14 +107,15 @@ final class CourseLearningWorkspaceTest extends TestCase
         $this->actingAs($other)->get('/dashboard?growth=overview')->assertInertia(fn (Assert $page) => $page->where('workspace.continueCourse', null));
     }
 
-    public function test_guest_and_unenrolled_members_receive_public_outline_only(): void
+    public function test_guests_see_the_outline_and_unenrolled_members_preview_only_the_first_lesson(): void
     {
         $course = $this->course();
         $url = '/learning/courses/'.$course->slug.'/lessons/1';
         $this->get('/learning/my-learning')->assertInertia(fn (Assert $page) => $page->component('learning/MyLearning')->where('courses', [])->where('isMember', false));
         $this->get('/learning/certificates')->assertInertia(fn (Assert $page) => $page->component('learning/Certificates')->where('certificates', []));
         $this->get($url)->assertInertia(fn (Assert $page) => $page->component('learning/Lesson')->where('canRead', false)->where('lesson.body', '')->where('notes', '')->where('question', null));
-        $this->actingAs($this->member())->get($url)->assertInertia(fn (Assert $page) => $page->where('canRead', false)->where('lesson.body', ''));
+        $this->actingAs($this->member())->get($url)->assertInertia(fn (Assert $page) => $page->where('canRead', false)->where('preview', true)->where('lesson.body', 'Private first lesson.')->where('notes', '')->where('resources', []));
+        $this->get('/learning/courses/'.$course->slug.'/lessons/2')->assertInertia(fn (Assert $page) => $page->where('canRead', false)->missing('preview')->where('lesson.body', ''));
         $this->postJson($url.'/complete', ['lessonKey' => str_repeat('a', 64)])->assertForbidden();
     }
 
@@ -203,7 +222,8 @@ final class CourseLearningWorkspaceTest extends TestCase
         $this->postJson($url.'2/check', ['lessonKey' => $keys[1], 'question' => $question->id, 'option' => 'A'])->assertNotFound();
         $this->postJson($url.'1/complete', ['lessonKey' => str_repeat('a', 64)])->assertConflict();
         $course->update(['access_tier' => 'paid']);
-        $this->get($url.'1')->assertInertia(fn (Assert $page) => $page->where('canRead', false)->where('lesson.body', ''));
+        $this->get($url.'1')->assertInertia(fn (Assert $page) => $page->where('canRead', false)->where('preview', true)->where('notes', ''));
+        $this->get($url.'2')->assertInertia(fn (Assert $page) => $page->where('canRead', false)->where('lesson.body', ''));
         $this->postJson($url.'1/complete', ['lessonKey' => $keys[0]])->assertForbidden();
     }
 }

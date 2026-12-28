@@ -104,7 +104,9 @@ final class CoursePublisher
         if ($course?->trashed()) {
             throw ValidationException::withMessages(['publish' => 'The course published from this draft was deleted from the course library. Restore it or start a new draft.']);
         }
-        $data = $this->courseData($draft, array_values($lessons->all()), $access, $category);
+        $data = $this->courseData($draft, array_values($lessons->all()), $access, $category, $choices['course_takeaway_type'] ?? []);
+        // The certificate is an administrator's decision: a republish never switches it off.
+        $data['certificate_enabled'] = (bool) $course?->certificate_enabled;
         $validator = Validator::make($data, SaveLearningCourseRequest::courseRules($course, $choices));
         SaveLearningCourseRequest::validateRelationships($validator, $data);
         if ($validator->fails()) {
@@ -126,6 +128,11 @@ final class CoursePublisher
             $data['cover_path'] = $newPath;
         }
         if ($course === null) {
+            // Learners can practise with the generated questions straight away. Later changes in the course library are kept.
+            $questions = array_sum(array_map(fn (array $row): int => count($row['questions']), $attachments));
+            if ($questions > 0) {
+                $data += ['practice_enabled' => true, 'practice_question_count' => min(20, $questions), 'practice_duration_minutes' => max(5, min(20, $questions) * 2)];
+            }
             // Long titles keep a readable link: cut at a word, leaving room for a "-2" style suffix.
             $base = Str::slug($draft->title);
             if (strlen($base) > 90) {
@@ -202,15 +209,23 @@ final class CoursePublisher
      * Map the draft to the learner course shape accepted by the course editor (SaveLearningCourseRequest::courseRules).
      *
      * @param  list<AiCourseLesson>  $lessons
+     * @param  list<string>  $takeawayTypes  active takeaway types from master data
      * @return array<string, mixed>
      */
-    private function courseData(AiCourseDraft $draft, array $lessons, string $access, string $category): array
+    private function courseData(AiCourseDraft $draft, array $lessons, string $access, string $category, array $takeawayTypes): array
     {
         $brief = $draft->brief ?? [];
+        $bangla = ($brief['language'] ?? '') === 'Bangla';
+        $details = CourseDetails::published($draft, $lessons);
+        $references = array_values($brief['references'] ?? []);
+        // Up to three lesson scenarios double as open practice examples on the course page. Scored questions stay private.
+        $examples = array_slice(array_values(array_filter(array_map(fn (AiCourseLesson $lesson): array => [
+            'question' => trim((string) ($lesson->content['scenario']['question'] ?? '')), 'answer' => trim((string) ($lesson->content['scenario']['answer'] ?? '')),
+        ], $lessons), fn (array $row): bool => $row['question'] !== '' && $row['answer'] !== '')), 0, 3);
         $outline = [];
         foreach ($lessons as $lesson) {
             $module = self::fit($lesson->module, 200);
-            $outline[$module] ??= ['title' => $module, 'topics' => []];
+            $outline[$module] ??= ['title' => $module, 'topics' => [], 'summary' => self::fit($details['modules'][$lesson->module] ?? '', 10000)];
             $outline[$module]['topics'][] = self::fit($lesson->title, 200);
         }
         $objectives = array_map(fn (string $goal): string => self::fit($goal, 300), array_slice($brief['goals'] ?? [], 0, 30));
@@ -222,23 +237,26 @@ final class CoursePublisher
             // The AI brief has no length limit; the Course library does, so long text is shortened here. The draft keeps the full text.
             'title' => self::fit($draft->title, 180),
             'summary' => self::fit($draft->blurb, 5000),
-            'overview' => self::fit($draft->blurb."\n\nWho this course is for: ".$draft->audience, 10000),
+            'overview' => self::fit($details['overview'], 10000),
             'category' => $category,
             'level' => AiCourseOptions::LEVEL_MAP[$draft->level] ?? $draft->level,
             'minutes' => max(1, array_sum(array_map(fn (AiCourseLesson $lesson): int => $lesson->minutes, $lessons))),
             'access_tier' => $access,
             'is_published' => true,
-            'certificate_enabled' => false,
             'presentation' => [
-                'type' => 'Professional development', 'tags' => [], 'faq' => [], 'practice_examples' => [],
+                'type' => 'Professional development', 'tags' => $details['tags'], 'faq' => $details['faq'], 'practice_examples' => $examples,
                 'provider_name' => 'PMwaypoint by ITQAN', 'provider_description' => 'Project management learning and exam preparation resources.',
                 'audience' => self::fit($draft->audience, 10000), 'language' => $brief['language'] ?? 'English',
+                'source_attribution' => self::fit(CourseDetails::citationText(CourseDetails::citations($references)), 10000),
+                'course_note' => self::fit($details['note'], 10000),
             ],
             'objectives' => $objectives,
             'outline' => array_values($outline),
-            'lessons' => array_map(function (AiCourseLesson $lesson): array {
+            'lessons' => array_map(function (AiCourseLesson $lesson) use ($references, $takeawayTypes, $bangla): array {
                 $content = $lesson->content ?? [];
-                $sections = array_map(fn (array $block): array => ['heading' => $block['title'], 'body' => $block['text']], $content['blocks'] ?? []);
+                $sections = array_map(fn (array $block): array => ['heading' => $block['title'],
+                    // A main heading would start a new section in the library editor, so it stays a subheading.
+                    'body' => preg_replace('/^## /m', '### ', $block['text']) ?? $block['text']], $content['blocks'] ?? []);
                 $quiz = $content['quiz'] ?? ['q' => '', 'options' => [], 'correct' => 0, 'why' => ''];
                 $letters = ['A', 'B', 'C'];
                 $lettered = [];
@@ -252,6 +270,11 @@ final class CoursePublisher
                     ? ['question' => (string) $content['scenario']['question'], 'answer' => (string) $content['scenario']['answer']] : null;
                 $pairs = fn (string $key, string $a, string $b): array => array_values(array_map(fn (array $row): array => [$a => (string) ($row[$a] ?? ''), $b => (string) ($row[$b] ?? '')], array_filter(is_array($content[$key] ?? null) ? $content[$key] : [], 'is_array')));
 
+                $takeaways = array_values(array_filter(array_map('trim', $content['takeaways'] ?? [])));
+                $example = trim((string) ($content['example'] ?? ''));
+                $when = trim((string) ($content['when_to_apply'] ?? ''));
+                $citations = self::lessonCitations($references, $content['references'] ?? []);
+
                 return [
                     'uid' => $lesson->uid,
                     'section_title' => self::fit($lesson->module, 200),
@@ -262,8 +285,16 @@ final class CoursePublisher
                     'read_minutes' => $lesson->minutes,
                     'reading_sections' => $sections,
                     'body' => CourseWorkbookMapper::readingBody($sections),
-                    'takeaway' => implode("\n", $content['takeaways'] ?? []),
+                    // Headings, lists, highlights and callouts are shown as formatted text.
+                    'reading_formatted' => true,
+                    'reading_heading' => self::fit((string) ($content['reading_heading'] ?? ''), 200),
+                    'takeaway' => implode("\n", $takeaways),
+                    'example' => $example,
+                    'when_to_apply' => $when,
                     'application' => $content['prompt'] ?? '',
+                    ...self::takeawayRows($takeaways, $example, (string) ($content['prompt'] ?? ''), $when, $takeawayTypes, $bangla),
+                    'references' => CourseDetails::citationText($citations),
+                    'reference_citations' => $citations,
                     // The three-option lesson quiz stays with the lesson as a second recall card: the question bank needs four options.
                     'cue_cards' => [['question' => $content['cue']['front'] ?? '', 'answer' => $content['cue']['back'] ?? ''], $quizCard],
                     // Drafts saved before practice scenarios existed keep the quiz as their practice scenario.
@@ -271,10 +302,65 @@ final class CoursePublisher
                     'glossary' => $pairs('glossary', 'term', 'meaning'),
                     'faq' => $pairs('faq', 'question', 'answer'),
                     // Written to learning_course_questions with this lesson's uid by CourseAuthoring.
-                    'knowledge_checks' => array_map(fn (array $check): array => CourseKnowledgeChecks::bankShape($check), CourseKnowledgeChecks::stored($content)),
+                    'knowledge_checks' => array_map(fn (array $check): array => self::feedback(CourseKnowledgeChecks::bankShape($check), $sections, $bangla), CourseKnowledgeChecks::stored($content)),
                 ];
             }, $lessons),
         ];
+    }
+
+    /**
+     * One labelled row per takeaway. Types that are switched off in master data are not used.
+     *
+     * @param  list<string>  $takeaways
+     * @param  list<string>  $active
+     * @return array{takeaway_rows?: list<array{type: string, topic: string, remember: string}>}
+     */
+    private static function takeawayRows(array $takeaways, string $example, string $practice, string $when, array $active, bool $bangla): array
+    {
+        $type = fn (string ...$wanted): ?string => array_values(array_intersect($wanted, $active))[0] ?? null;
+        $rows = array_map(fn (string $text): array => [$type('idea', 'definition'), '', $text], $takeaways);
+        $rows[] = [$type('example', 'idea'), '', $example];
+        $rows[] = [$type('practical_implication', 'idea'), '', $practice];
+        $whenType = $type('when_to_apply', 'idea');
+        $rows[] = [$whenType, $whenType === 'when_to_apply' ? '' : ($bangla ? 'কখন ব্যবহার করবেন' : 'When to apply'), $when];
+        $rows = array_values(array_filter($rows, fn (array $row): bool => trim($row[2]) !== ''));
+        // Without the needed types the library builds its table from the separate fields, as before.
+        if ($rows === [] || in_array(null, array_column($rows, 0), true)) {
+            return [];
+        }
+
+        return ['takeaway_rows' => array_map(fn (array $row): array => ['type' => $row[0], 'topic' => $row[1], 'remember' => $row[2]], $rows)];
+    }
+
+    /**
+     * The author's references this lesson uses, or all of them when none was picked. Never adds a source.
+     *
+     * @param  list<string>  $references
+     * @param  list<int>  $numbers
+     * @return list<array{source_title: string, source_locator: string}>
+     */
+    private static function lessonCitations(array $references, array $numbers): array
+    {
+        $picked = array_values(array_filter(array_map(fn (int $number): ?string => $references[$number - 1] ?? null, array_filter($numbers, 'is_int'))));
+        $rows = CourseDetails::citations($picked ?: $references);
+        while ($rows !== [] && mb_strlen(CourseDetails::citationText($rows)) > 5000) {
+            array_pop($rows);
+        }
+
+        return $rows;
+    }
+
+    /** @param  list<array{heading: string, body: string}>  $sections */
+    private static function feedback(array $check, array $sections, bool $bangla): array
+    {
+        $heading = $sections[($check['revisit_section_order'] ?? 0) - 1]['heading'] ?? null;
+        if ($heading === null) {
+            unset($check['revisit_section_order']);
+
+            return $check;
+        }
+
+        return $check + ['incorrect_feedback' => $bangla ? "ঠিক হয়নি। পাঠের “{$heading}” অংশটি আবার দেখে চেষ্টা করুন।" : "Not quite. Read “{$heading}” again, then try once more."];
     }
 
     /** Shorten text to a Course library field limit at a word boundary, marking the cut with an ellipsis. */

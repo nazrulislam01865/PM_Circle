@@ -9,6 +9,11 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Some databases already have the column; adding it again would stop every later migration.
+        if (Schema::hasColumn('learning_courses', 'archived_at')) {
+            return;
+        }
+
         Schema::table('learning_courses', fn (Blueprint $table) => $table->timestamp('archived_at')->nullable());
     }
 

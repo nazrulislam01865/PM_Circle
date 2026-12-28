@@ -21,12 +21,10 @@ export function AcsLessonRow({
     lesson,
     children,
     focus = false,
-    action,
 }: {
     lesson: AcsLesson;
     children: ReactNode;
     focus?: boolean;
-    action?: ReactNode;
 }) {
     const [open, setOpen] = useState(focus);
     const summary = useRef<HTMLElement>(null);
@@ -52,22 +50,6 @@ export function AcsLessonRow({
             <AcsTag tone={badge.tone}>{badge.label}</AcsTag>
         </>
     );
-    if (action) {
-        const bodyId = `acs-lesson-review-body-${lesson.id}`;
-        return (
-            <section className="pm-acs-lesson" id={`acs-lesson-${lesson.id}`}>
-                <div className="pm-acs-review-heading">
-                    <button type="button" className="pm-acs-review-toggle"
-                        aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)}>
-                        {heading}
-                        <span aria-hidden="true">{open ? '−' : '+'}</span>
-                    </button>
-                    <div className="pm-acs-review-action">{action}</div>
-                </div>
-                <div className="pm-acs-lesson-body" id={bodyId} hidden={!open}>{children}</div>
-            </section>
-        );
-    }
     return (
         <details
             className="pm-acs-lesson"

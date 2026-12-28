@@ -280,8 +280,10 @@ html[data-pm-brand="growth"] .pm-course-reference .co .btn{--line-ui:1.6;font-we
 .pm-course-reference .co-course-layout > .co-course-main { grid-area: main; margin: 0; }
 .pm-course-reference .co-course-side { grid-area: side; grid-template-columns: minmax(0, 1fr); min-width: 0; overflow-wrap: anywhere; }
 .pm-course-reference .co-access-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.pm-course-reference .co-access-actions > .btn { flex: 1 1 8rem; justify-content: center; text-align: center; }
+.pm-course-reference .co-access-actions > .btn { flex: 1 1 8rem; display: inline-flex; align-items: center; justify-content: center; min-height: 48px; margin: 0; box-sizing: border-box; text-align: center; }
 .pm-course-reference .co-access-actions > .co-access-main { flex-basis: 100%; }
+/* The brand fixes button height, so the three course actions are sized together here. */
+html[data-pm-brand="growth"] .pm-course-reference .co .co-access-actions > .btn { height: 48px; min-height: 48px; max-height: none; padding-block: 0; }
 .pm-course-reference .co-hero-meta { display: inline-block; margin-top: 8px; }
 .pm-course-reference .co-lesson small { color: var(--pmw-muted); font-weight: 400; white-space: nowrap; }
 @media (max-width: 860px) {
@@ -297,6 +299,31 @@ html[data-pm-brand="growth"] .pm-course-reference .co .btn{--line-ui:1.6;font-we
 .pm-course-reference .co-preview-group:empty { display: none; }
 .pm-course-reference .co-preview-comment { display: block; box-sizing: border-box; width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--pmw-border); border-radius: 10px; background: var(--pmw-surface); font: inherit; resize: none; }
 .pm-course-reference .co-preview-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-radius: 14px; background: var(--pmw-primary-soft); }
+.pm-course-reference .co-staff-return { margin-bottom: 20px; }
 .pm-course-reference .co-preview-bar p { margin: 2px 0 0; color: var(--pmw-muted); font-size: var(--pmw-type-control); }
 @media (max-width: 560px) { .pm-course-reference .co-preview-bar > .btn { width: 100%; justify-content: center; } }
 .pm-course-reference .co-reader .pm-lesson-cue-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+
+/* Plan chips and order, directly above the course grid. */
+.co-browse-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px}
+.co-plans{display:flex;flex-wrap:wrap;gap:8px}
+html .co-plans button{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border:1px solid var(--pmw-border);border-radius:999px;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+html .co-plans button[aria-pressed="true"]{border-color:var(--pmw-primary-fill,#5535d4);background:var(--pmw-primary-fill,#5535d4);color:var(--pmw-on-fill,#fff)}
+.co-plans button small{font-size:.75rem;font-weight:500;opacity:.75}
+.co-order{display:flex;align-items:center;gap:8px;margin-inline-start:auto}
+.co-order>span{white-space:nowrap;font-size:.875rem}
+.co-order .pm-dropdown-trigger{min-width:10rem}
+@media(max-width:640px){.co-order{width:100%;margin:0}.co-order>.pm-dropdown-trigger,.co-order>div{flex:1}.co-plans{width:100%;gap:6px}html .co-plans button{flex:1;justify-content:center;padding:0 8px}}
+
+/* Guided course finder: offered up front, before the filters. */
+.co-guide{display:flex;align-items:center;gap:16px;margin:0 0 18px;padding:18px 20px;border:1px solid var(--pmw-border);border-radius:16px;background:var(--pmw-primary-soft,#f1eefd)}
+.co-guide-icon{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:14px;background:var(--pmw-primary-fill,#5535d4);color:var(--pmw-on-fill,#fff)}
+.co-guide-icon svg{width:24px;height:24px}
+.co-guide>div{flex:1;min-width:0}
+html .pm-course-reference .co-guide h2{margin:0;font-size:1.125rem;line-height:1.4}
+.co-guide p{margin:4px 0 0}
+.co-guide .btn{flex:none}
+.co-guided{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 16px}
+.co-guided button{min-height:44px;padding:0 8px;border:0;background:transparent;color:var(--pmw-primary);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+@media(max-width:640px){.co-guide{flex-wrap:wrap;gap:12px;padding:14px}.co-guide>div{flex-basis:0}.co-guide .btn{flex:1 0 100%}}
+@media(max-width:640px){html .co-plans button{white-space:nowrap;flex:1 1 auto;gap:4px}}

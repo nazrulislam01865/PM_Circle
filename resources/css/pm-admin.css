@@ -1193,3 +1193,18 @@
 @media (min-width: 58.0625rem) {
     .pm-admin-sidebar > .pm-admin-brand { position: sticky; top: calc(-1 * var(--s3)); z-index: 2; background: var(--surface); }
 }
+
+/* Master data: one line for each value, with the add form above the list. */
+.pm-admin-master-main{container:pm-master/inline-size}
+.pm-admin-master-main>.pm-admin-master-create{border-top:0;padding-top:0;border-bottom:1px solid var(--border);padding-bottom:var(--s5)}
+.pm-admin-master-rows .pm-admin-master-row{grid-template-columns:minmax(8rem,1.1fr) minmax(0,2fr) 5.5rem auto auto;align-items:end}
+.pm-admin-master-rows .pm-admin-master-row>.pm-admin-button,.pm-admin-master-rows .pm-admin-master-row>.pm-admin-master-option-actions{grid-column:auto;justify-self:end}
+@container pm-master (max-width:38rem){.pm-admin-master-rows .pm-admin-master-row{grid-template-columns:minmax(0,1fr) 5.5rem}.pm-admin-master-rows .pm-admin-master-code{grid-column:1/-1}.pm-admin-master-rows .pm-admin-master-active{align-self:center}.pm-admin-master-create-fields{grid-template-columns:minmax(0,1fr)}}
+.pm-admin-course-return{display:inline-flex;justify-self:start;align-self:flex-start;width:fit-content;align-items:center;gap:var(--s2);min-height:var(--control-height);padding:0 var(--s4);margin-bottom:var(--s3);border:1px solid var(--border);border-radius:var(--radius-control);background:var(--blue-soft);color:var(--blue);font-weight:var(--semibold);font-size:var(--text-ui)}
+
+/* Course library on narrow screens: the row menu sits in the card's top corner, beside the title. */
+.pm-admin .pm-admin-content table.pm-course-admin-table.pm-stack-table > tbody > tr { position: relative; }
+.pm-admin .pm-admin-content table.pm-course-admin-table.pm-stack-table > tbody > tr > td:first-child { padding-inline-end: calc(var(--control-height) + .75rem); }
+.pm-admin .pm-admin-content table.pm-course-admin-table.pm-stack-table > tbody > tr > td:first-child .pm-course-admin-table-course { min-width: 0; }
+.pm-admin .pm-admin-content table.pm-course-admin-table.pm-stack-table > tbody > tr > td:last-child { position: absolute; inset-block-start: .875rem; inset-inline-end: .875rem; width: auto !important; }
+.pm-admin .pm-admin-content table.pm-course-admin-table.pm-stack-table > tbody > tr > td:last-child::before { display: none; }

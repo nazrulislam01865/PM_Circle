@@ -75,7 +75,7 @@ final class AiCoursePresenter
             'submitBlockers' => $blockers,
             // Catalogue category used on publish; null when the free-text topic is not an active course category and none was chosen.
             'category' => CoursePublisher::category($draft),
-            'categoriesHref' => route('admin.master-data.index', [], false),
+            'categoriesHref' => route('admin.master-data.index', ['category' => 'course_category'], false),
         ];
     }
 
@@ -114,6 +114,11 @@ final class AiCoursePresenter
                 && in_array($draft->stage, ['draft', 'outline', 'lessons', 'in_review'], true) && CourseStage::progress($draft, $lessons, 3)['maxStep'] >= 3,
             'setupHref' => $user && StaffAccess::allows($user, 'courses.manage') && StaffAccess::allows($user, 'ai_workspace.manage')
                 && app(AiAdminAccess::class)->allows($user, 'ai.manage_features') ? route('admin.ai.course-assistant-settings.index', [], false).'#course-cover' : null,
+            'usage' => \Illuminate\Support\Facades\DB::table('ai_requests')->where('subject_type', 'course_image')->where('subject_id', $draft->id)
+                ->orderByDesc('id')->limit(20)->get(['id', 'status', 'input_tokens', 'output_tokens', 'created_at'])
+                ->map(fn (object $row): array => ['id' => (int) $row->id, 'completed' => $row->status === 'completed',
+                    'inputTokens' => (int) $row->input_tokens, 'outputTokens' => (int) $row->output_tokens,
+                    'at' => \Illuminate\Support\Carbon::parse($row->created_at)->toIso8601String()])->all(),
             'error' => match ($state) {
                 'stale' => 'The cover no longer matches this course or its saved file is missing. Generate a fresh cover.',
                 'unknown' => 'The provider outcome is unconfirmed. Check the AI request before requesting another image.',
@@ -156,6 +161,7 @@ final class AiCoursePresenter
                 'readingHeading' => (string) ($content['reading_heading'] ?? ''), 'example' => (string) ($content['example'] ?? ''),
                 'whenToApply' => (string) ($content['when_to_apply'] ?? ''),
             ],
+            'pictures' => LessonPictures::forLesson($lesson), 'visuals' => LessonVisuals::forLesson($lesson), 'visualsBlocker' => LessonVisuals::blocker($lesson),
             'starter' => $lesson->starter !== null, 'reviewed' => $lesson->reviewed_at !== null,
         ];
     }

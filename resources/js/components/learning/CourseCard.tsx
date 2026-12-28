@@ -1,3 +1,4 @@
+import { CourseTierBadge } from '@/components/pm/PlanBadge';
 import { tr } from '@/lib/i18n';
 import { applicationUrl } from '@/lib/application-url';
 import { CourseCoverImage } from './CourseCoverImage';
@@ -54,7 +55,7 @@ export function CourseCard({ course, saved, listView = false, saving = false, on
         <Link href={applicationUrl(course.href)} className={`pm-catalog-course-cover${course.saveType !== 'course' && !course.coverUrl ? ' is-without-cover' : ''}`} aria-label={`View ${course.title}`}>
             <CourseCoverImage src={course.coverUrl}/>
             <span className={`pm-catalog-course-badge${free ? ' is-free' : ''}`}>
-                {locked && <LockKeyhole size={12} aria-hidden="true" />}{available ? (free ? 'Free' : course.accessTier === 'paid' ? 'Paid' : course.accessTier.toUpperCase()) : 'Coming soon'}
+                {locked && <LockKeyhole size={12} aria-hidden="true" />}{available ? <CourseTierBadge tier={course.accessTier}/> : 'Coming soon'}
             </span>
         </Link>
         <div className="pm-catalog-course-info">

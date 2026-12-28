@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\PublicSite;
 
+use App\Domain\Support\SupportAttachment;
 use App\Http\Controllers\Controller;
 use App\Support\Admin\PublicPageContent;
 use App\Mail\ContactConfirmationLink;
@@ -62,6 +63,7 @@ final class ContactController extends Controller
             'message' => ['required', 'string', 'min:10', 'max:5000'],
             'recaptcha_token' => ['required', 'string', 'max:2048'],
             'website' => ['nullable', 'size:0'], // Hidden honeypot. Not a substitute for CAPTCHA.
+            'attachment' => SupportAttachment::rules($request->file('attachment')),
         ]);
 
         $supportEmail = config('contact.support_email');
@@ -106,6 +108,13 @@ final class ContactController extends Controller
             'subject' => $data['subject'],
             'message' => $data['message'],
         ], now()->addMinutes($minutes));
+
+        $receipt = hash('sha256', $token);
+        if ($request->hasFile('attachment') && ! SupportAttachment::storeForGuest($request->file('attachment'), $receipt)) {
+            Cache::forget($cacheKey);
+
+            return back()->withErrors(['attachment' => 'The attachment could not be saved. Please try again.']);
+        }
 
         try {
             $url = URL::temporarySignedRoute('contact.confirm', now()->addMinutes($minutes), ['token' => $token]);
@@ -152,7 +161,7 @@ final class ContactController extends Controller
             if (! DB::table('verified_guest_support_messages')->where('receipt', $receipt)->exists()) {
                 throw new \RuntimeException('Unable to record confirmed guest request.');
             }
-            $emailService->send($recipient, new ContactSupportMessage($pending));
+            $emailService->send($recipient, new ContactSupportMessage($pending + ['hasAttachment' => SupportAttachment::guestPath($receipt) !== null]));
             Cache::forget($key);
 
             return redirect()->route('help-center')->with('contact_status', 'Your email was verified and your message was sent to PMwaypoint support.');

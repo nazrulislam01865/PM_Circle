@@ -28,7 +28,7 @@ export type EventSectionCopy = {
 };
 export type EventPageContent = EventSectionCopy & { title: string; description: string; host_title: string; host_description: string; host_visible: boolean; host_action: string; advertisements: EventAdvertisement[] };
 export type EventPage<T> = { data: T[]; current_page: number; last_page: number; total: number; from: number | null; to: number | null; links: { url: string | null; label: string; active: boolean }[] };
-export type EventComment = { id: number; name: string; message: string };
+export type EventComment = { id: number; name: string; message: string; avatar_path?: string | null; reactions?: { total: number; viewer: string | null } | null };
 export type EventSummary = { id: number; title: string; slug: string; status: string };
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 export function eventDateParts(isoDate: string): { day: string; month: string; full: string } {

@@ -98,6 +98,38 @@ final class PublicContactTest extends TestCase
         $this->actingAs($admin)->get(route('admin.support.index'))->assertInertia(fn ($p) => $p->where('guestMessages.data.0.email', 'visitor@example.invalid'));
     }
 
+    public function test_guest_attachment_is_private_and_downloadable_by_an_admin(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        Mail::fake();
+        Http::fake([
+            'https://www.google.com/recaptcha/api/siteverify' => Http::response([
+                'success' => true,
+                'hostname' => parse_url(route('contact.submit'), PHP_URL_HOST),
+            ]),
+        ]);
+
+        $this->post(route('contact.submit'), [...$this->validContact(), 'attachment' => \Illuminate\Http\UploadedFile::fake()->create('notes.exe', 10)])
+            ->assertSessionHasErrors('attachment');
+        $this->post(route('contact.submit'), [...$this->validContact(), 'attachment' => \Illuminate\Http\UploadedFile::fake()->create('proof.pdf', 100, 'application/pdf')])
+            ->assertRedirect(route('help-center'));
+
+        $url = null;
+        Mail::assertSent(ContactConfirmationLink::class, function (ContactConfirmationLink $message) use (&$url): bool {
+            $url = $message->verificationUrl;
+
+            return true;
+        });
+        $this->get($url);
+        Mail::assertSent(ContactSupportMessage::class, fn (ContactSupportMessage $message): bool => $message->details['hasAttachment']);
+
+        $id = \Illuminate\Support\Facades\DB::table('verified_guest_support_messages')->value('id');
+        $route = route('admin.support.guest-attachment', $id);
+        $this->get($route)->assertRedirect();
+        $admin = \App\Models\User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now(), 'onboarding_step' => 3]);
+        $this->actingAs($admin)->get($route)->assertOk()->assertDownload('support-attachment.pdf');
+    }
+
     public function test_failed_captcha_does_not_send_contact_confirmation(): void
     {
         Http::fake([

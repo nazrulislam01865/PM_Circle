@@ -30,10 +30,12 @@ test('references are links on every learner page', () => {
     assert.match(read('components/learning/LinkedReferences.tsx'), /rel="noopener noreferrer nofollow"/);
 });
 
-test('cover prompt, auto generate and regenerate are offered on every workspace step', () => {
+test('cover prompt, auto generate and regenerate are offered once the lesson plan is ready', () => {
     const panel = read('components/admin/ai-courses/workspace/CourseCoverPanel.tsx');
     for (const label of ['Auto generate', 'Generate from prompt', 'Auto regenerate', 'Regenerate from prompt']) assert.ok(panel.includes(label), label);
     // Shown but disabled with a reason when it cannot be used yet, never silently missing.
     assert.match(panel, /disabled=\{busy \|\| !action\}/);
-    assert.match(read('pages/admin/ai-courses/Workspace.tsx'), /\{draft\.cover && \(\s*<CourseCoverPanel/);
+    const workspace = read('pages/admin/ai-courses/Workspace.tsx');
+    assert.match(workspace, /draft\.progress\.maxStep >= 3 && \(\s*<CourseCoverPanel/);
+    assert.ok(workspace.indexOf('<Panel {...props} />') < workspace.indexOf('<CourseCoverPanel'), 'below the step content');
 });

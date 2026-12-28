@@ -1,11 +1,14 @@
 import { applicationUrl } from '@/lib/application-url';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { router, Head, Link, useForm, usePage } from '@inertiajs/react';
 import { EventAction, EventBanner, EventFormErrors } from '@/components/events/EventComponents';
 import { eventDateParts, eventHref, type EventComment, type EventDetail, type EventPage, type EventPreview, type EventSectionCopy } from '@/components/events/eventTypes';
 import { eventCalendar } from '@/components/events/eventCalendar';
 import { LinkedPagination } from '@/components/pm/Pagination';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
+import { Avatar } from '@/components/pm/Avatar';
+import { CommentMentionText } from '@/components/community/CommentMentionText';
+import { CommentEngagementActions } from '@/components/community/CommentEngagementActions';
 import type { RewardPromotionData } from '@/types/reward';
 import { CompactTextCommentEntry } from '@/components/community/CompactTextCommentEntry';
 
@@ -64,7 +67,8 @@ function EventDiscussion({ event, comments, viewer, canComment }: { event: Event
     const copy = useDetailCopy();
     const form = useForm({ name: viewer?.name ?? '', message: '' });
     return <section className="pm-event-detail-panel pm-event-discussion" aria-labelledby="pm-event-discussion-heading"><h2 id="pm-event-discussion-heading">{copy?.detail_discussion ?? 'Public discussion'}</h2><p>{event.discussionOpen ? 'Comments and display names are public after administrator approval.' : 'Discussion is closed.'}</p>
-        <div className="pm-event-comments" aria-live="polite">{comments.data.length ? comments.data.map(comment => <article key={comment.id}><strong>{comment.name}</strong><p>{comment.message}</p></article>) : <p>No comments yet.</p>}</div>
+        <div className="pm-event-comments" aria-live="polite">{comments.data.length ? comments.data.map(comment => <article key={comment.id}><div className="pm-event-comment-author"><Avatar name={comment.name} src={comment.avatar_path} size={32} disableDemoFallback/><strong>{comment.name}</strong></div><p><CommentMentionText body={comment.message}/></p>
+            {comment.reactions && <CommentEngagementActions endpoint={`/content-reactions/event-comment/${comment.id}`} initial={comment.reactions.viewer} total={comment.reactions.total} canInteract={Boolean(viewer)} onJoin={() => router.visit(applicationUrl('/login'))} showReply={false} onReply={() => {}}/>}</article>) : <p>No comments yet.</p>}</div>
         <LinkedPagination links={comments.links} label="Comment pages"/>
         {event.discussionOpen && canComment && <form className="pm-event-comment-form" onSubmit={e => { e.preventDefault(); form.post(applicationUrl(`${eventHref(event.slug)}/comments`), { preserveScroll: true, onSuccess: () => form.reset('message') }); }}>
             {!viewer && <><label className="pm-guide-field-label" htmlFor="event-comment-author">Display name</label><input className="pm-guide-control" id="event-comment-author" required maxLength={80} value={form.data.name} onChange={e => form.setData('name', e.target.value)}/></>}

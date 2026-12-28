@@ -79,7 +79,7 @@ final class AiCourseCompleteFieldsTest extends TestCase
         $this->assertStringContainsString('### What you will practise', $course->overview);
         $this->assertSame(['My tag'], $page['tags'], 'Tags the author chose are kept.');
         $this->assertSame('Who is this course for?', $page['faq'][0]['question']);
-        $this->assertCount(1, $page['practice_examples']);
+        $this->assertSame([], $page['practice_examples'], 'Lesson scenarios are not listed a second time under Practice.');
         $this->assertSame("PMI risk guide — https://example.org/risk?a=1\nPMBOK Guide, 7th edition", $page['source_attribution']);
         $this->assertSame('The workplace examples are fictional.', $page['course_note']);
         $this->assertSame('What a risk is.', $course->outline[0]['summary']);

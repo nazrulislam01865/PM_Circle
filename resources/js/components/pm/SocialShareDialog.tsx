@@ -2,7 +2,26 @@ import { applicationUrl } from '@/lib/application-url';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Copy } from 'lucide-react';
 import { SocialBrandIcon } from './SocialBrandIcon';
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
+
+type ShareTarget = { href: string; title: string };
+let listener: ((target: ShareTarget) => void) | null = null;
+
+/** Open the one share dialog from a menu item or a hook, which have nowhere of their own to mount it. */
+export function openShare(href: string, title: string) {
+    // Let an open menu close and hand focus back before the dialog takes it.
+    window.setTimeout(() => listener?.({ href, title }), 0);
+}
+
+/** Mounted once, beside the app. */
+export function ShareHost() {
+    const [target, setTarget] = useState<ShareTarget | null>(null);
+    useEffect(() => {
+        listener = setTarget;
+        return () => { listener = null; };
+    }, []);
+    return target ? <SocialShareDialog href={target.href} title={target.title} open onOpenChange={open => { if (!open) setTarget(null); }}/> : null;
+}
 
 /** Shares only a caller-supplied public route; no network calls or tracking. */
 export function SocialShareDialog({ href, title, trigger, open, onOpenChange }: {

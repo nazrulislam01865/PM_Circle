@@ -1,4 +1,5 @@
 import type challengePage from '@/data/daily-challenge.json';
+import { CommentMentionText } from '@/components/community/CommentMentionText';
 import { Head, Link, router } from '@inertiajs/react';
 import { Share2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -301,7 +302,7 @@ export default function Show({
                                 onDeleted={refresh}
                             />
                         </div>
-                        <p className="gc-body">{ownAnswer.body}</p>
+                        <p className="gc-body"><CommentMentionText body={ownAnswer.body}/></p>
                     </div>
                     <GrowthAssessment answer={ownAnswer} />
                     {canRespond && <GrowthResponseForm key={`followup-${scenario.id}`} scenarioId={scenario.id}

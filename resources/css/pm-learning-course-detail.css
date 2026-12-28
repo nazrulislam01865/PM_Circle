@@ -197,3 +197,86 @@
 .pm-social-share-options .pm-social-brand-x { color: #000; }
 :root.dark .pm-social-share-options .pm-social-brand-x { color: #fff; }
 .pm-course-share-dialog .pm-guide-control { width: 100%; min-width: 0; }
+
+/* Ratings and reviews: rating box beside featured reviews and the full list. */
+.pm-course-reviews-section h3 { margin: 0; color: var(--pm-guide-ink); font: var(--pm-guide-weight-h2) var(--pm-guide-text-h3)/var(--pm-guide-line-h3) var(--pm-guide-font); }
+.pm-course-reviews-layout > aside { position: sticky; top: 7rem; display: grid; gap: var(--s3); min-width: 0; padding: var(--s4); border: 1px solid var(--pm-guide-line); border-radius: 1rem; }
+.pm-course-reviews-layout > aside:empty { display: none; }
+.pm-course-reviews-layout > aside:empty + .pm-course-review-main { grid-column: 1 / -1; }
+html .pm-course-reviews-section .pm-course-review-average { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0; text-align: start; }
+html .pm-course-reviews-section .pm-course-review-average > strong { color: var(--pm-guide-ink); font: var(--pm-guide-weight-h2) var(--pm-guide-text-h2)/var(--pm-guide-line-h2) var(--pm-guide-font); }
+.pm-course-review-average > .pm-course-detail-meta { flex-basis: 100%; }
+html .pm-course-review-five-stars.pm-course-review-five-stars { gap: 1px; color: var(--pm-guide-star); }
+html .pm-course-reviews-section .pm-course-review-distribution { gap: 0; margin: 0; }
+html .pm-course-reviews-section button.pm-course-review-distribution-row { min-height: 36px; padding: 0 var(--s1); border: 0; border-radius: .5rem; background: transparent; font: inherit; font-size: var(--pm-guide-text-meta); color: var(--pm-guide-muted); cursor: pointer; }
+html .pm-course-reviews-section button.pm-course-review-distribution-row:hover:not(:disabled), html .pm-course-reviews-section button.pm-course-review-distribution-row[aria-pressed="true"] { background: var(--pm-guide-pale); color: var(--pm-guide-ink); }
+html .pm-course-reviews-section button.pm-course-review-distribution-row:disabled { opacity: .55; cursor: default; }
+
+.pm-course-review-main { display: grid; gap: var(--s4); min-width: 0; align-content: start; }
+.pm-course-review-main > * { min-width: 0; }
+.pm-course-review-write { display: grid; justify-items: start; gap: var(--s3); }
+.pm-course-review-all { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--s4); border: 1px solid var(--pm-guide-blue); border-radius: var(--radius-control); background: var(--pm-guide-white); color: var(--pm-guide-blue); font: inherit; font-weight: var(--pm-guide-weight-control); cursor: pointer; }
+.pm-course-review-all:hover { background: var(--pm-guide-pale); }
+.pm-course-review-empty { margin: 0; color: var(--pm-guide-muted); }
+.pm-course-review-heading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
+.pm-course-review-heading > span { color: var(--pm-guide-muted); font-size: var(--pm-guide-text-meta); }
+.pm-course-review-heading > div { display: flex; gap: var(--s2); margin-inline-start: auto; }
+.pm-course-review-heading > div > button { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--pm-guide-line); border-radius: 50%; background: var(--pm-guide-white); color: var(--pm-guide-ink); cursor: pointer; }
+
+.pm-course-review-featured { display: grid; gap: var(--s3); min-width: 0; }
+.pm-course-review-track-row { display: grid; grid-auto-flow: column; grid-auto-columns: calc(50% - 8px); gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.pm-course-review-track-row > article { min-width: 0; padding: var(--s4); border: 1px solid var(--pm-guide-line); border-radius: .75rem; scroll-snap-align: start; }
+.pm-course-review-track-row p { margin: var(--s2) 0 0; }
+.pm-course-review-dots { display: flex; justify-content: center; gap: var(--s1); }
+.pm-course-review-dots button { width: 24px; height: 24px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.pm-course-review-dots button::before { content: ""; display: block; width: 10px; height: 10px; margin: auto; border-radius: 1rem; background: var(--control-border, #9a9ab0); }
+.pm-course-review-dots button[aria-current="true"]::before { width: 22px; background: var(--pm-guide-ink); }
+
+.pm-course-review-filters { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.pm-course-review-filters select { min-height: 44px; max-width: 100%; padding: 0 var(--s6) 0 var(--s3); border: 1px solid var(--control-border, #9a9ab0); border-radius: 2rem; background-color: var(--pm-guide-white); color: var(--pm-guide-ink); font: inherit; font-weight: var(--pm-guide-weight-control); cursor: pointer; }
+
+html .pm-course-reviews-section .pm-course-review-list { display: grid; gap: var(--s3); }
+html .pm-course-reviews-section .pm-course-review-entry { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: start; gap: var(--s2) var(--s3); min-width: 0; padding: var(--s4); border: 1px solid var(--pm-guide-line); border-radius: .75rem; }
+html .pm-course-reviews-section .pm-course-review-author { display: grid; justify-items: start; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; }
+.pm-course-review-author strong { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); color: var(--pm-guide-ink); }
+.pm-course-review-you { padding: 0 var(--s2); border-radius: 1rem; background: var(--pm-guide-pale); color: var(--pm-guide-blue); font-size: var(--pm-guide-text-meta); }
+.pm-course-review-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s1) var(--s3); }
+.pm-course-review-helpful { margin-inline-start: auto; }
+.pm-course-review-helpful:empty { display: none; }
+.pm-course-review-content > p { margin-block: var(--s2) 0; }
+.pm-course-review-content > p.is-clamped, .pm-course-review-track-row p.is-clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.pm-course-review-link { min-height: 36px; padding: 0; border: 0; background: transparent; color: var(--pm-guide-blue); font: inherit; font-weight: var(--pm-guide-weight-control); cursor: pointer; }
+/* Attachments stay thumbnails; opening one shows it full size. */
+html .pm-course-reviews-section .pm-comment-inline-image img { max-width: min(100%, 140px); max-height: 140px; object-fit: cover; }
+
+/* The viewer's own rating, opened from "Write a review". */
+html .pm-course-reviews-section .pm-course-review-editor { justify-self: stretch; margin: 0; padding: var(--s4); border: 1px solid var(--pm-guide-line); border-radius: .75rem; }
+html .pm-course-reviews-section .pm-review-own-rating > strong { color: var(--pm-guide-ink); }
+html .pm-course-reviews-section .pm-course-review-editor .pm-review-comment-row { padding: var(--s3); border: 0; border-radius: .75rem; background: var(--pm-guide-pale); }
+html .pm-course-reviews-section .pm-comment-compose-field { border: 1px solid var(--pm-guide-line); border-radius: .875rem; background: var(--pm-guide-white); }
+html .pm-course-reviews-section .pm-comment-compose-field:focus-within { border-color: var(--pm-guide-focus); }
+html .pm-course-reviews-section .pm-course-review-editor .pm-comment-compose textarea { margin: 0; min-height: 0; border: 0; background: transparent; }
+.pm-review-word { display: block; min-height: 1.5em; font-size: var(--pm-guide-text-meta); color: var(--pm-guide-muted); }
+.pm-lesson-stars:has(label:hover) label { color: var(--pm-guide-muted); }
+.pm-lesson-stars:has(label:hover) label:hover, .pm-lesson-stars label:has(~ label:hover) { color: var(--pm-guide-amber); }
+
+@container (max-width: 44rem) {
+    html .pm-course-reviews-section .pm-course-reviews-layout { grid-template-columns: minmax(0, 1fr); }
+    .pm-course-reviews-layout > aside { position: static; }
+}
+
+@container (max-width: 36rem) {
+    .pm-course-reviews-layout > aside { padding: var(--s3); }
+    .pm-course-review-track-row { grid-auto-columns: 85%; }
+    html .pm-course-reviews-section .pm-course-review-entry { grid-template-columns: minmax(0, 1fr); padding: var(--s3); }
+    html .pm-course-reviews-section .pm-course-review-author { grid-auto-flow: column; justify-content: start; align-items: center; }
+    .pm-course-review-filters select { flex: 1 1 8rem; }
+    html .pm-course-reviews-section .pm-course-review-editor { padding: var(--s3); }
+    /* Give each comment the full width; its edit and delete sit underneath. */
+    html .pm-course-reviews-section .pm-review-comment-line { flex-wrap: wrap; gap: 0; }
+    html .pm-course-reviews-section .pm-review-comment-line > p { flex: 1 1 100%; margin: 0; }
+    html .pm-course-reviews-section .pm-review-comment-line > .pm-review-row-actions { margin-inline-start: auto; }
+}
+
+/* The lesson card is narrow: keep the empty comment box to one line, with no scroll arrows. */
+html .pm-lesson-course-engagement .pm-comment-compose textarea:placeholder-shown { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

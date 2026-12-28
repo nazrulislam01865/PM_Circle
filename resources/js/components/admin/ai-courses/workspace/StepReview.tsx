@@ -1,9 +1,6 @@
 import { router, useForm } from '@inertiajs/react';
 import { useRef, useState, type FormEvent } from 'react';
 import { AcsCheck, AcsForm } from '../AcsField';
-import { AcsLessonEditor } from '../AcsLessonEditor';
-import { AcsLessonPreview } from '../AcsLessonPreview';
-import { AcsLessonRow } from '../AcsLessonRow';
 import { AcsIssues } from '../AcsData';
 import {
     AcsActions,
@@ -16,6 +13,7 @@ import {
 import { acsPaths, acsUrl } from '../routes';
 import { CourseDetailsPreview } from './CourseDetailsCard';
 import { coverReady } from './cover-state';
+import { lessonStatus, ReviewLesson, reviewable } from './ReviewLesson';
 import { stay, type WorkspaceStepProps } from './types';
 
 /** Step 4: edit and preview each lesson, mark lessons reviewed, send to review and approve. */
@@ -27,6 +25,11 @@ export function StepReview({
     previewedCover,
 }: WorkspaceStepProps) {
     const [busyLesson, setBusyLesson] = useState<number | null>(null);
+    const [selected, setSelected] = useState(() => (draft.lessons.find((lesson) => !lesson.reviewed) ?? draft.lessons[0])?.id);
+    const current = draft.lessons.find((lesson) => lesson.id === selected) ?? draft.lessons[0];
+    // The next lesson still waiting for review, looking forwards first.
+    const after = current ? [...draft.lessons.slice(draft.lessons.indexOf(current) + 1), ...draft.lessons.slice(0, draft.lessons.indexOf(current))]
+        .find((lesson) => !lesson.reviewed) : undefined;
     const [submitting, setSubmitting] = useState(false);
     const lessonRequest = useRef(false);
     const [lessonError, setLessonError] = useState('');
@@ -77,57 +80,31 @@ export function StepReview({
 
     return (
         <AcsCard title="Review & preview">
-            <p>
-                <b>
-                    {draft.reviewedCount} of {draft.lessons.length} lessons
-                    reviewed.
-                </b>{' '}
-                Check explanations, facts and referenced evidence, not just
-                whether the generation succeeded.
-            </p>
+            <div className="pm-acs-review-progress">
+                <p><b>{draft.reviewedCount} of {draft.lessons.length} lessons reviewed</b></p>
+                <progress value={draft.reviewedCount} max={Math.max(1, draft.lessons.length)} aria-label="Lessons reviewed" />
+            </div>
             {draft.lessons.length > 0 && (
-                <CourseDetailsPreview
-                    details={draft.details}
-                    tags={draft.brief.tags}
-                />
+                <CourseDetailsPreview details={draft.details} tags={draft.brief.tags} />
             )}
-            {draft.lessons.length ? (
-                draft.lessons.map((lesson) => (
-                    <AcsLessonRow key={lesson.id} lesson={lesson}
-                        action={lesson.content && lesson.outcome.trim() && !lesson.starter &&
-                            permissions.canReview && draft.stage !== 'published' && (
-                            <AcsButton variant={lesson.reviewed ? 'outline' : 'primary'}
-                                disabled={busyLesson !== null}
-                                aria-label={`${lesson.reviewed ? 'Reopen review for' : 'Mark reviewed:'} ${lesson.title}`}
-                                onClick={() => toggleReview(lesson.id)}>
-                                {busyLesson === lesson.id ? 'Saving…' : lesson.reviewed ? 'Reopen review' : 'Mark reviewed'}
-                            </AcsButton>
-                        )}>
-                        {permissions.canEdit && (
-                            <AcsLessonEditor
-                                key={`${lesson.id}-${JSON.stringify(lesson.content)}`}
-                                draftId={draft.id}
-                                lesson={lesson}
-                                options={options}
-                                resetWarning={
-                                    lesson.reviewed && !resetWarning
-                                        ? 'This lesson is marked reviewed. Saving changed content clears its review.'
-                                        : resetWarning
-                                }
-                            />
-                        )}
-                        {lesson.starter && (
-                            <AcsState tone="warning">
-                                Starter draft. Add topic-specific reading and
-                                replace the generic quiz question before review.
-                            </AcsState>
-                        )}
-                        <AcsLessonPreview
-                            lesson={lesson}
-                            questionTypes={options.questionTypes}
-                        />
-                    </AcsLessonRow>
-                ))
+            {current ? (
+                <div className="pm-acs-review">
+                    <div>
+                        <nav className="pm-acs-review-list" aria-label="Lessons to review">
+                            {draft.lessons.map((lesson) => (
+                                <button key={lesson.id} type="button" aria-current={lesson.id === current.id ? 'true' : undefined}
+                                    className={lesson.reviewed ? 'is-done' : undefined} onClick={() => setSelected(lesson.id)}>
+                                    <span aria-hidden="true">{lesson.reviewed ? '✓' : lesson.position}</span>
+                                    <span><b>{lesson.title}</b><small>{lessonStatus(lesson)}</small></span>
+                                </button>
+                            ))}
+                        </nav>
+                    </div>
+                    <ReviewLesson key={current.id} draft={draft} lesson={current} options={options} resetWarning={resetWarning}
+                        permissions={permissions} busy={busyLesson !== null}
+                        onToggle={() => toggleReview(current.id)}
+                        onNext={after && reviewable(after) ? () => { setSelected(after.id); document.querySelector('.pm-acs-review')?.scrollIntoView({ block: 'start' }); } : undefined} />
+                </div>
             ) : (
                 <p>No lessons to review.</p>
             )}
@@ -151,9 +128,8 @@ export function StepReview({
             )}
             {draft.stage === 'in_review' && (
                 <AcsState tone="neutral" role="status">
-                    <b>In review.</b> Mark every lesson reviewed (
-                    {draft.reviewedCount} of {draft.lessons.length} done), then
-                    confirm both checks below to approve the course.
+                    <b>In review.</b> Mark every lesson reviewed, then confirm
+                    both checks below to approve the course.
                 </AcsState>
             )}
             {(draft.stage === 'approved' || draft.stage === 'published') && (

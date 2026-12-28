@@ -4,6 +4,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { CourseWorkspacePanel } from './CourseWorkspace';
 import type { Annotation, ContributionStatus, Discussion, LessonComment } from './LessonWorkspaceTypes';
 import { CompactTextCommentEntry } from '@/components/community/CompactTextCommentEntry';
+import { CommentEngagementActions } from '@/components/community/CommentEngagementActions';
+import { CommentMentionText } from '@/components/community/CommentMentionText';
+import { Avatar } from '@/components/pm/Avatar';
 
 export function ContributionMessage({status}: {status:ContributionStatus}) {
     if(status==='approved')return null;
@@ -13,13 +16,13 @@ export function ContributionMessage({status}: {status:ContributionStatus}) {
 function CommentThread({item,childrenByParent,busy,reply,onReply,save,saved}: {item:LessonComment;childrenByParent:Map<number,LessonComment[]>;busy:boolean;reply:number|null;onReply:(id:number|null,body?:string)=>void;save:(id:number)=>void;saved:Set<number>}) {
     const [body,setBody]=useState('');
     const children=childrenByParent.get(item.id)??[];
-    const initials=item.author.trim().split(/\s+/).slice(0,2).map(part=>part[0]?.toUpperCase()).join('')||'M';
     const replying=reply===item.id;
     return <article className="pm-lesson-comment" id={`lesson-comment-${item.id}`}>
-        <div className="pm-lesson-inline"><span className="pm-lesson-avatar" aria-hidden="true">{initials}</span><strong>{item.author}{item.own?' (You)':''}</strong></div>
-        <p className="pm-course-lesson-copy">{item.body}</p>
+        <div className="pm-lesson-inline"><Avatar name={item.author} src={item.avatar_path} size={36} disableDemoFallback/><strong>{item.author}{item.own?' (You)':''}</strong></div>
+        <p className="pm-course-lesson-copy"><CommentMentionText body={item.body}/></p>
         {item.own&&<ContributionMessage status={item.status}/>}
         {item.status==='approved'&&<div className="pm-course-workspace-actions">
+            {item.reactions&&<CommentEngagementActions endpoint={`/content-reactions/lesson-comment/${item.id}`} initial={item.reactions.viewer} total={item.reactions.total} canInteract onJoin={()=>{}} showReply={false} onReply={()=>{}}/>}
             <button type="button" className="pm-guide-button is-outline" aria-expanded={replying} disabled={busy} onClick={()=>{if(!replying)setBody('');onReply(replying?null:item.id);}}>Reply</button>
             <button type="button" className="pm-guide-button is-outline" disabled={busy||saved.has(item.id)} onClick={()=>save(item.id)}>{saved.has(item.id)?'Saved to my notes':'Save to my notes'}</button>
         </div>}
@@ -64,7 +67,7 @@ function AnnotationItem({item,busy,jump,edit,remove,error}: {item:Annotation;bus
     const label=discussion?'Discussion':hasNote||item.kind==='note'?'Reading note':'Highlight';
     return <article className="pm-lesson-note-item">
         <span className="pm-lesson-note-label">{label}</span>
-        <blockquote className={discussion?'pm-lesson-discussion-quote':'pm-lesson-reading-note-quote'}>{item.quote}</blockquote>
+        <blockquote className={discussion?'pm-lesson-discussion-quote':'pm-lesson-reading-note-quote'}><CommentMentionText body={item.quote}/></blockquote>
         {hasNote&&<p className="pm-course-lesson-copy">{item.body}</p>}
         <div className="pm-course-workspace-actions">
             <button className="pm-guide-button is-outline" type="button" disabled={busy||(discussion&&item.commentId===null)} onClick={jump}>{discussion?'Go to discussion':'Go to passage'}</button>

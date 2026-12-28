@@ -90,7 +90,7 @@ function CourseCoverConnection({ settings }: { settings: AcsCourseCoverSettings 
     };
     return <div id="course-cover"><Panel title="Course cover image connection" action={<span className={`pm-career-settings-status ${settings.configured ? 'is-configured' : 'is-disconnected'}`}>{settings.status}</span>}>
         <form onSubmit={save} id="course-cover-settings" className="pm-career-settings-column">
-            <p className="pm-admin-hint">Generate a cover from this course’s brief and lesson plan. The image model can differ from the writing model. These choices apply only to course covers.</p>
+            <p className="pm-admin-hint">Turning this on does not generate anything by itself. In a course you can type your own cover description, or let AI choose with Auto generate. The image model can differ from the writing model. These choices apply only to course covers.</p>
             <Notices saved={form.recentlySuccessful} errors={form.errors}/>
             <CheckField checked={form.data.cover_enabled} onChange={busy ? undefined : v => form.setData('cover_enabled', v)}>Enable course cover generation</CheckField>
             {!form.data.cover_enabled && <p className="pm-admin-hint">Turn on to configure and test the image connection. Switching off preserves the last saved selection.</p>}

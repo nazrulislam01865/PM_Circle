@@ -1,14 +1,16 @@
+import { trd } from '@/lib/i18n';
 import { applicationUrl } from '@/lib/application-url';
 import { useForm } from '@inertiajs/react';
 import { useRef, useState, type FormEvent } from 'react';
 import { FormField } from '@/components/pm/FormField';
 import { PMDropdown } from '@/components/pm/PMDropdown';
+import { AttachmentField } from './AttachmentField';
 import { GoogleRecaptchaCheckbox } from './GoogleRecaptchaCheckbox';
 
-type ContactData = Record<'name'|'email'|'topic'|'subject'|'message'|'recaptcha_token'|'website', string>;
+type ContactData = Record<'name'|'email'|'topic'|'subject'|'message'|'recaptcha_token'|'website', string> & { attachment: File | null };
 type Props = { topics: string[]; available: boolean; recaptchaSiteKey: string | null; supportEmail: string | null; copy: typeof import('@/data/public-support.json')['form'] };
 export function ContactForm({ topics, available, recaptchaSiteKey, supportEmail, copy }: Props) {
-    const form = useForm<ContactData>({ name: '', email: '', topic: '', subject: '', message: '', recaptcha_token: '', website: '' });
+    const form = useForm<ContactData>({ name: '', email: '', topic: '', subject: '', message: '', recaptcha_token: '', website: '', attachment: null });
     const sending = useRef(false);
     const [captchaError, setCaptchaError] = useState('');
     const [captchaResetKey, setCaptchaResetKey] = useState(0);
@@ -21,11 +23,11 @@ export function ContactForm({ topics, available, recaptchaSiteKey, supportEmail,
         sending.current = true;
         form.post(applicationUrl('/contact'), {
             preserveScroll: true,
-            onSuccess: () => form.reset('name', 'email', 'topic', 'subject', 'message', 'website'),
+            onSuccess: () => form.reset('name', 'email', 'topic', 'subject', 'message', 'website', 'attachment'),
             onFinish: () => { sending.current = false; form.setData('recaptcha_token', ''); setCaptchaResetKey(n => n + 1); },
         });
     }
-    const field = (name: keyof ContactData) => ({
+    const field = (name: Exclude<keyof ContactData, 'attachment'>) => ({
         name, id: 'pm-contact-'+name, value: form.data[name],
         'aria-invalid': Boolean(form.errors[name]), 'aria-describedby': form.errors[name] ? 'pm-contact-'+name+'-error' : undefined,
     });
@@ -36,7 +38,8 @@ export function ContactForm({ topics, available, recaptchaSiteKey, supportEmail,
             options={topics.map(t => ({value:t,label:t}))} onValueChange={v=>{form.setData('topic',v);form.clearErrors('topic');}}
             required invalid={Boolean(form.errors.topic)} aria-describedby={form.errors.topic ? 'pm-contact-topic-error' : 'pm-contact-topic-hint'} placeholder={copy.topicPlaceholder}/></FormField>
         <FormField htmlFor="pm-contact-subject" label={copy.subjectLabel} error={form.errors.subject}><input {...field('subject')} minLength={3} maxLength={180} required placeholder={copy.subjectPlaceholder} onChange={e=>form.setData('subject',e.target.value)}/></FormField>
-        <FormField htmlFor="pm-contact-message" label={copy.messageLabel} error={form.errors.message} hint={copy.messageHint}><textarea {...field('message')} className="pm-textarea" rows={5} required minLength={10} maxLength={5000} placeholder={copy.messagePlaceholder} onChange={e=>form.setData('message',e.target.value)}/></FormField>
+        <FormField htmlFor="pm-contact-message" label={copy.messageLabel} error={form.errors.message} hint={copy.messageHint}><textarea {...field('message')} className="pm-textarea" rows={5} required minLength={10} maxLength={5000} placeholder={trd(copy.messagePlaceholder)} onChange={e=>form.setData('message',e.target.value)}/></FormField>
+        <AttachmentField id="pm-contact-attachment" file={form.data.attachment} onChange={file => form.setData('attachment', file)} error={form.errors.attachment} disabled={form.processing}/>
         <div hidden aria-hidden="true"><label htmlFor="pm-contact-website">Website</label><input {...field('website')} tabIndex={-1} autoComplete="off" onChange={e=>form.setData('website',e.target.value)}/></div>
         {ready && recaptchaSiteKey ? <GoogleRecaptchaCheckbox siteKey={recaptchaSiteKey} resetKey={captchaResetKey} onError={setCaptchaError}
             onVerify={token=>{form.setData('recaptcha_token',token); if(token){form.clearErrors('recaptcha_token');setCaptchaError('');}}}/> :

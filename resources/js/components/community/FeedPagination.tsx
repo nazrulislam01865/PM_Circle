@@ -14,14 +14,14 @@ export function FeedPagination({ current, last, href }: { current: number; last:
     const step = (page: number, label: string, previous: boolean) => {
         const content = <>{previous && <ChevronLeft size={18} aria-hidden="true"/>}<span>{label}</span>{!previous && <ChevronRight size={18} aria-hidden="true"/>}</>;
         return page >= 1 && page <= last
-            ? <Link className="gc-page gc-page-step" href={href(page)} preserveState onSuccess={toList}>{content}</Link>
-            : <span className="gc-page gc-page-step" aria-disabled="true">{content}</span>;
+            ? <Link className="gc-pager-link gc-pager-step" href={href(page)} preserveState onSuccess={toList}>{content}</Link>
+            : <span className="gc-pager-link gc-pager-step" aria-disabled="true">{content}</span>;
     };
     return <nav className="gc-pagination" aria-label="Post pages">
         {step(current - 1, 'Previous', true)}
         <span className="gc-page-numbers">{pageNumbers(current, last).map((page, index) => page === null
             ? <span key={`gap-${index}`} className="gc-page-gap">…</span>
-            : <Link key={page} className="gc-page" href={href(page)} preserveState onSuccess={toList} aria-label={`Page ${page}`} aria-current={page === current ? 'page' : undefined}>{page}</Link>)}</span>
+            : <Link key={page} className="gc-pager-link" href={href(page)} preserveState onSuccess={toList} aria-label={`Page ${page}`} aria-current={page === current ? 'page' : undefined}>{page}</Link>)}</span>
         <span className="gc-page-status">Page {current} of {last}</span>
         {step(current + 1, 'Next', false)}
     </nav>;

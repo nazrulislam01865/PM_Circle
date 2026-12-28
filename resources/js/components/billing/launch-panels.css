@@ -184,3 +184,11 @@
 .growth-ui .pm-launch .pm-member-support-form .pm-image-upload-actions .btn:hover { background: var(--pmw-primary-soft); color: var(--pmw-ink); }
 /* The upload component supplies its own accessible chooser. Do not expose a second native button. */
 .pm-launch .pm-member-support-form input[type=file][hidden]{display:none}
+
+.pm-attachment { display: grid; gap: 8px; }
+.pm-attachment-label { font-weight: 600; }
+.pm-attachment-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pm-attachment-button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.pm-attachment-hint { font-size: .875rem; opacity: .75; }
+.pm-attachment-file { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; overflow-wrap: anywhere; }
+.pm-attachment-file button { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; background: none; color: inherit; cursor: pointer; }

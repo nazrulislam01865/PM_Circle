@@ -14,8 +14,9 @@ test('rating histogram counts all ratings, written list excludes blank bodies, a
     assert.match(controller, /join\('users'/);
     assert.match(controller, /'initials' => \$initials/);
     assert.match(controller, /'reviewedOn' => \$review->created_at/);
-    assert.match(controller, /limit\(11\)/);
-    assert.match(controller, /take\(10\)/);
+    assert.match(controller, /\$reviewLimit = 200;/);
+    assert.match(controller, /limit\(\$reviewLimit \+ 1\)/);
+    assert.match(controller, /take\(\$reviewLimit\)/);
 });
 test('review prototype has a dynamic histogram and reviewer cards with date and five stars', () => {
     const component = read('resources/js/components/learning/CourseLearnerReviews.tsx');

@@ -80,7 +80,7 @@ html .growth-ui .card > .grid.g3 strong { font-size: 1.5rem; white-space: nowrap
 
 @media (max-width: 520px) {
     html .pm-course-reference .co-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    html .pm-course-reference .co-filters > label:nth-of-type(4) { grid-column: 1 / -1; }
+    html .pm-course-reference .co-filters > label:first-of-type { grid-column: 1 / -1; }
     html .growth-ui .card.profilehead { padding: 0; }
     html .growth-ui .growth-profile .cover { height: 7.5rem; }
     html .growth-ui .growth-profile .profileinfo > .between { gap: .75rem; }

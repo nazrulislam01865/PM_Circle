@@ -25,7 +25,11 @@ export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen
     const [busy, setBusy] = useState(false);
     const [requestError, setRequestError] = useState('');
     const [failedPreview, setFailedPreview] = useState<string | null>(null);
-    const [prompt, setPrompt] = useState(cover.prompt);
+    // Kept for this tab, so a trip to AI settings does not lose what was typed.
+    const promptKey = `pm-course-cover-prompt-${draftId}`;
+    const [prompt, setPrompt] = useState(() => {
+        try { return window.sessionStorage.getItem(promptKey) ?? cover.prompt; } catch { return cover.prompt; }
+    });
     const sending = useRef(false);
     const action = coverAction(cover);
     const locked = stage === 'approved' || stage === 'published';
@@ -96,6 +100,17 @@ export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen
                     <p>{cover.required ? 'Your automatic cover is made when the lesson plan is ready.' : 'No cover yet. Generate one, or publish without a cover.'}</p>
                 )}
             </div>
+            {!!cover.usage?.length && (
+                <div className="pm-acs-small pm-acs-cover-usage">
+                    <strong>Tokens per image generation</strong>
+                    <ul>{cover.usage.map((row, index) => (
+                        <li key={row.id}>
+                            <span>{`#${cover.usage!.length - index}`} · {new Date(row.at).toLocaleString()}{!row.completed && ' · not completed'}</span>
+                            <span>{`${(row.inputTokens + row.outputTokens).toLocaleString()} tokens`}<small>{` (input ${row.inputTokens.toLocaleString()} · output ${row.outputTokens.toLocaleString()})`}</small></span>
+                        </li>
+                    ))}</ul>
+                </div>
+            )}
             {cover.enabled && cover.status === 'failed' && cover.setupHref && <p><AcsLink href={cover.setupHref}>Check Course AI Setup</AcsLink></p>}
             {locked && !coverPending(cover) && !preview && (
                 <p className="pm-acs-small">
@@ -109,8 +124,11 @@ export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen
                 <div className="pm-acs-form pm-acs-stack">
                     <AcsTextarea label="Describe the cover you want (optional)" name="coverPrompt" maxLength={600} value={prompt} disabled={busy}
                         placeholder="E.g. A small team around a warehouse map, flat illustration, calm blue tones"
-                        onChange={(event) => setPrompt(event.target.value)} />
-                    <p className="pm-acs-small">{prompt.length}/600. Auto generate lets AI choose from the course information.</p>
+                        onChange={(event) => {
+                            setPrompt(event.target.value);
+                            try { window.sessionStorage.setItem(promptKey, event.target.value); } catch { /* not remembered */ }
+                        }} />
+                    <p className="pm-acs-small">{prompt.length}/600. Type a description and click Generate from prompt, or click Auto generate to let AI choose.</p>
                 </div>
             )}
             {offered && blocked && (

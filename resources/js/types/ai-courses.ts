@@ -116,6 +116,31 @@ export interface AcsLesson {
     content: AcsLessonContent | null;
     starter: boolean;
     reviewed: boolean;
+    pictures: AcsLessonPicture[];
+    visuals: AcsLessonVisual[];
+    /** Why the lesson cannot be marked reviewed yet. */
+    visualsBlocker: string | null;
+}
+
+/** One table, chart, process, statistic or picture in the lesson text, with the reviewer's decision. */
+export interface AcsLessonVisual {
+    id: string;
+    /** picture: AI chose it but it has no image yet. image: a generated or uploaded picture. */
+    kind: 'table' | 'chart' | 'flow' | 'stat' | 'picture' | 'image';
+    source: string;
+    section: string;
+    target: string | null;
+    approved: boolean;
+}
+
+/** A picture AI suggested for a lesson, or one that was generated and is in the lesson text. */
+export interface AcsLessonPicture {
+    target: string;
+    description: string;
+    status: 'suggested' | 'queued' | 'running' | 'ready' | 'failed' | 'unknown';
+    previewUrl: string | null;
+    tokens: number | null;
+    error: string | null;
 }
 
 export interface AcsJob {
@@ -198,6 +223,8 @@ export interface AcsCourseCover {
     error: string | null;
     /** Opaque revision of the image a reviewer saw, not a storage path. */
     version: string | null;
+    /** Tokens of each image request for this course, newest first. */
+    usage?: { id: number; completed: boolean; inputTokens: number; outputTokens: number; at: string }[];
 }
 
 export interface AcsDraft extends AcsDraftSummary {

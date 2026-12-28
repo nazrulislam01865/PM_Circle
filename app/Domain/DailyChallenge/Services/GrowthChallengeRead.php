@@ -19,7 +19,7 @@ final class GrowthChallengeRead
         $today = now('Asia/Dhaka')->startOfDay();
         $start = $today->copy()->startOfMonth()->subMonths(self::PAST_MONTHS);
         $end = $today->copy()->startOfMonth()->addMonth();
-        $rows = Scenario::query()->select(['id', 'slug', 'daily_slot', 'published_at'])
+        $rows = Scenario::query()->select(['id', 'slug', 'daily_slot', 'published_at', 'status', 'expires_at'])
             ->when($viewerId, fn ($q) => $q->withExists(['responses as completed' => fn ($r) => $r->whereNull('parent_id')->where('user_id', $viewerId)]))
             ->whereIn('status', ['published', 'closed'])->where('published_at', '<=', now())
             ->where(fn ($q) => $q->whereBetween('daily_slot', [$start->toDateString(), $today->toDateString()])
@@ -31,7 +31,8 @@ final class GrowthChallengeRead
         for ($day = $start->copy(); $day->lt($end); $day = $day->copy()->addDay()) {
             $scenario = $rows->get($day->toDateString())?->first();
             $week[] = ['date' => $day->toDateString(), 'weekday' => $day->format('D'), 'number' => $day->day,
-                'today' => $day->equalTo($today), 'slug' => $scenario?->slug, 'completed' => (bool) $scenario?->completed];
+                'today' => $day->equalTo($today), 'slug' => $scenario?->slug, 'completed' => (bool) $scenario?->completed,
+                'closed' => $scenario !== null && ($scenario->status === 'closed' || (bool) $scenario->expires_at?->lte(now()))];
         }
 
         return $week;

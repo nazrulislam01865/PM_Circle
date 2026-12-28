@@ -38,11 +38,23 @@ export function workedExampleRanges(body: string, sections: { heading: string; b
 
 /** Media may sit between reading passages; exclude it from canonical annotation offsets. */
 export function readingRangeText(range: Range, media: HTMLElement | null): string {
-    if (!media || !range.intersectsNode(media)) return range.toString();
-    // Callers only pass ranges whose endpoints are outside the media container.
-    const before = range.cloneRange();
-    before.setEndBefore(media);
-    const after = range.cloneRange();
-    after.setStartAfter(media);
-    return before.toString() + after.toString();
+    // A drawn table or chart repeats words of its hidden source text, so only the source is counted.
+    const figures = Array.from(media?.closest('.pm-lesson-reading-text')?.querySelectorAll('[data-reading-figure]') ?? readingRoot(range)?.querySelectorAll('[data-reading-figure]') ?? []);
+    const skipped = [...figures, ...(media ? [media] : [])].filter((node) => range.intersectsNode(node))
+        .sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1));
+    // Callers only pass ranges whose endpoints are outside the skipped nodes.
+    let text = '';
+    const rest = range.cloneRange();
+    for (const node of skipped) {
+        const before = rest.cloneRange();
+        before.setEndBefore(node);
+        text += before.toString();
+        rest.setStartAfter(node);
+    }
+    return text + rest.toString();
+}
+
+function readingRoot(range: Range): Element | null {
+    const node = range.commonAncestorContainer;
+    return (node?.nodeType === 1 ? (node as Element) : node?.parentElement)?.closest('.pm-lesson-reading-text') ?? null;
 }

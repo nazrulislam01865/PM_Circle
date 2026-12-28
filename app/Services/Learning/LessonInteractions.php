@@ -2,6 +2,8 @@
 
 namespace App\Services\Learning;
 
+use App\Domain\Community\Queries\CommenterCards;
+use App\Domain\Community\Queries\ContentReactions;
 use App\Domain\Community\Services\PostCheckPolicy;
 use App\Models\LearningCourse;
 use App\Models\LearningCourseQuestion;
@@ -141,7 +143,10 @@ final class LessonInteractions
             $query->where('learning_lesson_comments.id','>',$after);
         }
         $rows = $query->leftJoin('users','users.id','=','learning_lesson_comments.user_id')->orderBy('learning_lesson_comments.id')->limit(51)->get(['learning_lesson_comments.*','users.name']);
-        $items = $rows->take(50)->map(fn ($row) => ['id'=>$row->id,'parent'=>$row->parent_id,'author'=>$row->name ?? 'Member','own'=>(int)$row->user_id === (int)$user->id,'body'=>$row->body,'status'=>$row->status,'createdAt'=>\Illuminate\Support\Carbon::parse($row->created_at)->toIso8601String()])->values()->all();
+        $page = $rows->take(50);
+        $cards = CommenterCards::for($page->pluck('user_id')->all(), $user);
+        $reactions = ContentReactions::summaries('lesson-comment', $page->pluck('id')->all(), $user->id);
+        $items = $page->map(fn ($row) => ['id'=>$row->id,'parent'=>$row->parent_id,'author'=>$row->name ?? 'Member','own'=>(int)$row->user_id === (int)$user->id,'body'=>$row->body,'status'=>$row->status,'createdAt'=>\Illuminate\Support\Carbon::parse($row->created_at)->toIso8601String(),'avatar_path'=>$cards[$row->user_id]['avatar_path'] ?? null,'reactions'=>$reactions[$row->id] ?? null])->values()->all();
         return ['items'=>$items,'count'=>$count,'next'=>$rows->count()>50 ? $items[49]['id'] : null, ...$this->recommendation($user,$course,$lesson)];
     }
 

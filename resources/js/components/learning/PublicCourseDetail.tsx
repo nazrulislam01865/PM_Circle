@@ -1,3 +1,4 @@
+import { CourseTierBadge } from '@/components/pm/PlanBadge';
 import { tr } from '@/lib/i18n';
 import { SocialShareDialog } from '@/components/pm/SocialShareDialog';
 import { demoCourseHref } from '@/types/learning';
@@ -53,7 +54,7 @@ export function PublicCourseDetail(props: Props) {
             <div className="pm-course-public-layout">
                 <div className="pm-course-public-main">
                     <header className="pm-course-public-heading">
-                        <div className="pm-course-public-eyebrow"><span className={`pm-course-public-access${course.accessTier === 'free' ? ' is-free' : ' is-paid'}`}>{course.accessTier === 'free' ? 'Free' : course.accessTier === 'pro' ? 'Pro' : 'Plus & Pro'}</span><span aria-hidden="true">·</span><span>{course.category}</span></div>
+                        <div className="pm-course-public-eyebrow"><CourseTierBadge tier={course.accessTier}/><span aria-hidden="true">·</span><span>{course.category}</span></div>
                         <h1>{course.title}</h1>
                         <p>{course.summary}</p>
                         <nav aria-label="On this page" className="pm-course-public-anchor-links"><a href="#course-learn">What you'll learn</a><a href="#course-curriculum">Curriculum</a><a href="#course-audience">Who it’s for</a></nav>

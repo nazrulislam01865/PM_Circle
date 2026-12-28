@@ -32,7 +32,7 @@ final class LearningCourseController extends Controller
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:120'],
-            'status' => ['nullable', 'in:all,published,draft'],
+            'status' => ['nullable', 'in:all,published,draft,archived'],
         ]);
         $search = trim($filters['search'] ?? '');
         $status = $filters['status'] ?? 'all';
@@ -47,15 +47,28 @@ final class LearningCourseController extends Controller
                 ->orWhereRaw('LOWER(slug) LIKE ?', ['%'.mb_strtolower($search).'%'])
                 ->orWhereRaw('LOWER(category) LIKE ?', ['%'.mb_strtolower($search).'%']));
         }
-        if ($status !== 'all') {
+        $archive = LearningCourse::supportsArchive();
+        if ($archive) {
+            $query->addSelect('archived_at');
+        }
+        if ($status === 'archived') {
+            $archive ? $query->whereNotNull('archived_at') : $query->whereRaw('1 = 0');
+        } elseif ($status !== 'all') {
             $query->where('is_published', $status === 'published');
+            if ($archive) {
+                $query->whereNull('archived_at');
+            }
         }
 
         $courses = $query->orderByDesc('updated_at')->orderByDesc('id')->paginate(15)->withQueryString();
+        $enrolments = DB::table('learning_demo_course_enrollments')->whereIn('course_slug', $courses->getCollection()->pluck('slug'))
+            ->selectRaw('course_slug, COUNT(*) AS total')->groupBy('course_slug')->pluck('total', 'course_slug');
         $courses->through(fn (LearningCourse $course) => [
             'id' => $course->id,
             ...$course->catalogData(),
             'isPublished' => $course->is_published,
+            'isArchived' => $course->isArchived(),
+            'enrolledCount' => (int) ($enrolments[$course->slug] ?? 0),
             'owned' => (int) $course->created_by === (int) $request->user()->id,
             'updatedAt' => $course->updated_at?->format('M j, Y'),
         ]);
@@ -67,6 +80,7 @@ final class LearningCourseController extends Controller
             'courses' => $courses,
             'stats' => ['total' => (int) $stats->total, 'published' => (int) $stats->published],
             'filters' => ['search' => $search, 'status' => $status],
+            'canArchive' => $archive,
         ]);
     }
 
@@ -319,12 +333,35 @@ final class LearningCourseController extends Controller
         return back()->with('status', $published ? 'Course published.' : 'Course moved to draft.');
     }
 
+    public function archive(Request $request, LearningCourse $course): RedirectResponse
+    {
+        abort_unless($request->user()?->is_admin, 403);
+        if (! LearningCourse::supportsArchive()) {
+            throw ValidationException::withMessages(['course' => 'Run the database migration to use archiving.']);
+        }
+        $archived = DB::transaction(function () use ($request, $course): bool {
+            $locked = LearningCourse::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
+            $locked->forceFill(['archived_at' => $locked->isArchived() ? null : now()])->save();
+            DB::table('activity_audit_events')->insert([
+                'actor_id' => $request->user()->id, 'member_id' => $request->user()->id,
+                'event' => $locked->isArchived() ? 'course_archived' : 'course_restored', 'subject_id' => $locked->id, 'occurred_at' => now(),
+            ]);
+
+            return $locked->isArchived();
+        });
+
+        return back()->with('status', $archived ? 'Course archived. Enrolled learners keep access.' : 'Course restored to the library.');
+    }
+
     public function destroy(Request $request, LearningCourse $course): RedirectResponse|JsonResponse
     {
         abort_unless($request->user()?->is_admin, 403);
         $request->validate(['confirmation' => ['required', 'string', 'regex:/\A\s*DELETE\s*\z/i']]);
         DB::transaction(function () use ($request, $course): void {
             $locked = LearningCourse::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
+            if (DB::table('learning_demo_course_enrollments')->where('course_slug', $locked->slug)->exists()) {
+                throw ValidationException::withMessages(['confirmation' => 'Learners are enrolled in this course, so it cannot be deleted. Archive it instead.']);
+            }
             $locked->update(['is_published' => false]);
             $locked->delete();
             DB::table('activity_audit_events')->insert([

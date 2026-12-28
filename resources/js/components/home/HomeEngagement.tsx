@@ -1,7 +1,9 @@
+import { openShare } from '@/components/pm/SocialShareDialog';
 import { applicationUrl } from '@/lib/application-url';
 import { Link, router, usePage } from '@inertiajs/react';
 import { Angry, CircleAlert, Frown, HandHeart, Heart, Laugh, MessageCircle, Share2, Smile, ThumbsUp } from 'lucide-react';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { trd } from '@/lib/i18n';
 import { ClapIcon } from '@/components/community/ClapIcon';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
@@ -20,17 +22,20 @@ export const reactionOptions: ReactionOption[] = [
     { type: 'angry', active: true, label: 'Angry', Icon: Angry },
 ];
 
+const clapOption: ReactionOption = { type: 'clap', active: true, label: 'Clap', Icon: ClapIcon };
+
 export type ReactionDefinition = { type: ReactionType; label: string; builtin: boolean; active: boolean; url: string | null };
 
 /** One cached server catalog drives every post, comment, and scenario picker. */
 export function useReactionOptions(includeInactive = false): ReactionOption[] {
     const page = usePage();
     const definitions = page.props.reactionDefinitions as ReactionDefinition[] | undefined;
-    if (!definitions?.length) return reactionOptions;
-    return definitions.filter(item => includeInactive || item.active).map(item => ({
+    const options: ReactionOption[] = !definitions?.length ? reactionOptions : definitions.filter(item => includeInactive || item.active).map(item => ({
         type: item.type, label: item.label, active: item.active,
-        Icon: reactionOptions.find(defaultOption => defaultOption.type === item.type)?.Icon ?? Smile,
+        Icon: item.type === 'clap' ? ClapIcon : reactionOptions.find(defaultOption => defaultOption.type === item.type)?.Icon ?? Smile,
     }));
+    // Posts always accept Clap, so lists and summaries must be able to show it.
+    return includeInactive && !options.some(item => item.type === 'clap') ? [...options, clapOption] : options;
 }
 
 /** Admin-uploaded image when available; original Lucide icon is the permanent fallback. */
@@ -45,7 +50,7 @@ export function ReactionGlyph({ type, size = 20, urlOverride, prototypeLikeIcon 
     const url = urlOverride === undefined ? icons?.[type] : urlOverride;
     const [failedUrl, setFailedUrl] = useState<string | null>(null);
     const option = reactionOptions.find(item => item.type === type);
-    const Icon = prototypeLikeIcon && type === 'like' ? Heart : option?.Icon ?? Smile;
+    const Icon = prototypeLikeIcon && type === 'like' ? Heart : type === 'clap' ? ClapIcon : option?.Icon ?? Smile;
 
     return url && failedUrl !== url
         ? <img src={applicationUrl(url)} width={size} height={size} className="pm-reaction-image" alt="" draggable={false}
@@ -88,9 +93,41 @@ export function ReactionPicker({ postCounts, endpoint, initial, total, version, 
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const catalog = useReactionOptions();
-    const options = postCounts ? catalog.filter(item => item.type !== 'clap') : catalog;
     const allOptions = useReactionOptions(true);
+    const clapEnabled = usePage().props.growthClapEnabled ?? allOptions.find(option => option.type === 'clap')?.active ?? true;
+    // Clap is one of the reactions: it sits right after Like in the same bar, wherever the server accepts it.
+    const acceptsClap = Boolean(postCounts) || /^\/(posts|content-reactions)\//.test(endpoint);
+    const options = [...catalog.filter(item => item.type !== 'clap'), ...(acceptsClap && clapEnabled ? [catalog.find(item => item.type === 'clap') ?? clapOption] : [])]
+        .sort((a, b) => Number(b.type === 'like') - Number(a.type === 'like') || Number(b.type === 'clap') - Number(a.type === 'clap'));
     const root = useRef<HTMLDivElement>(null);
+    const main = useRef<HTMLButtonElement>(null);
+    const palette = useRef<HTMLDivElement>(null);
+    const [hovering, setHovering] = useState(false);
+    const timer = useRef(0);
+    const shown = open || hovering;
+    const later = (next: boolean, delay: number) => {
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => setHovering(next), delay);
+    };
+    const dismiss = () => { window.clearTimeout(timer.current); setHovering(false); setOpen(false); };
+    useEffect(() => () => window.clearTimeout(timer.current), []);
+    // The bar lives in the browser's top layer, so no card or list can clip it.
+    useEffect(() => {
+        const bar = palette.current, button = main.current;
+        if (!bar || !button || !bar.showPopover) return;
+        if (!shown) { if (bar.matches(':popover-open')) bar.hidePopover(); return; }
+        if (!bar.matches(':popover-open')) bar.showPopover();
+        const place = () => {
+            const anchor = button.getBoundingClientRect();
+            const above = anchor.top - bar.offsetHeight - 8;
+            bar.style.left = `${Math.max(8, Math.min(anchor.left, document.documentElement.clientWidth - bar.offsetWidth - 8))}px`;
+            bar.style.top = `${above >= 8 ? above : anchor.bottom + 8}px`;
+        };
+        place();
+        window.addEventListener('scroll', place, true);
+        window.addEventListener('resize', place);
+        return () => { window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place); };
+    }, [shown, options.length]);
     const touch = useRef(false);
 
     const confirmed = useRef({ reaction: initial ?? null, count: total ?? 0, version: version ?? null });
@@ -114,13 +151,13 @@ export function ReactionPicker({ postCounts, endpoint, initial, total, version, 
         }
     }, [initial, total, endpoint, version]);
     useEffect(() => {
-        if (!open) return;
+        if (!shown) return;
         const closeOutside = (event: PointerEvent) => {
-            if (root.current && !root.current.contains(event.target as Node)) setOpen(false);
+            if (root.current && !root.current.contains(event.target as Node)) dismiss();
         };
         document.addEventListener('pointerdown', closeOutside);
         return () => document.removeEventListener('pointerdown', closeOutside);
-    }, [open]);
+    }, [shown]);
 
     const renderIntent = () => {
         const base = confirmed.current;
@@ -129,7 +166,8 @@ export function ReactionPicker({ postCounts, endpoint, initial, total, version, 
         setCount(Math.max(0, base.count + Number(desired.current !== null) - Number(base.reaction !== null)));
     };
     const react = async (type: ReactionType) => {
-        if (!canInteract) { onJoin(`react to this ${label}`); setOpen(false); return; }
+        dismiss();
+        if (!canInteract) { onJoin(`react to this ${label}`); return; }
         desired.current = desired.current === type ? null : type;
         sequence.current++;
         renderIntent();
@@ -171,7 +209,7 @@ export function ReactionPicker({ postCounts, endpoint, initial, total, version, 
                     }
                     if (localSeq === sequence.current) {
                         desired.current = confirmed.current.reaction;
-                        renderIntent(); setOpen(false); break;
+                        renderIntent(); break;
                     }
                     renderIntent();
                     if (desired.current === confirmed.current.reaction) break;
@@ -189,38 +227,38 @@ export function ReactionPicker({ postCounts, endpoint, initial, total, version, 
             }
         } finally { running.current = false; if (alive.current) setBusy(false); }
     };
-    const clapEnabled = usePage().props.growthClapEnabled ?? allOptions.find(option => option.type === 'clap')?.active ?? true;
-    const primary = postCounts && active === 'clap' ? null : active;
-    const chosen = allOptions.find(reaction => reaction.type === primary);
-    const reactionTotal = Object.entries(postCounts ?? {}).reduce((sum, [type, value]) => type === 'clap' ? sum : sum + (value ?? 0), 0);
-    const selectedType = primary ?? 'like';
-    const archivedSelection = primary !== null && !options.some(option => option.type === active);
-    return <><div data-feed-pin={busy || open || undefined} className="pm-home-reaction-root" ref={root} data-open={open ? 'true' : 'false'}>
-        <button type="button" className={`pm-home-action pm-home-reaction-main${primary ? ` is-${primary}` : ''}`}
+    const chosen = allOptions.find(reaction => reaction.type === active);
+    const reactionTotal = Object.values(postCounts ?? {}).reduce<number>((sum, value) => sum + (value ?? 0), 0);
+    const selectedType = active ?? 'like';
+    const archivedSelection = active !== null && !options.some(option => option.type === active);
+    return <div data-feed-pin={busy || shown || undefined} className="pm-home-reaction-root" ref={root} data-open={shown ? 'true' : 'false'}
+        onPointerLeave={event => { if (event.pointerType === 'mouse') later(false, 280); }}
+        onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHovering(false); }}
+        onKeyDown={event => { if (event.key === 'Escape' && shown) { event.stopPropagation(); main.current?.focus(); dismiss(); } }}>
+        <button ref={main} type="button" className={`pm-home-action pm-home-reaction-main${active ? ` is-${active}` : ''}`}
             aria-busy={busy} aria-label={chosen ? `${chosen.label} reaction. Select to remove or choose a different reaction` : `Like this ${label}`}
-            aria-pressed={Boolean(primary)} aria-haspopup="true" aria-expanded={open}
+            aria-pressed={Boolean(active)} aria-haspopup="true" aria-expanded={shown}
+            onPointerEnter={event => { if (event.pointerType === 'mouse') later(true, shown ? 0 : 220); }}
+            onFocus={event => { if (event.currentTarget.matches(':focus-visible')) later(true, 0); }}
             onPointerDown={event => { touch.current = event.pointerType === 'touch'; }}
-            onClick={() => { if (touch.current) { setOpen(value => !value); touch.current = false; } else void react(postCounts && desired.current === 'clap' ? 'like' : desired.current ?? 'like'); }}>
+            onClick={() => { if (touch.current) { setOpen(value => !value); touch.current = false; } else void react(desired.current ?? 'like'); }}>
             <ReactionGlyph type={selectedType} size={19} prototypeLikeIcon={prototypeIcon && !active}/>
-            <span className="pm-home-reaction-label">{chosen?.label ?? buttonLabel ?? 'Like'}</span>
+            <span className="pm-home-reaction-label">{buttonLabel && (!chosen || active === 'like') ? buttonLabel : chosen?.label ?? 'Like'}</span>
             {postCounts && showCount && (reactionTotal > 0 || showZeroCount) && <span className="pm-home-reaction-count">{reactionTotal}</span>}
             {!postCounts && showCount && (count > 0 || showZeroCount) && <span className="pm-home-reaction-count">{count}</span>}
         </button>
         {afterLike}
-        <div className="pm-home-reaction-options" data-many={options.length > 7 || archivedSelection ? 'true' : undefined} role="group" aria-label={`Choose reaction to ${label}`}>
+        <div ref={palette} popover="manual" className="pm-home-reaction-options pm-reaction-flyout" role="group" aria-label={`Choose reaction to ${label}`}
+            onPointerEnter={() => window.clearTimeout(timer.current)}>
             {options.map(({ type, label: name }) => <button key={type} type="button"
-                title={name} className={`pm-home-reaction-choice is-${type}`}
+                data-label={trd(name)} className={`pm-home-reaction-choice is-${type}`}
                 aria-label={`${name} reaction`} aria-pressed={active === type}
                 onClick={() => { void react(type); }}><ReactionGlyph type={type} size={23}/></button>)}
             {archivedSelection && <button type="button" className="pm-home-reaction-remove-archived"
                 onClick={() => { if (active) void react(active); }}>Remove previous reaction</button>}
         </div>
         {error && <span className="pm-home-reaction-error" role="alert">{error}</span>}
-    </div>
-    {postCounts && Boolean(clapEnabled) && <button type="button" className="pm-home-action pm-clap" aria-pressed={active === 'clap'} aria-busy={busy} onClick={() => void react('clap')}>
-        <ClapIcon size={19}/><span className="pm-home-reaction-label">Clap</span>
-        {Boolean(postCounts.clap) && <span className="pm-home-reaction-count">{postCounts.clap}</span>}
-    </button>}</>;
+    </div>;
 }
 
 export function HomeCommentAction({ label, count, href, canInteract, onJoin }: {
@@ -236,27 +274,16 @@ export function HomeCommentAction({ label, count, href, canInteract, onJoin }: {
     }}><MessageCircle size={19} aria-hidden="true"/>{count === undefined ? label : label ? `${count} ${label}` : count}</button>;
 }
 
-export function useHomeShare({ href, canInteract, onJoin }: {
-    href: string; canInteract: boolean; onJoin: RequestToJoin;
+/** Every share control opens the same choice of platforms. A public link needs no account. */
+export function useHomeShare({ href, title = 'PMwaypoint' }: {
+    href: string; title?: string; canInteract: boolean; onJoin: RequestToJoin;
 }) {
-    const [copied, setCopied] = useState(false);
-    const [error, setError] = useState('');
-    const share = async () => {
-        if (!canInteract) { onJoin('share community content'); return; }
-        try {
-            await navigator.clipboard.writeText(new URL(applicationUrl(href), window.location.origin).href);
-            setCopied(true);
-            setError('');
-        } catch {
-            setError('Copy unavailable. Please copy the page URL from your browser.');
-        }
-    };
-    return { share, copied, error };
+    return { share: () => openShare(href, title), copied: false, error: '' };
 }
 
-export function HomeShareAction(props: { href: string; canInteract: boolean; onJoin: RequestToJoin }) {
-    const { share, copied, error } = useHomeShare(props);
-    return <span className="pm-home-share-wrap"><button type="button" className="pm-home-action" onClick={() => { void share(); }}>
-        <Share2 size={19} aria-hidden="true"/>{copied ? 'Copied' : 'Share'}
-    </button>{error && <span className="pm-home-reaction-error" role="alert">{error}</span>}</span>;
+export function HomeShareAction(props: { href: string; title?: string; canInteract: boolean; onJoin: RequestToJoin }) {
+    const { share } = useHomeShare(props);
+    return <span className="pm-home-share-wrap"><button type="button" className="pm-home-action" onClick={share}>
+        <Share2 size={19} aria-hidden="true"/>Share
+    </button></span>;
 }

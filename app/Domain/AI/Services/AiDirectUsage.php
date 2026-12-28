@@ -46,7 +46,7 @@ final class AiDirectUsage
                 'model_price_snapshot' => json_encode($price, JSON_THROW_ON_ERROR), 'lease_until' => now()->addMinutes(3),
                 'created_at' => now(), 'updated_at' => now(),
             ]);
-            $this->budget->reserveAmount($id, $feature, $estimate, editorialImage: in_array($subjectType, ['course_image', 'course_image_test'], true));
+            $this->budget->reserveAmount($id, $feature, $estimate, editorialImage: in_array($subjectType, ['course_image', 'course_lesson_image', 'course_image_test'], true));
             $this->budget->reserveCredential($id, $credential);
             if ($memberId !== null && $hold > 0) app(AiCreditService::class)->reserve($memberId, $id, $hold);
             if ($runId && in_array($runTable, ['post_check_runs', 'comment_check_runs'], true)) {

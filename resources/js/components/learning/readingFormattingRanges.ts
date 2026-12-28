@@ -1,5 +1,7 @@
+import { figureAt, plainFigure } from './richFigures.ts';
+
 /** Only our own course-scoped raster media URLs can be rendered. No HTML or remote images. */
-export const editorMediaUrl = /^\/(?:learning\/editor-media\/[1-9]\d*|admin\/learning\/editor-media\/draft)\/(?:public|lesson)\/[A-Za-z0-9]{40}\.(?:jpg|jpeg|png|webp)$/;
+export const editorMediaUrl = /^\/(?:(?:learning\/editor-media\/[1-9]\d*|admin\/learning\/editor-media\/draft)\/(?:public|lesson)|admin\/learning\/ai-courses\/[1-9]\d*\/media)\/[A-Za-z0-9]{40}\.(?:jpg|jpeg|png|webp)$/;
 export type RichImage = {url:string;width:number;alt:string};
 export function parseRichImage(token:string):RichImage|null {
     const match=/^\[image=([^,\]\n]+),(\d{1,3}),([^\]\n]*)\]$/.exec(token);
@@ -71,13 +73,19 @@ export function contentBoxRanges(body:string) {
 export function decorationFromClasses(classes:string[]) {
     return classes.filter(name=>name.startsWith('pm-rich-decor-')).at(-1)?.slice('pm-rich-decor-'.length);
 }
+/** Web links in lesson text: http and https only, so no script or relative address can be opened. */
+export const richLinkUrl = /^https?:\/\/[^\s[\]<>"]{1,1990}$/i;
+export function linkFromClasses(classes:string[]):string|undefined {
+    const name=classes.filter(item=>item.startsWith('pm-rich-link-')).at(-1);if(!name)return undefined;
+    try{const url=decodeURIComponent(name.slice('pm-rich-link-'.length));return richLinkUrl.test(url)?url:undefined;}catch{return undefined;}
+}
 type Format = {start:number;end:number;className:string};
 export type InlinePiece = {start:number;end:number;text:string;classes:string[];markup?:boolean;image?:RichImage};
 
 /** Restricted inline markup. Only known formatting tokens are interpreted; HTML is always text. */
 export function inlinePieces(text:string):InlinePiece[] {
     const pieces:InlinePiece[]=[];
-    const token=/\\[\\*#\[\-\d]|\[size=(12|14|16|18|20|24|32)\]|\[decor=((?:none|[0-9a-fA-F]{6}),(?:none|[0-9a-fA-F]{6}),(?:none|[0-9a-fA-F]{6}),[0-4],(?:solid|dashed|dotted))\]|\[(?:b|i|u|s|sup|sub)\]|\[image=[^\]\n]+\]|\*{1,3}(?!\*)/g;
+    const token=/\\[\\*#\[\-\d]|\[size=(12|14|16|18|20|24|32)\]|\[decor=((?:none|[0-9a-fA-F]{6}),(?:none|[0-9a-fA-F]{6}),(?:none|[0-9a-fA-F]{6}),[0-4],(?:solid|dashed|dotted))\]|\[(?:b|i|u|s|sup|sub)\]|\[image=[^\]\n]+\]|\[link=(https?:\/\/[^\s[\]<>"]+)\]|\*{1,3}(?!\*)/g;
     function closing(marker:string,from:number,end:number):number {
         let at=text.indexOf(marker,from);
         while(at>=0&&at+marker.length<=end){
@@ -104,10 +112,11 @@ export function inlinePieces(text:string):InlinePiece[] {
                 push(cursor,at,classes);pieces.push({start:at,end:after,text:open,classes:['pm-reading-inline-image'],image});cursor=after;continue;
             }
             const extra:Record<string,string>={'[u]':'pm-reading-underline','[s]':'pm-reading-strike','[sup]':'pm-reading-sup','[sub]':'pm-reading-sub'};
-            const close=m[1]?'[/size]':m[2]?'[/decor]':open==='[b]'?'[/b]':open==='[i]'?'[/i]':extra[open]?`[/${open.slice(1)}`:open;
+            const close=m[3]?'[/link]':m[1]?'[/size]':m[2]?'[/decor]':open==='[b]'?'[/b]':open==='[i]'?'[/i]':extra[open]?`[/${open.slice(1)}`:open;
             const stop=closing(close,after,end);
             if(stop<=after||text.slice(after,stop).includes('\n'))continue;
-            const styles=m[1]?[`pm-rich-size-${m[1]}`]:m[2]?[`pm-rich-decor-${m[2].toLowerCase()}`]:extra[open]?[extra[open]]:open==='***'?['pm-reading-bold','pm-reading-italic']:open==='**'||open==='[b]'?['pm-reading-bold']:['pm-reading-italic'];
+            if(m[3]&&!richLinkUrl.test(m[3]))continue;
+            const styles=m[3]?[`pm-rich-link-${encodeURIComponent(m[3])}`]:m[1]?[`pm-rich-size-${m[1]}`]:m[2]?[`pm-rich-decor-${m[2].toLowerCase()}`]:extra[open]?[extra[open]]:open==='***'?['pm-reading-bold','pm-reading-italic']:open==='**'||open==='[b]'?['pm-reading-bold']:['pm-reading-italic'];
             push(cursor,at,classes);push(at,after,[],true);parse(after,stop,[...classes,...styles],depth+1);push(stop,stop+close.length,[],true);
             cursor=stop+close.length;pattern.lastIndex=cursor;
         }
@@ -117,7 +126,16 @@ export function inlinePieces(text:string):InlinePiece[] {
 }
 
 export function plainFormattedText(text:string):string {
-    return text.split(/\r?\n/).map(line=>{const {prefix,text}=richLine(line);return inlinePieces(prefix+paragraphFormat(contentBoxLine(text).text).text).filter(piece=>!piece.markup).map(piece=>piece.image?piece.image.alt:piece.text).join('');}).join('\n');
+    const lines=text.split(/\r?\n/),result:string[]=[];
+    for(let i=0;i<lines.length;i++){
+        const figure=figureAt(lines,i);
+        if(figure){result.push(...plainFigure(figure));i+=figure.length-1;}
+        else result.push(plainLine(lines[i]));
+    }
+    return result.join('\n');
+}
+function plainLine(line:string):string {
+    return [line].map(line=>{const {prefix,text}=richLine(line);return inlinePieces(prefix+paragraphFormat(contentBoxLine(text).text).text).filter(piece=>!piece.markup).map(piece=>piece.image?piece.image.alt:piece.text).join('');}).join('\n');
 }
 
 export function richLine(line:string):{kind:'h3'|'h4'|'ul'|'ol'|'p';prefix:string;text:string} {
@@ -138,9 +156,12 @@ export function preserveRichTextSource(source:string,previous:string,next:string
 
 /** Offsets are Unicode code points, matching the existing annotation contract. */
 export function readingFormattingRanges(body:string):Format[] {
-    const result:Format[]=[];let offset=0;
+    const result:Format[]=[];let offset=0;const figures=figureRanges(body);
     for(const line of body.split('\n')) {
-        const length=Array.from(line).length;const {kind,prefix,text}=richLine(line);
+        const length=Array.from(line).length;
+        const figure=figures.find(item=>item.start<=offset&&offset<item.end);
+        if(figure){if(figure.start===offset)result.push({start:figure.start,end:figure.end,className:'pm-reading-figure'});offset+=length+1;continue;}
+        const {kind,prefix,text}=richLine(line);
         if(kind==='h3'||kind==='h4')result.push({start:offset,end:offset+prefix.length,className:'pm-reading-markup'},{start:offset+prefix.length,end:offset+length,className:kind==='h4'?'pm-reading-subheading':'pm-lesson-reading-heading'});
         if(kind==='ul')result.push({start:offset,end:offset+1,className:'pm-reading-bullet'});
         const box=contentBoxLine(text);
@@ -154,6 +175,18 @@ export function readingFormattingRanges(body:string):Format[] {
             start=end;
         }
         offset+=length+1;
+    }
+    return result;
+}
+
+/** Source ranges of tables, charts and other figures, with the blank lines that follow them. */
+export function figureRanges(body:string) {
+    const lines=body.split('\n'),result:{start:number;end:number;source:string}[]=[];let offset=0;
+    for(let i=0;i<lines.length;){
+        const figure=figureAt(lines,i),start=offset,first=i;let end=i+1;
+        if(figure){end=i+figure.length;while(end<lines.length&&lines[end].trim()==='')end++;}
+        for(;i<end;i++)offset+=Array.from(lines[i]).length+1;
+        if(figure)result.push({start,end:Math.min(offset,Array.from(body).length),source:lines.slice(first,first+figure.length).join('\n')});
     }
     return result;
 }

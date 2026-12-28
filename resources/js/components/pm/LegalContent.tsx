@@ -1,6 +1,7 @@
 import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
+import { trd } from '@/lib/i18n';
 import { legalInlinePattern, legalLinkPattern, safeLink } from './legal-links';
 
 export type LegalSection = { id: string; title: string; body: string; toc_label?: string | null; show_in_toc?: boolean };
@@ -43,6 +44,6 @@ export function LegalBody({ body }: { body: string }) {
         current.lines.push(kind === 'list' ? line.slice(2) : line);
     }
     return <>{blocks.map((block, i) => block.kind === 'list'
-        ? <ul className="pm-terms-list" key={i}>{block.lines.map((line, j) => <li key={j}>{inline(line)}</li>)}</ul>
-        : <p key={i}>{inline(block.lines.join(' '))}</p>)}</>;
+        ? <ul className="pm-terms-list" key={i}>{block.lines.map((line, j) => <li key={j}>{inline(trd(line))}</li>)}</ul>
+        : <p key={i}>{inline(trd(block.lines.join(' ')))}</p>)}</>;
 }

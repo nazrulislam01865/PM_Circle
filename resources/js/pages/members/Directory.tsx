@@ -1,3 +1,4 @@
+import { PlanBadge } from '@/components/pm/PlanBadge';
 import { PublicPageCover } from '@/components/pm/PublicPageCover';
 import { EditorialIcon } from '@/components/pm/EditorialIcon';
 import type editorial from '@/data/member-directory.json';
@@ -5,7 +6,7 @@ import { applicationUrl } from '@/lib/application-url';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { LinkedPagination } from '@/components/pm/Pagination';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Check, Crown, Search, UsersRound, Zap, Plus, UserRoundCheck } from 'lucide-react';
+import { Check, Search, UsersRound, Plus, UserRoundCheck } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Avatar } from '@/components/pm/Avatar';
 import { PMDropdown, type PMDropdownOption } from '@/components/pm/PMDropdown';
@@ -112,10 +113,10 @@ export default function Directory({ content, members, search, filters, filterOpt
                 <Link href={applicationUrl("/members")} preserveState preserveScroll className={`pm-workspace-tab${filters.tab === 'all' ? ' is-active' : ''}`}
                     aria-current={filters.tab === 'all' ? 'page' : undefined}
                     onClick={(event) => { event.preventDefault(); visit({ tab: 'all' }); }}><EditorialIcon src={content.filters.allIcon} size={20}><UsersRound aria-hidden="true"/></EditorialIcon><span>{content.filters.allTab}</span></Link>
-                <Link href={applicationUrl(viewer ? '/members?tab=following' : '/login')} preserveState preserveScroll
+                {viewer && <Link href={applicationUrl('/members?tab=following')} preserveState preserveScroll
                     className={`pm-workspace-tab${filters.tab === 'following' ? ' is-active' : ''}`}
                     aria-current={filters.tab === 'following' ? 'page' : undefined}
-                    onClick={viewer ? (event) => { event.preventDefault(); visit({ tab: 'following' }); } : undefined}><EditorialIcon src={content.filters.followingIcon} size={20}><UserRoundCheck aria-hidden="true"/></EditorialIcon><span>{content.filters.followingTab}</span></Link>
+                    onClick={(event) => { event.preventDefault(); visit({ tab: 'following' }); }}><EditorialIcon src={content.filters.followingIcon} size={20}><UserRoundCheck aria-hidden="true"/></EditorialIcon><span>{content.filters.followingTab}</span></Link>}
             </nav>
 
             <div className="pm-members-subheading">
@@ -133,10 +134,7 @@ export default function Directory({ content, members, search, filters, filterOpt
                         <Avatar name={member.name} src={member.profile.avatar_path} size={56} />
                         <div className="pm-members-person-info">
                             <div className="pm-members-name-line"><Link href={applicationUrl(`/members/${member.id}`)} className="pm-members-name">{member.name}</Link>
-                                {member.plan !== 'free' && <span className={`pm-members-plan pm-members-plan-${member.plan}`}>
-                                    {member.plan === 'pro' ? <Crown size={13} aria-hidden="true"/> : <Zap size={13} aria-hidden="true"/>}
-                                    {member.plan_name ?? member.plan}
-                                </span>}
+                                <PlanBadge plan={member.plan}/>
                             </div>
                             <p className="pm-members-role">{member.profile.role || content.listing.roleFallback}</p>
                             <p className="pm-members-meta">{[member.profile.industry, [member.profile.city, member.profile.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || member.profile.headline || content.listing.memberFallback}</p>

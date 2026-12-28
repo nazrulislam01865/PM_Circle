@@ -247,17 +247,21 @@ final class CourseGenerationService
         }
         $this->record($job, $answer);
         $brief = $draft->brief ?? [];
-        $drafted = DB::transaction(function () use ($lesson, $answer, $brief): bool {
+        $drafted = DB::transaction(function () use ($draft, $lesson, $answer, $brief): bool {
             $locked = AiCourseLesson::query()->whereKey($lesson->id)->lockForUpdate()->first();
             // Saved edits are never overwritten: a lesson that gained content meanwhile is skipped.
             if (! $locked || $locked->content !== null) {
                 return false;
             }
             $result = $answer['result'];
+            $sources = array_column(CourseDetails::citations($brief['references'] ?? []), 'source_locator');
+            // Statistics are kept only when the number is in what the author wrote.
+            $facts = implode("\n", \Illuminate\Support\Arr::flatten([$draft->topic, $draft->blurb, $brief['context'] ?? '', $brief['constraints'] ?? '', $brief['goals'] ?? [], $brief['references'] ?? []]));
             $locked->forceFill([
                 'content' => [
                     'module' => $locked->module,
-                    'blocks' => array_map(fn (array $block): array => ['title' => CourseRichText::plain($block['title'], 100), 'text' => CourseRichText::format($block['text'], 4000)], $result['blocks']),
+                    'blocks' => CourseRichFigures::limitPictures(array_map(fn (array $block): array => ['title' => CourseRichText::plain($block['title'], 100),
+                        'text' => CourseRichText::format($block['text'], 5000, $sources, $facts)], $result['blocks'])),
                     'takeaways' => array_values(array_map(fn (string $item): string => CourseRichText::plain($item, 800), $result['takeaways'])),
                     'prompt' => CourseRichText::simple($result['prompt'], 1600),
                     'cue' => ['front' => mb_substr(trim($result['cue']['front']), 0, 240), 'back' => mb_substr(trim($result['cue']['back']), 0, 400)],
@@ -279,6 +283,7 @@ final class CourseGenerationService
         }, 3);
         if ($drafted) {
             CourseStage::move($draft->refresh(), 'lessons');
+            LessonPictures::automatic($draft, $lesson);
         }
         $remaining = self::pending($draft)->reject(fn (AiCourseLesson $lesson): bool => in_array($lesson->id, $skipped, true));
         if (($job->lesson_id === null && $remaining->isNotEmpty()) || ($outcome === null && self::needsDetails($draft))) {

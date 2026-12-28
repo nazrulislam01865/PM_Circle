@@ -14,6 +14,7 @@ import {
 } from '../AcsPrimitives';
 import { acsUrl } from '../routes';
 import { CourseDetailsCard } from './CourseDetailsCard';
+import { LessonPicturesPanel } from './LessonPicturesPanel';
 import { stay, type WorkspaceStepProps } from './types';
 
 /** Step 3: draft missing lessons with the AI provider, then run the structure test. */
@@ -133,6 +134,7 @@ export function StepGenerate({
                                 )}
                             </AcsActions>
                         </AcsVersionRow>
+                        <LessonPicturesPanel draft={draft} lesson={lesson} canGenerate={canGenerate} />
                         {permissions.canEdit && editingId === lesson.id && (
                             <AcsLessonEditor
                                 key={JSON.stringify(lesson.content)}

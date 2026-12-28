@@ -45,7 +45,11 @@ final class EventPreviewController extends Controller
         $related = CommunityEvent::query()->published()->upcoming()->where('id', '!=', $event->id)
             ->where('category', $event->category)->orderBy('starts_at')->orderBy('id')->limit(2)->get(CommunityEvent::listingColumns());
         $comments = DB::table('community_event_comments')->where('event_id', $event->id)->where('status', 'approved')
-            ->orderByDesc('id')->paginate(15, ['id', 'name', 'message'], 'comments_page')->withQueryString();
+            ->orderByDesc('id')->paginate(15, ['id', 'name', 'message', 'user_id'], 'comments_page')->withQueryString();
+        $cards = \App\Domain\Community\Queries\CommenterCards::for($comments->getCollection()->pluck('user_id')->filter()->all(), $request->user());
+        $reactions = \App\Domain\Community\Queries\ContentReactions::summaries('event-comment', $comments->getCollection()->pluck('id')->all(), $request->user()?->id);
+        $comments->through(fn ($comment) => ['id' => $comment->id, 'name' => $comment->name, 'message' => $comment->message,
+            'avatar_path' => $cards[$comment->user_id]['avatar_path'] ?? null, 'reactions' => $reactions[$comment->id] ?? null]);
         $member = $this->eligibleMember($request);
         $registered = $member && DB::table('community_event_registrations')->where('event_id', $event->id)->where('user_id', $request->user()->id)->exists();
 

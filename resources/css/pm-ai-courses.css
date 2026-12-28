@@ -590,6 +590,12 @@
 }
 
 /* Reading text looks the same here as in the lesson; paragraphs do not use the quieter page text. */
+.pm-acs .pm-acs-pictures { display: grid; gap: 0.75rem; margin-block: 0.5rem 1rem; padding: 1rem; border: 1px solid var(--pm-acs-card-border); border-radius: 0.75rem; }
+.pm-acs .pm-acs-pictures p { margin: 0; }
+.pm-acs .pm-acs-picture { display: grid; gap: 1rem; align-items: start; }
+.pm-acs .pm-acs-picture:has(> img) { grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); }
+.pm-acs .pm-acs-picture > img { width: 100%; height: auto; border-radius: 0.5rem; }
+@media (max-width: 640px) { .pm-acs .pm-acs-picture:has(> img) { grid-template-columns: minmax(0, 1fr); } }
 .pm-acs :is(.pm-rich-editor, .pm-lesson-formatted-text) p {
     color: inherit;
 }
@@ -990,33 +996,49 @@
     border-radius: var(--pm-acs-radius-control);
 }
 
-/* Separate disclosure and review controls: keyboard users can choose either without opening the other. */
-.pm-acs .pm-acs-review-heading,
-.pm-acs .pm-acs-review-toggle {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
+
+/* Token use of each cover image request. */
+.pm-acs .pm-acs-cover-usage { margin: 0.5rem 0; }
+.pm-acs .pm-acs-cover-usage ul { list-style: none; margin: 0.35rem 0 0; padding: 0; max-height: 11rem; overflow-y: auto; }
+.pm-acs .pm-acs-cover-usage li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.15rem 0.75rem; padding: 0.35rem 0; border-top: 1px solid var(--pm-acs-card-border); }
+.pm-acs .pm-acs-cover-usage small { opacity: 0.75; }
+
+/* Review & preview: a lesson list beside one lesson. Only the visuals are boxed. */
+.pm-acs .pm-acs-review-progress { display: grid; gap: 0.4rem; }
+.pm-acs .pm-acs-review-progress progress { width: 100%; height: 0.4rem; border: 0; border-radius: 999px; overflow: hidden; background: var(--pm-acs-card-border); accent-color: var(--pm-acs-ink); }
+.pm-acs .pm-acs-review-progress progress::-webkit-progress-bar { background: var(--pm-acs-card-border); }
+.pm-acs .pm-acs-review-progress progress::-webkit-progress-value { background: var(--pm-acs-ink); }
+.pm-acs .pm-acs-card:has(> .pm-acs-review) { container-type: inline-size; }
+.pm-acs .pm-acs-review { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; scroll-margin-top: 7rem; }
+.pm-acs .pm-acs-review-list { display: flex; gap: 0.5rem; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 0.25rem; }
+.pm-acs .pm-acs-review-list button { display: flex; flex: 0 0 min(15rem, 80%); gap: 0.6rem; align-items: flex-start; padding: 0.6rem 0.7rem; border: 1px solid var(--pm-acs-card-border); border-radius: var(--pm-acs-radius-panel); background: transparent; color: var(--pm-acs-ink); font: inherit; text-align: start; cursor: pointer; }
+.pm-acs .pm-acs-review-list button[aria-current] { border-color: var(--pm-acs-ink); background: var(--pm-acs-lesson-bg); }
+.pm-acs .pm-acs-review-list button > span:first-child { display: grid; place-items: center; flex: none; width: 1.5rem; height: 1.5rem; border: 1px solid var(--pm-acs-card-border); border-radius: 50%; font-size: var(--pm-acs-text-small); }
+.pm-acs .pm-acs-review-list button.is-done > span:first-child { border-color: var(--pm-acs-ink); background: var(--pm-acs-ink); color: var(--pm-acs-surface); }
+.pm-acs .pm-acs-review-list button > span:last-child { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.pm-acs .pm-acs-review-list small { color: var(--pm-acs-lesson-meta); font-size: var(--pm-acs-text-lesson-meta); }
+.pm-acs .pm-acs-review-pane { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-content: start; min-width: 0; overflow-wrap: anywhere; }
+.pm-acs .pm-acs-review-tabs { display: flex; gap: 1.25rem; overflow-x: auto; border-bottom: 1px solid var(--pm-acs-card-border); }
+.pm-acs .pm-acs-review-tabs button { flex: none; min-height: 2.75rem; padding: 0 0 0.15rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--pm-acs-muted); font: inherit; cursor: pointer; }
+.pm-acs .pm-acs-review-tabs button[aria-pressed='true'] { border-bottom-color: var(--pm-acs-ink); color: var(--pm-acs-ink); font-weight: var(--pm-acs-weight-bold); }
+.pm-acs .pm-acs-review-pane > footer { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; padding-top: 1rem; border-top: 1px solid var(--pm-acs-card-border); }
+.pm-acs .pm-acs-review-pane > footer > span { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-inline-start: auto; }
+.pm-acs .pm-acs-reading { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; min-width: 0; }
+.pm-acs .pm-acs-reading ul { margin: 0; }
+.pm-acs .pm-acs-reading-notice { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; padding: 0.7rem 0.9rem; border-radius: var(--pm-acs-radius-panel); background: var(--pm-acs-lesson-bg); }
+.pm-acs .pm-acs-reading-notice > span { display: grid; }
+.pm-acs .pm-acs-visual { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; padding: 0.9rem; border: 1px solid var(--pm-acs-card-border); border-left: 3px solid var(--pm-acs-ink); border-radius: var(--pm-acs-radius-panel); }
+.pm-acs .pm-acs-visual.is-approved { border-left-color: var(--pm-acs-card-border); }
+.pm-acs .pm-acs-visual > header { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; }
+.pm-acs .pm-acs-visual-name, .pm-acs .pm-acs-visual-tools { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.pm-acs .pm-acs-visual-tools { margin-inline-start: auto; }
+.pm-acs .pm-acs-visual .pm-figure { margin-block: 0; }
+.pm-acs .pm-acs-visual-change summary { cursor: pointer; font-size: var(--pm-acs-text-small); }
+.pm-acs .pm-acs-visual-change > div { margin-top: 0.75rem; }
+@container (min-width: 38rem) {
+    .pm-acs .pm-acs-review { grid-template-columns: 13rem minmax(0, 1fr); }
+    .pm-acs .pm-acs-review-list { position: sticky; top: 7rem; flex-direction: column; max-height: calc(100vh - 14rem); overflow-y: auto; }
+    .pm-acs .pm-acs-review-list button { flex: none; }
 }
-.pm-acs .pm-acs-review-heading {
-    padding: 0.55rem 0.7rem;
-    flex-wrap: wrap;
-}
-.pm-acs .pm-acs-review-toggle {
-    flex: 1 1 16rem;
-    min-width: 0;
-    min-height: 2.75rem;
-    text-align: start;
-}
-.pm-acs .pm-acs-review-toggle > span:first-child {
-    flex: 1;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-.pm-acs .pm-acs-review-toggle small {
-    display: block;
-    color: var(--pm-acs-lesson-meta);
-    font-size: var(--pm-acs-text-lesson-meta);
-}
-.pm-acs .pm-acs-review-action {
-    margin-inline-start: auto;
-}
+.pm-acs .pm-acs-review-pane .pm-acs-editor { margin: 0; padding: 0; border: 0; background: transparent; }
+.pm-acs .pm-acs-review-pane .pm-acs-editor > summary { display: none; }

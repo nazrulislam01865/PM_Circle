@@ -21,10 +21,10 @@ test('signed-in pages do not mount the scroll/progress listener or expose a paid
  assert.doesNotMatch(src('pages/newsletter/Index.tsx'),/progressline|PublicReadingProgress/);
  assert.doesNotMatch(src('components/dashboard/DashboardHeader.tsx'),/is-paid|planLabel/);
 });
-test('help form keeps real topic, request route, and common single-image upload',()=>{
+test('help form keeps real topic, request route, and single attachment upload',()=>{
  const help=src('pages/support/ContactSupport.tsx');
  assert.match(help,/<PMDropdown id="topic"/);
- assert.match(help,/<ImageUploadField id="screenshot"/);
+ assert.match(help,/<AttachmentField id="screenshot"/);
  assert.match(help,/onChange=\{file => form.setData\('screenshot', file\)\}/);
  assert.match(help,/form.post\(applicationUrl\('\/help-center\/requests'\)/);
  assert.match(help,/forceFormData:true/);

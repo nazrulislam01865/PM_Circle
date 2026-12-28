@@ -1,4 +1,4 @@
-import { WeekCalendar } from '@/components/growth/WeekCalendar';
+import { ChallengeProgress, ChallengeToday, ChallengeWeek, type MemberFeatured } from '@/components/scenarios/MemberChallengeOverview';
 import type challengePage from '@/data/daily-challenge.json';
 import { Head, Link, router } from '@inertiajs/react';
 import { Check, Clock, Grid2X2, List } from 'lucide-react';
@@ -9,7 +9,6 @@ import { useApplicationPage } from '@/hooks/use-application-page';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
 import { JoinCommunityDialog } from '@/components/home/HomeEngagement';
 import { GrowthScenarioCard, type GrowthScenario } from '@/components/scenarios/GrowthScenarioCard';
-import { SectionIcon } from '@/components/pm/EditorialSectionIcon';
 import { ScenarioImage } from '@/components/scenarios/ScenarioImage';
 import type { ChallengeFilters } from '@/components/scenarios/ScenarioLibraryFilters';
 import '../../../css/pm-growth-challenge.css';
@@ -21,7 +20,8 @@ type Props = {
     topics: { name: string }[];
     levels: string[];
     todaySlug: string | null;
-    featured: Pick<GrowthScenario, 'id' | 'slug' | 'title' | 'summary' | 'minutes' | 'published_at' | 'cover_image_path'> | null;
+    featured: MemberFeatured | null;
+    latest?: MemberFeatured | null;
     week: {
         date: string;
         weekday: string;
@@ -29,6 +29,7 @@ type Props = {
         today: boolean;
         slug: string | null;
         completed?: boolean;
+        closed?: boolean;
     }[];
     progress: { completed: number; average: number | null; streak: number } | null;
     filters: Filters;
@@ -41,6 +42,7 @@ export default function Index({
     levels,
     todaySlug,
     featured,
+    latest = null,
     week,
     progress,
     filters,
@@ -103,100 +105,76 @@ export default function Index({
         setQuery('');
         navigate({ tab: 'library', search: '', topic: '', status: 'all', time: 'all', sort: 'latest', level: '', completion: '' });
     }
+    // Today's challenge, or the newest open one when nothing was published today.
+    const headline = featured ?? latest;
+    const headlineLabel = featured || !latest ? content.featured.label : 'Latest challenge';
+    const startLabel = featured ? content.featured.startLabel : 'Take this challenge';
     const cards = [...new Map([...appended, ...scenarios.data].map((s) => [s.id, s])).values()];
-    const count = (n: number | string | null, label: string) => (
-        <div className="stat">
-            <strong>{n ?? '—'}</strong>
-            <p>{label}</p>
-        </div>
-    );
     return (
-        <GrowthLayout mainClassName="wrap gc-page">
+        <GrowthLayout mainClassName={'wrap gc-page' + (member ? ' gc-member' : '')}>
             <Head title={content.banner.title + ' · PMwaypoint'} />
             <div className="intro">
-                <span className="tag">{content.banner.eyebrow}</span>
+                {!member && <span className="tag">{content.banner.eyebrow}</span>}
                 <h1>{content.banner.title}</h1>
                 <p>{content.banner.description}</p>
             </div>
-            <div className="bento">
-                <div className="feature card">
-                    <div>
-                        <span className="tag">
-                            {featured
-                                ? content.featured.label + ' · ' +
-                                  new Date(featured.published_at).toLocaleDateString('en-US', {
-                                      month: 'short',
-                                      day: 'numeric',
-                                      timeZone: 'Asia/Dhaka',
-                                  })
-                                : content.featured.label}
-                        </span>
-                        <h2>{featured?.title ?? content.featured.emptyTitle}</h2>
-                        <p>
-                            {featured?.summary ?? content.featured.emptyDescription}
-                        </p>
-                    </div>
-                    {featured && <figure className="gc-feature-art" aria-hidden="true">
-                        {featured.cover_image_path
-                            ? <ScenarioImage scenario={{ ...featured, topics: [] }} loading="lazy" />
-                            : <img src={applicationUrl(content.featured.image || '/images/home/growth/delivery-tradeoff.webp')} width={1280} height={720} loading="lazy" decoding="async" alt="" />}
-                    </figure>}
-                    <div className="gc-cta">
-                        {featured ? (
-                            <Link className="btn mintbtn" href={applicationUrl(detail(featured.slug))}>
-                                {content.featured.startLabel}
-                            </Link>
-                        ) : (
-                            <a className="btn mintbtn" href="#challenge-library">
-                                {content.featured.libraryLabel}
-                            </a>
-                        )}
-                    </div>
+            {member ? <div className="gc-home">
+                <div className={'gc-overview' + (progress ? '' : ' is-single')}>
+                    <ChallengeWeek title={content.week.title} todayLabel={content.week.todayLabel} days={week ?? []} href={detail} />
+                    {progress && <ChallengeProgress title={content.progress.title} linkLabel={content.progress.linkLabel} progress={progress}
+                        labels={{ completed: content.progress.completedLabel, average: content.progress.averageLabel, streak: content.progress.streakLabel }}
+                        href={available(root + '?tab=mine') ? '/dashboard?growth=progress' : null} />}
                 </div>
-                <div className="card mintcard">
-                    <div className="between">
-                        <SectionIcon icon={content.practice.icon} fallback={<Clock className="ico" />} />
-                        <span className="tag green">{content.practice.badge}</span>
+                {headline
+                    ? <ChallengeToday key={headline.id} label={headlineLabel} startLabel={startLabel}
+                        featured={headline} href={detail(headline.slug)} canInteract={canInteract} onJoin={setJoin} />
+                    : <div className="gc-today is-empty"><div className="gc-today-copy"><h2>{content.featured.emptyTitle}</h2><p className="gc-today-summary">{content.featured.emptyDescription}</p></div>
+                        <div className="gc-today-actions"><a className="btn" href="#challenge-library">{content.featured.libraryLabel}</a></div></div>}
+            </div> : <>
+            <section className="gc-hero" aria-labelledby="gc-hero-title">
+                {headline && <figure className="gc-hero-art" aria-hidden="true">
+                    {headline?.cover_image_path
+                        ? <ScenarioImage scenario={{ ...headline, topics: headline.topics ?? [] }} loading="lazy" />
+                        : <img src={applicationUrl(content.featured.image || '/images/home/growth/delivery-tradeoff.webp')} width={1280} height={720} loading="lazy" decoding="async" alt="" />}
+                </figure>}
+                <div className="gc-hero-copy">
+                    <span className="tag">
+                        {headline
+                            ? headlineLabel + ' · ' + new Date(headline.published_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'Asia/Dhaka' })
+                            : headlineLabel}
+                    </span>
+                    <h2 id="gc-hero-title">{headline?.title ?? content.featured.emptyTitle}</h2>
+                    <p>{headline?.summary ?? content.featured.emptyDescription}</p>
+                    {headline && <p className="gc-hero-meta">
+                        {headline.topics?.[0] && <span>{headline.topics[0]}</span>}
+                        {headline.difficulty && <span>{headline.difficulty}</span>}
+                        {Boolean(headline.minutes) && <span><Clock aria-hidden="true" />{headline.minutes} min</span>}
+                    </p>}
+                    <div className="gc-hero-actions">
+                        {headline
+                            ? <Link className="btn" href={applicationUrl(detail(headline.slug))}>{startLabel}</Link>
+                            : <a className="btn" href="#challenge-library">{content.featured.libraryLabel}</a>}
+                        {!auth?.user && <Link className="btn outline" href={applicationUrl('/register')}>{content.response.joinLabel}</Link>}
                     </div>
-                    <h2 className="gc-feature-time">
-                        {featured?.minutes ? featured.minutes + ' min.' : content.practice.emptyLabel}
-                    </h2>
-                    <h3>{content.practice.title}</h3>
-                    <p>{content.practice.description}</p>
+                    {!auth?.user && <p className="gc-hero-note">{content.response.guestText}</p>}
                 </div>
+            </section>
+            <p className="gc-habit">
+                <span className="tag green">{content.practice.badge}</span>
+                <strong>{content.practice.title}</strong>
+                <span>{content.practice.description}</span>
+            </p>
+            <div className="gc-overview is-single">
+                <ChallengeWeek title={content.week.title} todayLabel={content.week.todayLabel} days={week ?? []} href={detail} personal={false} />
             </div>
-            <div className={'grid gc-top-grid ' + (member ? 'g2' : '')}>
-                <div className="card">
-                    <WeekCalendar title={content.week.title} todayLabel={content.week.todayLabel} reload="week"
-                        days={(week ?? []).map((d) => ({ date: d.date, number: d.number, today: d.today, done: Boolean(d.completed), href: d.slug ? applicationUrl(detail(d.slug)) : null }))} />
-                </div>
-                {member && progress && (
-                    <div className="card">
-                        <div className="between">
-                            <h3>{content.progress.title}</h3>
-                            {available(root + '?tab=mine') && (
-                                <Link href={applicationUrl('/dashboard?growth=progress')} className="link">
-                                    {content.progress.linkLabel}
-                                </Link>
-                            )}
-                        </div>
-                        <div className="grid g3 gc-top-grid">
-                            {count(progress.completed, content.progress.completedLabel)}
-                            {count(progress.average, content.progress.averageLabel)}
-                            {count(
-                                progress.streak + ' ' + (progress.streak === 1 ? 'day' : 'days'),
-                                content.progress.streakLabel,
-                            )}
-                        </div>
-                    </div>
-                )}
-            </div>
+            </>}
             <section id="challenge-library" className="section">
                 <div className="sectionhead">
                     <div>
                         <h2>{content.library.title}</h2>
                         <p>{content.library.description}</p>
                     </div>
+                    {member && <p className="small gc-count" aria-live="polite">{scenarios.total} {scenarios.total === 1 ? 'challenge' : 'challenges'}</p>}
                 </div>
                 <div className="tabs">
                     {(
@@ -261,7 +239,7 @@ export default function Index({
                             <option key={l}>{l}</option>
                         ))}
                     </select>
-                    <select
+                    {member && <select
                         aria-label="Completion status"
                         value={filters.completion ?? ''}
                         onChange={(e) => navigate({ completion: e.target.value })}
@@ -269,7 +247,7 @@ export default function Index({
                         <option value="">{content.filters.statusLabel}</option>
                         <option value="completed">{content.filters.completeLabel}</option>
                         <option value="incomplete">{content.filters.incompleteLabel}</option>
-                    </select>
+                    </select>}
                     <select
                         aria-label="Sort"
                         value={filters.sort}
@@ -315,7 +293,7 @@ export default function Index({
                         <button type="button" className="btn outline" onClick={resetFilters}>{content.library.resetLabel}</button>
                     </div>
                 </details>
-                <p className="small" aria-live="polite">{scenarios.total} {scenarios.total === 1 ? 'challenge' : 'challenges'}</p>
+                {!member && <p className="small" aria-live="polite">{scenarios.total} {scenarios.total === 1 ? 'challenge' : 'challenges'}</p>}
                 {error && <p role="alert">{error}</p>}
                 <div aria-busy={busy} className={'grid g3 ' + (layout === 'list' ? 'listmode' : member ? '' : 'gc-public-grid')}>
                     {cards.map((s, i) => (

@@ -2,7 +2,7 @@ import { useAdminAccess } from '@/lib/admin-access';
 import { applicationUrl } from '@/lib/application-url';
 import { LinkedPagination } from '@/components/pm/Pagination';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { BookOpen, CheckCircle2, Clock3, Eye, EyeOff, Pencil, Plus, Search, Upload, Ellipsis, Trash2, Star } from 'lucide-react';
+import { BookOpen, CheckCircle2, Clock3, Eye, EyeOff, Pencil, Plus, Search, Upload, Ellipsis, Trash2, Star, Archive, ArchiveRestore } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { DeleteContentDialog } from '@/components/pm/DeleteContentDialog';
@@ -12,7 +12,7 @@ import { AdminLayout } from '@/layouts/admin/AdminLayout';
 type CourseRow = {
     id: number; slug: string; title: string; summary: string; category: string | null;
     level: string; minutes: number; accessTier: 'free' | 'paid' | 'pro' | null;
-    thumbnail: number; coverUrl: string | null; isPublished: boolean; owned: boolean; updatedAt: string;
+    thumbnail: number; coverUrl: string | null; isPublished: boolean; isArchived: boolean; enrolledCount: number; owned: boolean; updatedAt: string;
 };
 type Pagination = {
     data: CourseRow[]; total: number; from: number | null; to: number | null;
@@ -22,9 +22,10 @@ type Props = {
     courses: Pagination;
     filters: { search: string; status: string };
     stats: { total: number; published: number };
+    canArchive: boolean;
 };
 
-export default function LearningCourses({ courses, filters, stats }: Props) {
+export default function LearningCourses({ courses, filters, stats, canArchive }: Props) {
     const { can } = useAdminAccess();
     const create = can('courses.create');
     const upload = can('courses.upload');
@@ -52,6 +53,16 @@ export default function LearningCourses({ courses, filters, stats }: Props) {
         });
     };
 
+    const archive = (course: CourseRow) => {
+        if (changing !== null) return;
+        setChanging(course.id); setActionError('');
+        router.patch(applicationUrl(`/admin/learning/courses/${course.id}/archive`), {}, {
+            preserveScroll: true,
+            onError: errors => setActionError(Object.values(errors)[0] ?? 'Could not update the course.'),
+            onFinish: () => setChanging(null),
+        });
+    };
+
     return <AdminLayout active="/admin/learning/courses" title="Course library" breadcrumb={['PMwaypoint','Administration','Courses','Course library']} subtitle="Create and manage the courses shown in Learn & Practice.">
         <Head title="Course library | PMwaypoint Admin" />
         {flash?.status && <p className="pm-admin-notice pm-admin-notice-success" role="status"><CheckCircle2 size={17}/>{flash.status}</p>}
@@ -68,13 +79,13 @@ export default function LearningCourses({ courses, filters, stats }: Props) {
             </div>
             <form className="pm-course-admin-filters" onSubmit={applyFilters} role="search">
                 <label className="pm-admin-field"><span>Search courses</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Title, category or course link"/></label>
-                <AdminChoice id="course-library-publication" label="Publication" value={status} options={[{value:'all',label:'All courses'},{value:'published',label:'Published'},{value:'draft',label:'Drafts'}]} onChange={setStatus}/>
+                <AdminChoice id="course-library-publication" label="Publication" value={status} options={[{value:'all',label:'All courses'},{value:'published',label:'Published'},{value:'draft',label:'Drafts'},{value:'archived',label:'Archived'}]} onChange={setStatus}/>
                 <button type="submit" className="pm-admin-button pm-admin-button-quiet"><Search size={17}/> Filter</button>
                 <button type="button" className="pm-admin-button" onClick={() => { setSearch(''); setStatus('all'); router.get(applicationUrl('/admin/learning/courses')); }}>Clear</button>
             </form>
             <div className="pm-course-admin-table-scroll">
                 <table className="pm-course-admin-table">
-                    <thead><tr><th scope="col">Course</th><th scope="col">Category / Level</th><th scope="col">Duration</th><th scope="col">Access</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                    <thead><tr><th scope="col">Course</th><th scope="col">Category / Level</th><th scope="col">Duration</th><th scope="col">Enrolled</th><th scope="col">Access</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
                     <tbody>{courses.data.map(course => <tr key={course.id}>
                         <td><div className="pm-course-admin-table-course">
                             {course.coverUrl && <img src={applicationUrl(course.coverUrl)} alt="" loading="lazy" decoding="async" onError={event=>event.currentTarget.hidden=true}/>}
@@ -82,8 +93,9 @@ export default function LearningCourses({ courses, filters, stats }: Props) {
                         </div></td>
                         <td><span>{course.category ?? 'Not set'}</span><small>{course.level}</small></td>
                         <td><span className="pm-course-admin-duration"><Clock3 size={15}/>{course.minutes >= 60 ? `${Math.round(course.minutes / 6) / 10} h` : `${course.minutes} min`}</span></td>
+                        <td>{course.enrolledCount.toLocaleString()}</td>
                         <td>{course.accessTier === null ? 'Not set' : course.accessTier === 'free' ? 'Free' : course.accessTier === 'pro' ? 'Pro' : 'Plus & Pro'}</td>
-                        <td><span className={`pm-course-admin-status ${course.isPublished ? 'is-published' : ''}`}>{course.isPublished ? 'Published' : 'Draft'}</span></td>
+                        <td><span className={`pm-course-admin-status ${course.isPublished ? 'is-published' : ''}`}>{course.isArchived ? 'Archived' : course.isPublished ? 'Published' : 'Draft'}</span></td>
                         <td><DropdownMenu>
                             <DropdownMenuTrigger asChild><button type="button" className="pm-admin-button pm-admin-button-quiet pm-course-actions-trigger" disabled={changing !== null || deleting !== null} aria-label={`Actions for ${course.title}`}><Ellipsis size={20}/></button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="pm-course-actions-menu">
@@ -93,7 +105,8 @@ export default function LearningCourses({ courses, filters, stats }: Props) {
                                 {course.isPublished && <DropdownMenuItem asChild><Link href={applicationUrl(`/learning/courses/${encodeURIComponent(course.slug)}`)}><Eye/> View course</Link></DropdownMenuItem>}
                                 {publish && <DropdownMenuItem disabled={!course.isPublished && (course.category === null || course.accessTier === null)} onSelect={() => toggle(course)}>{course.isPublished ? <EyeOff/> : <Eye/>}{course.isPublished ? 'Unpublish' : course.category === null || course.accessTier === null ? 'Publish (set category and access first)' : 'Publish'}</DropdownMenuItem>}
                                 {remove && <><DropdownMenuSeparator/>
-                                <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(course)}><Trash2/> Delete course</DropdownMenuItem></>}
+                                {canArchive && (course.isArchived || course.enrolledCount > 0) && <DropdownMenuItem onSelect={() => archive(course)}>{course.isArchived ? <ArchiveRestore/> : <Archive/>}{course.isArchived ? 'Restore course' : 'Archive course'}</DropdownMenuItem>}
+                                {course.enrolledCount === 0 && <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(course)}><Trash2/> Delete course</DropdownMenuItem>}</>}
                             </DropdownMenuContent>
                         </DropdownMenu></td>
                     </tr>)}</tbody>

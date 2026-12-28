@@ -124,7 +124,7 @@ export function CourseDetailOverview({ course }: { course: DemoCourseDetailData 
 }
 
 /** The whole syllabus, always open: every published lesson is listed once with its own action. */
-export function CourseDetailCurriculum({ course, canRead, preview = false, lessonRoot = '/learning' }: { course: DemoCourseDetailData; canRead: boolean; preview?: boolean; lessonRoot?: string }) {
+export function CourseDetailCurriculum({ course, canRead, preview = false, previewAll = false, lessonRoot = '/learning' }: { course: DemoCourseDetailData; canRead: boolean; preview?: boolean; previewAll?: boolean; lessonRoot?: string }) {
     const copy = useContext(CourseDetailCopy);
     const lessons = course.lessons.map((lesson, position) => ({ lesson, position, group: lesson.sectionTitle || 'Lessons' }));
     const outline: { title: string; topics: string[]; summary?: string }[] = course.outline?.length ? course.outline
@@ -141,7 +141,7 @@ export function CourseDetailCurriculum({ course, canRead, preview = false, lesso
     const time = (rows: typeof lessons) => durationLabel(rows.reduce((sum, item) => sum + (item.lesson.minutes ?? 0), 0));
     const row = ({ lesson, position }: (typeof lessons)[number]) => <li className="co-lesson" key={`lesson-${position}`}>
         <span>{lesson.title}{lesson.minutes ? <small> {lesson.minutes} min</small> : null}</span>
-        {canRead ? <Link href={lessonHref(position)}>Open lesson</Link> : preview && position === 0 ? <Link href={lessonHref(position)}>Preview</Link> : <span className="co-lesson-locked"><LockKeyhole size={14} aria-hidden="true"/> Locked</span>}
+        {canRead ? <Link href={lessonHref(position)}>Open lesson</Link> : previewAll || (preview && position === 0) ? <Link href={lessonHref(position)}>Preview</Link> : <span className="co-lesson-locked"><LockKeyhole size={14} aria-hidden="true"/> Locked</span>}
     </li>;
     return <DetailSection id="curriculum" title={copy?.syllabus_title ?? 'Course curriculum'} className="pm-course-detail-curriculum">
         <p className="pm-course-detail-meta">{[`${outline.length} ${outline.length === 1 ? 'section' : 'sections'}`, topics > 0 ? `${topics} topics` : null, notesLabel(course), 'Self-paced'].filter(Boolean).join(' · ')}</p>
@@ -173,7 +173,7 @@ export function CourseDetailCurriculum({ course, canRead, preview = false, lesso
         })}
         </ol>
         {!course.lessons.length && !topics && <p>{copy?.syllabus_empty ?? 'No curriculum has been published yet.'}</p>}
-        {course.lessons.length > 0 && <p className="pm-course-detail-meta">{canRead ? 'Your lessons and documents are available in the course player.' : preview ? <>Read the first lesson before you enroll. <Link href={lessonHref(0)}>Preview lesson</Link></> : <>The outline is open to browse. Enroll to access the lessons. <Link href={lessonHref(0)}>View lesson outline</Link></>}</p>}
+        {course.lessons.length > 0 && <p className="pm-course-detail-meta">{canRead ? 'Your lessons and documents are available in the course player.' : previewAll ? 'Staff preview: open any lesson. Nothing is saved.' : preview ? <>Read the first lesson before you enroll. <Link href={lessonHref(0)}>Preview lesson</Link></> : <>The outline is open to browse. Enroll to access the lessons. <Link href={lessonHref(0)}>View lesson outline</Link></>}</p>}
     </DetailSection>;
 }
 
@@ -220,15 +220,15 @@ export function CourseDetailResourcesPanel({ course, resources, canRead }: { cou
     </DetailSection>;
 }
 
-export function CourseDetailExtraPanel({ active, course, reviews = [], ratingDistribution = [], hasMoreReviews = false, ownReview, canRead = false }: { active: 'reviews' | 'questions'; course: DemoCourseDetailData; practice: CoursePracticeSettings; reviews?: CourseReview[]; ratingDistribution?: number[]; hasMoreReviews?: boolean; ownReview?: OwnCourseReview | null; canRead?: boolean }) {
+export function CourseDetailExtraPanel({ active, course, reviews = [], ratingDistribution = [], hasMoreReviews = false, ownReview, canRead = false, signedIn = false, writtenReviewCount }: { signedIn?: boolean; writtenReviewCount?: number; active: 'reviews' | 'questions'; course: DemoCourseDetailData; practice: CoursePracticeSettings; reviews?: CourseReview[]; ratingDistribution?: number[]; hasMoreReviews?: boolean; ownReview?: OwnCourseReview | null; canRead?: boolean }) {
     if (active === 'questions') {
         const items = course.presentation?.faq ?? [];
         if (!items.length) return null;
         return <DetailSection id="questions" title="Q&A">{items.map(({question, answer}, index) => <DetailBlock key={index} title={question}><p>{answer}</p></DetailBlock>)}</DetailSection>;
     }
     return <DetailSection id="reviews" title="Learner reviews" className="pm-course-reviews-section">
-        <CourseLearnerReviews course={course} reviews={reviews} distribution={ratingDistribution} hasMore={hasMoreReviews}/>
-        {canRead && <CourseReviewForm key={course.slug} course={course} ownReview={ownReview}/>}
+        <CourseLearnerReviews course={course} reviews={reviews} distribution={ratingDistribution} hasMore={hasMoreReviews} canRead={canRead} signedIn={signedIn} writtenCount={writtenReviewCount} ownReviewId={ownReview?.id}
+            yourReview={canRead ? <CourseReviewForm key={course.slug} course={course} ownReview={ownReview}/> : undefined}/>
     </DetailSection>;
 }
 
@@ -264,8 +264,8 @@ export function CourseAccessCard({ course, practice, resources, isMember, isAuth
         description = 'Your enrollment is active.';
         action = lessonHref ? <Link className="pm-guide-button" href={applicationUrl(lessonHref)}>Continue learning</Link> : null;
     } else if (isAdmin) {
-        description = 'Preview the published course outline.';
-        action = null;
+        description = 'Preview every lesson as learners see it. Nothing is saved.';
+        action = lessonHref ? <Link className="pm-guide-button" href={applicationUrl(lessonHref)}>Preview lessons</Link> : null;
     } else if (!isMember) {
         description = paid ? `Join PMwaypoint and choose ${requiredPlan} to access this course.` : 'Join the community for free to enroll in this course.';
         action = <Link className="pm-guide-button" href={applicationUrl(isAuthenticated ? '/join/step/2' : '/register')}>{isAuthenticated ? 'Finish joining' : 'Join to enroll'}</Link>;

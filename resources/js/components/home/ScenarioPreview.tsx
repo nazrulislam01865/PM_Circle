@@ -1,4 +1,5 @@
 import { SocialShareDialog } from '@/components/pm/SocialShareDialog';
+import { CommentMentionText } from '@/components/community/CommentMentionText';
 import { applicationUrl } from '@/lib/application-url';
 import { Link } from '@inertiajs/react';
 import { ArrowRight, Share2 } from 'lucide-react';
@@ -60,7 +61,7 @@ export function ScenarioPreview({ scenario, responses, content, canInteract, onJ
                     <div className="pm-home-response-main">
                         <div className="pm-home-response-author"><strong>{response.user.name}</strong>
                             <small>{response.user.profile?.role || 'Community member'} · {homeRelativeDate(response.created_at)}</small></div>
-                        <p>{response.body}</p>
+                        <p><CommentMentionText body={response.body}/></p>
                         <div className="pm-home-response-actions">
                             <EngagementActionBar>
                                 <ReactionPicker endpoint={`/scenarios/${scenario.id}/responses/${response.id}/reactions`} initial={response.viewer_reaction} total={response.reactions_count} canInteract={canInteract} onJoin={onJoin} label="response"/>

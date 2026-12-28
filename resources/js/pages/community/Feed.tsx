@@ -21,7 +21,7 @@ import type { PostDraft } from '@/components/community/PostComposerDialog';
 import { DeferredInteraction } from '@/components/loading/DeferredInteraction';
 import { FeedFilters } from '@/components/community/FeedFilters';
 import { DiscussionRow } from '@/components/community/growth/DiscussionRow';
-import { GrowthAside, type FocusPost } from '@/components/community/growth/GrowthAside';
+import { GrowthAside, type FocusPost, type NewMember } from '@/components/community/growth/GrowthAside';
 import { GrowthPost } from '@/components/community/growth/GrowthPost';
 import { FeedPagination } from '@/components/community/FeedPagination';
 import '../../../css/pm-growth-community.css';
@@ -51,10 +51,10 @@ type Props = {
     postChecks?: PostCheckFeedData | null;
     flashStatus?: string | null;
     drafts?: PostDraft[];
-    growthTopics: string[]; growthFormats: string[]; topicCounts?: Record<string, number>; focusPost?: FocusPost | null; growthFilters: {tag:string;sort:string;view:string};
+    growthTopics: string[]; growthFormats: string[]; topicCounts?: Record<string, number>; focusPost?: FocusPost | null; newMembers?: NewMember[]; growthFilters: {tag:string;sort:string;view:string};
 };
 
-export default function Feed({ content, posts, activeTopic, feedTab, feedScopeCounts, search, growthTopics, growthFormats, growthFilters, topicCounts = {}, focusPost, virtualFeedEnabled, postChecks, flashStatus, drafts = [] }: Props) {
+export default function Feed({ content, posts, activeTopic, feedTab, feedScopeCounts, search, growthTopics, growthFormats, growthFilters, topicCounts = {}, focusPost, newMembers = [], virtualFeedEnabled, postChecks, flashStatus, drafts = [] }: Props) {
     const { auth, emailVerificationRequired, memberShell } = usePage<{
         memberShell?: DashboardShellData | null;
         emailVerificationRequired?: boolean;
@@ -138,8 +138,11 @@ export default function Feed({ content, posts, activeTopic, feedTab, feedScopeCo
                         {/* Server-hydrated, measured sliding window. */}
                         {!privateTab && (feed.items.length ? (
                             <VirtualizedFeed items={feed.items} onNearEnd={feed.loadMore}
-                                className={ownList ? 'gc-post-list' : 'gc-rows'} estimateHeight={ownList ? undefined : 112} enabled={virtualFeedEnabled}
-                                renderItem={post => !ownList ? <DiscussionRow post={post} needsReplyLabel={content.feed.needsReplyLabel}/> : <>
+                                className={ownList ? 'gc-post-list' : 'gc-rows'} estimateHeight={ownList ? undefined : 165} enabled={virtualFeedEnabled}
+                                renderItem={post => !ownList ? <DiscussionRow post={post} needsReplyLabel={content.feed.needsReplyLabel} isGuest={Boolean(isGuest)} onJoin={setJoinAction}
+                                    onReactionChange={(reaction, count, counts, version) => feed.updateItem(post.id, current => version != null && current.engagement_version != null && version < current.engagement_version ? {} : { viewer_reaction: reaction, reactions_count: count, reaction_breakdown: counts, engagement_version: version ?? current.engagement_version })}
+                                    onCommentAdded={count => feed.updateItem(post.id, current => ({ comments_count: count ?? current.comments_count + 1 }))}
+                                    onSavedChange={saved => { updateSaved(Boolean(post.viewer_saved), saved, Boolean(post.viewer_hidden)); feed.updateItem(post.id, { viewer_saved: saved }); }}/> : <>
                                     <GrowthPost post={post} isGuest={isGuest} onJoin={setJoinAction}
                                         onReactionChange={(reaction, count, counts, version) => feed.updateItem(post.id, current => version != null && current.engagement_version != null && version < current.engagement_version ? {} : { viewer_reaction: reaction, reactions_count: count, reaction_breakdown: counts, engagement_version: version ?? current.engagement_version })}
                                         onCommentAdded={count => feed.updateItem(post.id, current => ({ comments_count: count ?? current.comments_count + 1 }))}
@@ -172,7 +175,7 @@ export default function Feed({ content, posts, activeTopic, feedTab, feedScopeCo
                         {!privateTab && <FeedPagination current={posts.current_page ?? 1} last={posts.last_page ?? 1} href={page => hrefFor(page > 1 ? { page: String(page) } : {})}/>}
                     </div>
 
-                    <GrowthAside content={content} browsing={!ownList} focus={focusPost} posts={ownList ? [] : feed.items} member={member} onJoin={setJoinAction}/>
+                    <GrowthAside content={content} browsing={!ownList} focus={focusPost} newMembers={newMembers} member={member} onJoin={setJoinAction}/>
                 </div><div className="spacer"/></div>
             {composing && member && !locked && <DeferredInteraction overlay label="post form" onClose={() => setComposing(false)}><PostComposerDialog open onClose={() => setComposing(false)} plan={member.plan}
                 initialType="Discussion" initialSubject={growthFilters.tag} returnTo="community" formats={growthFormats} topics={growthTopics} drafts={drafts}/></DeferredInteraction>}

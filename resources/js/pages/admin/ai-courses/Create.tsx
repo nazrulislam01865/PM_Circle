@@ -141,7 +141,6 @@ function BriefForm({
             | 'prerequisites'
             | 'context'
             | 'tone'
-            | 'visual'
             | 'references'
             | 'constraints'
             | 'cover_prompt'
@@ -269,12 +268,12 @@ function BriefForm({
             prerequisites: t(d.prerequisites),
             context: t(d.context),
             tone: d.tone,
-            visual: d.visual,
+            visual: blank.visual,
             references: references.join('\n'),
             constraints: t(d.constraints),
             tags: d.tags,
             cover_auto: d.cover_auto,
-            cover_prompt: d.cover_auto ? t(d.cover_prompt) : '',
+            cover_prompt: '',
             mode: d.mode,
             count,
             minutes,
@@ -392,12 +391,6 @@ function BriefForm({
                         name="tone"
                         options={tones}
                         {...text('tone')}
-                    />
-                    <AcsSelect
-                        label="Visual aids to consider"
-                        name="visual"
-                        options={visuals}
-                        {...text('visual')}
                     />
                 </AcsFields>
                 <AcsTextarea
@@ -571,7 +564,7 @@ function BriefForm({
                     </p>
                 </AcsFieldset>
             </AcsCard>
-            <AcsCard title="4. Cover image (optional)">
+            <AcsCard title="4. Images and visuals">
                 <AcsCheck
                     name="coverAuto"
                     checked={d.cover_auto}
@@ -581,28 +574,21 @@ function BriefForm({
                 >
                     Generate a cover image automatically
                 </AcsCheck>
-                {d.cover_auto ? (
-                    <>
-                        <AcsTextarea
-                            label="Describe the cover you want (optional)"
-                            name="coverPrompt"
-                            maxLength={600}
-                            placeholder="E.g. A small team around a warehouse map, flat illustration, calm blue tones"
-                            {...text('cover_prompt')}
-                        />
-                        <p className="pm-acs-small">
-                            {d.cover_prompt.length}/600. Leave it empty to let
-                            AI choose from the course information. The cover is
-                            made once the lesson plan is ready.
-                        </p>
-                    </>
-                ) : (
-                    <p className="pm-acs-small">
-                        No image is made unless you ask for one. You can
-                        generate a cover later in the course workspace, or
-                        publish without it.
-                    </p>
-                )}
+                <p className="pm-acs-small">
+                    {d.cover_auto
+                        ? 'The cover is made once the lesson plan is ready. You can then describe your own and regenerate it below the plan.'
+                        : 'No cover is made unless you ask for one. Once the lesson plan is ready, you can describe and generate a cover below it.'}
+                </p>
+                <p>
+                    <b>Visuals inside the lessons</b>
+                </p>
+                <p className="pm-acs-small">
+                    AI decides by itself where a table, chart, process,
+                    statistic or picture helps the learner, and makes it. You
+                    approve or remove each one in Review &amp; preview before
+                    the course can be published. A lesson has at most two
+                    pictures, and each is a paid image request.
+                </p>
             </AcsCard>
             <AcsActions>
                 <AcsLink href={acsPaths.index} variant="outline">

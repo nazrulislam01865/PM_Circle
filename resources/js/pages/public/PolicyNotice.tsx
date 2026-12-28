@@ -1,3 +1,4 @@
+import { trd } from '@/lib/i18n';
 import { PublicPageCover } from '@/components/pm/PublicPageCover';
 import { PolicyNavigation } from '@/components/pm/PolicyNavigation';
 import { applicationUrl } from '@/lib/application-url';
@@ -10,7 +11,10 @@ type RefundSection = { title: string; navigationTitle: string; paragraphs: Refun
 const sectionIds = ['monthly-plan-payments', 'cancel-your-plan', 'payment-and-access-issues', 'consumer-rights'] as const;
 type RefundContent = { banner: { title: string; description: string; notice: string; image?:string|null; imageAlt?:string|null }; navigation: { title: string; enabled: boolean } } & Record<typeof sectionIds[number], RefundSection>;
 
-function Paragraph({ text, linkLabel, href }: RefundParagraph) {
+function Paragraph({ text: english, linkLabel: englishLabel, href }: RefundParagraph) {
+    // Translate the whole sentence before the link is cut out of it.
+    const text = trd(english);
+    const linkLabel = trd(englishLabel);
     const position = linkLabel && href ? text.indexOf(linkLabel) : -1;
     if (position < 0 || !linkLabel || !href) return <>{text}</>;
     return <>{text.slice(0, position)}{href.startsWith('/') ? <Link href={applicationUrl(href)}>{linkLabel}</Link> : <a href={applicationUrl(href)}>{linkLabel}</a>}{text.slice(position + linkLabel.length)}</>;

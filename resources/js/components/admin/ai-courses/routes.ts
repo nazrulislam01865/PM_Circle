@@ -30,6 +30,10 @@ export const acsUrl = {
         applicationUrl(`${acsBase}/${draft}/lessons/${lesson}/move`),
     lessonContent: (draft: number, lesson: number) =>
         applicationUrl(`${acsBase}/${draft}/lessons/${lesson}/content`),
+    lessonPicture: (draft: number, lesson: number) =>
+        applicationUrl(`${acsBase}/${draft}/lessons/${lesson}/picture`),
+    lessonVisuals: (draft: number, lesson: number) =>
+        applicationUrl(`${acsBase}/${draft}/lessons/${lesson}/visuals`),
     lessonReview: (draft: number, lesson: number) =>
         applicationUrl(`${acsBase}/${draft}/lessons/${lesson}/review`),
     drafts: (draft: number) => applicationUrl(`${acsBase}/${draft}/drafts`),

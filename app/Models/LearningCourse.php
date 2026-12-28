@@ -29,6 +29,19 @@ final class LearningCourse extends Model
         ];
     }
 
+    /** False until the archive migration has run, so the library keeps working before it. */
+    public static function supportsArchive(): bool
+    {
+        static $supported = [];
+
+        return $supported[\Illuminate\Support\Facades\DB::getDefaultConnection()] ??= \Illuminate\Support\Facades\Schema::hasColumn('learning_courses', 'archived_at');
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->getAttribute('archived_at') !== null;
+    }
+
     public function questions(): HasMany
     {
         return $this->hasMany(LearningCourseQuestion::class, 'course_id');

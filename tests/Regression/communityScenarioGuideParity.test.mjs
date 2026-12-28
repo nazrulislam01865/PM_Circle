@@ -60,6 +60,6 @@ test('scenario response body avoids the profile card padding and keeps the origi
     // The scenario now uses the same renderer as post/news comments, not a local copy.
     assert.match(detail, /<GrowthCommentFrame[\s\S]*?body=\{item.body\}[\s\S]*?mentions=\{item.mentions\}/);
     assert.match(sharedRow, /<p className="body"><CommentMentionText body=\{body\} mentions=\{mentions\}/);
-    assert.match(detail, /className="gc-body">\{ownAnswer.body\}/);
+    assert.match(detail, /className="gc-body"><CommentMentionText body=\{ownAnswer.body\}/);
     assert.match(feed, /<GrowthPost post=\{post\}/);
 });

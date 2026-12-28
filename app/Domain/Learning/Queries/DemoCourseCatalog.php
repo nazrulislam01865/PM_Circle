@@ -23,12 +23,12 @@ final class DemoCourseCatalog
         $saved = $user ? DB::table('learning_demo_course_saves')
             ->where('user_id', $user->id)->pluck('course_slug')->flip() : collect();
 
-        return $this->catalogQuery()
+        return $this->catalogQuery($user)
             ->when($includeTopicTags, function (Builder $query): void {
                 // Browse needs the count, never the restricted lesson bodies. Both
                 // PostgreSQL (json column) and the SQLite test database support array length.
                 $type = $query->getModel()->getConnection()->getDriverName() === 'sqlite' ? 'json_type' : 'json_typeof';
-                $query->addSelect('learning_courses.presentation', 'learning_courses.objectives')
+                $query->addSelect('learning_courses.presentation', 'learning_courses.objectives')->addSelect('learning_courses.created_at')
                     ->selectRaw("CASE WHEN {$type}(learning_courses.lessons) = 'array' THEN json_array_length(learning_courses.lessons) ELSE 0 END AS lesson_count");
             })
             ->when($limit !== null, fn ($query) => $query->limit($limit))->get()->map(fn (LearningCourse $course) => [
@@ -37,6 +37,9 @@ final class DemoCourseCatalog
                 'topicTags' => $course->presentationData()['tags'],
                 'objectives' => $course->objectives ?? [],
                 'lessonCount' => (int) $course->getAttribute('lesson_count'),
+                // When the course joined the catalogue, for the newest and oldest order.
+                'addedAt' => (int) $course->created_at?->getTimestamp(),
+                'courseId' => (int) $course->id,
             ] : []),
             'learnerCount' => (int) $course->getAttribute('learner_count'),
             'enrolled' => $enrolled->has($course->slug),
@@ -47,7 +50,7 @@ final class DemoCourseCatalog
     /** Select the preview first; aggregate only the selected course IDs and slugs. */
     private function guestPreview(int $limit): array
     {
-        $selected = LearningCourse::query()->where('is_published', true)
+        $selected = $this->listed(LearningCourse::query()->where('is_published', true))
             ->orderBy('sort_order')->orderBy('id')->limit($limit)
             ->select(['id', 'slug', 'title', 'summary', 'category', 'level', 'minutes', 'thumbnail', 'cover_path', 'access_tier', 'sort_order']);
 
@@ -126,13 +129,22 @@ final class DemoCourseCatalog
         });
     }
 
-    private function catalogQuery(): Builder
+    /** Archived courses are listed only for the learners already enrolled in them. */
+    private function listed(Builder $query, ?User $user = null): Builder
+    {
+        return $query->when(LearningCourse::supportsArchive(), fn (Builder $query) => $query->where(fn (Builder $query) => $query
+            ->whereNull('learning_courses.archived_at')
+            ->when($user !== null, fn (Builder $query) => $query->orWhereIn('learning_courses.slug',
+                DB::table('learning_demo_course_enrollments')->where('user_id', $user->id)->select('course_slug')))));
+    }
+
+    private function catalogQuery(?User $user = null): Builder
     {
         // Aggregate enrollments once in the catalog query; never fetch learner identities.
         $learnerCounts = DB::table('learning_demo_course_enrollments')
             ->select('course_slug')->selectRaw('COUNT(*) AS learner_count')->groupBy('course_slug');
 
-        return LearningCourse::query()->where('is_published', true)
+        return $this->listed(LearningCourse::query()->where('is_published', true), $user)
             ->leftJoinSub($learnerCounts, 'catalog_learners', 'catalog_learners.course_slug', '=', 'learning_courses.slug')
             ->orderBy('learning_courses.sort_order')->orderBy('learning_courses.id')
             ->select(['learning_courses.id', 'learning_courses.slug', 'learning_courses.title', 'learning_courses.summary', 'learning_courses.category', 'learning_courses.level', 'learning_courses.minutes', 'learning_courses.thumbnail', 'learning_courses.cover_path', 'learning_courses.access_tier'])
@@ -145,8 +157,8 @@ final class DemoCourseCatalog
     /** Minimal lookup for enrollment and bookmarks, without loading course content. */
     public function accessTier(string $slug): ?string
     {
-        return LearningCourse::query()->where('slug', $slug)
-            ->where('is_published', true)->value('access_tier');
+        return $this->listed(LearningCourse::query()->where('slug', $slug)
+            ->where('is_published', true))->value('access_tier');
     }
 
     public function publishedId(string $slug): ?int

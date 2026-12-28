@@ -1,3 +1,4 @@
+import { CourseTierBadge } from '@/components/pm/PlanBadge';
 import catalogDefaults from '@/data/simulator-catalog.json';
 import { applicationUrl } from '@/lib/application-url';
 import { usePageVisibility } from '@/components/availability/pageVisibility';
@@ -57,7 +58,7 @@ function SimulatorCard({ simulator }: { simulator: Simulator }) {
             <div className="pm-sim-card-tags">
                 <span className="pm-sim-chip is-area">{({ 'Project Management': filters.areaProject, 'Agile & Scrum': filters.areaAgile, 'Business Analysis': filters.areaBusiness })[simulator.area]}</span>
                 <span className={`pm-sim-chip ${simulator.availability === 'Available' ? 'is-available' : 'is-preview'}`}>{simulator.availability === 'Available' ? filters.statusAvailable : filters.statusPreview}</span>
-                {simulator.access.map(access => <span className={`pm-sim-chip ${access === 'Free' ? 'is-free' : 'is-paid'}`} key={access}>{access === 'Free' ? filters.accessFree : filters.accessPaid}</span>)}
+                {simulator.access.map(access => <CourseTierBadge tier={access} key={access}/>)}
             </div>
             <h3>{simulator.title}</h3>
             <p>{simulator.summary}</p>

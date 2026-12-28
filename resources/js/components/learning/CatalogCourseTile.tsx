@@ -1,3 +1,4 @@
+import { CourseTierBadge } from '@/components/pm/PlanBadge';
 import { tr } from '@/lib/i18n';
 import { applicationUrl } from '@/lib/application-url';
 import { CourseCoverImage } from './CourseCoverImage';
@@ -26,7 +27,7 @@ export function CatalogCourseTile({ course, href, buttonLabel, onRemove, busy }:
             <CourseCoverImage src={course.coverUrl}/>
         </Link>
         <div className="pm-learn-v3-course-body">
-            <div className="pm-learn-v3-badges"><span className="pm-learn-v3-meta">{course.level}</span><span className={`pm-learn-v3-pill${free ? ' is-free' : ' is-paid'}`}>{free ? 'Free' : 'Paid'}</span>{locked && <span className="pm-learn-v3-meta"><LockKeyhole size={14} aria-hidden="true"/> Locked</span>}</div>
+            <div className="pm-learn-v3-badges"><span className="pm-learn-v3-meta">{course.level}</span><CourseTierBadge tier={course.accessTier}/>{locked && <span className="pm-learn-v3-meta"><LockKeyhole size={14} aria-hidden="true"/> Locked</span>}</div>
             <h3><Link href={applicationUrl(href)}>{course.title}</Link></h3>
             <p>{course.summary}</p>
             <div className="pm-learn-v3-course-metrics"><span>{course.category}{duration ? ` · ${duration}` : ''}</span>

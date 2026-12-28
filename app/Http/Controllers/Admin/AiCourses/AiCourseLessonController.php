@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\AiCourses;
 
 use App\Domain\Learning\AiCourses\CourseOutlineService;
 use App\Domain\Learning\AiCourses\CourseReviewWorkflow;
+use App\Domain\Learning\AiCourses\LessonVisuals;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\AiCourses\MoveAiCourseLessonRequest;
 use App\Http\Requests\Admin\AiCourses\SaveAiCourseLessonContentRequest;
@@ -40,6 +41,15 @@ final class AiCourseLessonController extends Controller
     public function content(SaveAiCourseLessonContentRequest $request, AiCourseDraft $draft, AiCourseLesson $lesson, CourseReviewWorkflow $workflow): RedirectResponse
     {
         return $this->saved($workflow->saveContent($draft, $lesson, $request->validated()), 'Lesson content saved.');
+    }
+
+    /** A person approves or removes the visuals AI put into a lesson. */
+    public function visuals(Request $request, AiCourseDraft $draft, AiCourseLesson $lesson, LessonVisuals $visuals): RedirectResponse
+    {
+        $data = $request->validate(['action' => ['required', 'in:approve,remove'], 'visuals' => ['required', 'array', 'min:1', 'max:60'], 'visuals.*' => ['required', 'string', 'distinct', 'max:24']]);
+        $visuals->decide($draft, $lesson, $request->user(), $data['action'], $data['visuals']);
+
+        return $this->saved(null, $data['action'] === 'approve' ? 'Approved.' : 'Visual removed. Check the sentence that introduced it.');
     }
 
     public function review(Request $request, AiCourseDraft $draft, AiCourseLesson $lesson, CourseReviewWorkflow $workflow): RedirectResponse

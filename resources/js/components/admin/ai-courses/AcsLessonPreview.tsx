@@ -78,7 +78,7 @@ function KnowledgeCheck({
 }
 
 /**
- * Learner-style preview of one lesson: reading, takeaways, practice, cue card, quiz,
+ * What a learner practises with after the reading: practice task, cue card, quiz,
  * knowledge checks, glossary, practice scenario and FAQ.
  */
 export function AcsLessonPreview({
@@ -95,39 +95,6 @@ export function AcsLessonPreview({
     const faq = content.faq ?? [];
     return (
         <div className="pm-acs-preview">
-            <p>
-                <b>Outcome:</b> {lesson.outcome}
-            </p>
-            <h3>Reading</h3>
-            {content.readingHeading && (
-                <p>
-                    <b>{content.readingHeading}</b>
-                </p>
-            )}
-            {content.blocks.map((block, index) => (
-                <Fragment key={index}>
-                    <h4>{block.title}</h4>
-                    <LessonFormattedText text={block.text} />
-                </Fragment>
-            ))}
-            <h3>Key takeaways</h3>
-            <ul>
-                {content.takeaways.map((item, index) => (
-                    <li key={index}>{item}</li>
-                ))}
-            </ul>
-            {content.example && (
-                <>
-                    <h3>Example</h3>
-                    <LessonFormattedText text={content.example} />
-                </>
-            )}
-            {content.whenToApply && (
-                <>
-                    <h3>When to apply</h3>
-                    <LessonFormattedText text={content.whenToApply} />
-                </>
-            )}
             <h3>Practice</h3>
             <LessonFormattedText text={content.prompt} />
             <h3>Cue card</h3>

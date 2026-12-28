@@ -1,11 +1,15 @@
 import { applicationUrl } from '@/lib/application-url';
+import '@/../css/pm-lesson-figures.css';
 import { useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { Pilcrow, Heading2, Heading3, Bold, Italic, List, ListOrdered, Palette, Check, Underline, Strikethrough, Superscript, Subscript, AlignLeft, AlignCenter, AlignRight, AlignJustify, IndentIncrease, IndentDecrease, Undo2, Redo2, ImagePlus, ArrowRightToLine, Trash2 } from 'lucide-react';
+import { Link2, Pilcrow, Heading2, Heading3, Bold, Italic, List, ListOrdered, Palette, Check, Underline, Strikethrough, Superscript, Subscript, AlignLeft, AlignCenter, AlignRight, AlignJustify, IndentIncrease, IndentDecrease, Undo2, Redo2, ImagePlus, ArrowRightToLine, Trash2 } from 'lucide-react';
 import { PMDropdown } from '@/components/pm/PMDropdown';
 import { richFontSizes, preserveRichTextSource, emptyDecoration, contentBoxStyle } from '@/components/learning/readingFormattingRanges';
+import { figureAt, figureTemplates } from '@/components/learning/richFigures';
+import { richLinkUrl } from '@/components/learning/readingFormattingRanges';
 import { editorMediaUrl } from '@/components/learning/readingFormattingRanges';
+import { FigureSourcePanel } from './FigureSourcePanel';
 import { courseClipboardParts } from './courseClipboard';
-import { renderEditor, serializeEditor, decorateContentBlocks, createEditorImage, readEditorImage } from './richTextEditorDom';
+import { renderEditor, serializeEditor, decorateContentBlocks, createEditorFigure, createEditorImage, readEditorImage } from './richTextEditorDom';
 
 const commands = ['Paragraph','Heading','Subheading','Bold','Italic','Underline','Strike','Superscript','Subscript','Bullets','Numbered list'] as const;
 type Command = typeof commands[number];
@@ -14,7 +18,7 @@ const editingCommands:Record<Command,[string,string?]>={Paragraph:['formatBlock'
 const sizes=richFontSizes.map(size=>({value:String(size),label:`${size} px`}));
 
 /** Visual editor for the existing restricted text format. The editable DOM is owned by the browser. */
-export function LessonFormatField({label,value,onChange,maxLength,rows,error,errorKey,iconToolbar:_iconToolbar=false,courseId,mediaScope='lesson',onUploadBusyChange}:{label:string;value:string;onChange:(value:string)=>void;maxLength:number;rows:number;error?:string;errorKey?:string;iconToolbar?:boolean;courseId?:number;mediaScope?:'public'|'lesson';onUploadBusyChange?:(id:string,busy:boolean)=>void}) {
+export function LessonFormatField({label,value,onChange,maxLength,rows,error,errorKey,iconToolbar:_iconToolbar=false,courseId,mediaScope='lesson',uploadUrl,onUploadBusyChange}:{label:string;value:string;onChange:(value:string)=>void;maxLength:number;rows:number;error?:string;errorKey?:string;iconToolbar?:boolean;courseId?:number;mediaScope?:'public'|'lesson';uploadUrl?:string;onUploadBusyChange?:(id:string,busy:boolean)=>void}) {
     const id=useId();const field=useRef<HTMLDivElement>(null);const savedRange=useRef<Range|null>(null);
     const lastValue=useRef<string|null>(null);const lastSerialized=useRef('');const composing=useRef(false);
     const fileInput=useRef<HTMLInputElement>(null);const selectedImage=useRef<HTMLElement|null>(null);
@@ -22,11 +26,12 @@ export function LessonFormatField({label,value,onChange,maxLength,rows,error,err
     const [imageWidth,setImageWidth]=useState<number|null>(null);const [imageAlt,setImageAlt]=useState('');const [uploading,setUploading]=useState(false);const uploadLock=useRef(false);
     const [message,setMessage]=useState('');const [active,setActive]=useState<Command[]>([]);
     const [decorationOpen,setDecorationOpen]=useState(false);
+    const selectedFigure=useRef<HTMLElement|null>(null);const [figureSource,setFigureSource]=useState<string|null>(null);const [linkValue,setLinkValue]=useState<string|null>(null);
     const [colors,setColors]=useState({text:'none',background:'#e8f2fc',border:'none'});
     const [borderWidth,setBorderWidth]=useState('0');const [borderStyle,setBorderStyle]=useState('solid');
     useLayoutEffect(()=>{
         const root=field.current;if(!root||lastValue.current===value)return;
-        renderEditor(root,value);lastValue.current=value;lastSerialized.current=serializeEditor(root);savedRange.current=null;selectedImage.current=null;setImageWidth(null);
+        renderEditor(root,value);lastValue.current=value;lastSerialized.current=serializeEditor(root);savedRange.current=null;selectedImage.current=null;setImageWidth(null);selectedFigure.current=null;setFigureSource(null);
     },[value]);
     function remember(){
         const root=field.current;const selection=root?.ownerDocument.getSelection();
@@ -74,12 +79,43 @@ export function LessonFormatField({label,value,onChange,maxLength,rows,error,err
         selectedImage.current?.classList.remove('is-selected');selectedImage.current=image;
         const data=image&&readEditorImage(image);setImageWidth(data?data.width:null);setImageAlt(data?data.alt:'');image?.classList.add('is-selected');
     }
+    function chooseFigure(figure:HTMLElement|null){
+        selectedFigure.current?.classList.remove('is-selected');selectedFigure.current=figure;figure?.classList.add('is-selected');setFigureSource(figure?.dataset.richFigure??null);
+    }
+    function updateFigure(){
+        const figure=selectedFigure.current;const source=(figureSource??'').trim();const lines=source.split('\n');
+        if(!figure||!field.current?.contains(figure))return;
+        if(figureAt(lines,0)?.length!==lines.length){setMessage('This cannot be drawn yet. Keep the marks at the start of the lines and the | between the parts. A chart needs one number with the same unit in every part.');return;}
+        const next=createEditorFigure(figure.ownerDocument,source);figure.replaceWith(next);setMessage('');sync();chooseFigure(null);
+    }
+    function removeFigure(){selectedFigure.current?.remove();chooseFigure(null);sync();}
+    function insertFigure(kind:string){
+        const source=figureTemplates.find(item=>item.value===kind)?.source;const root=restore();const selection=root?.ownerDocument.getSelection();if(!source||!root||!selection?.rangeCount)return;
+        // Figures stand between paragraphs, after the one that holds the cursor.
+        let node:Node|null=selection.getRangeAt(0).endContainer;while(node&&node.parentNode!==root&&node!==root)node=node.parentNode;
+        const figure=createEditorFigure(root.ownerDocument,source);
+        if(node&&node!==root)node.parentNode?.insertBefore(figure,node.nextSibling);else root.append(figure);
+        if(!figure.nextSibling){const last=root.ownerDocument.createElement('p');last.append(root.ownerDocument.createElement('br'));root.append(last);}
+        sync();if(root.contains(figure))chooseFigure(figure);
+    }
+    function openLink(){
+        if(linkValue!==null){setLinkValue(null);return;}
+        const node=savedRange.current?.startContainer;const element=node?.nodeType===1?node as HTMLElement:node?.parentElement;
+        setMessage('');setLinkValue(element?.closest('a')?.getAttribute('href')??'https://');
+    }
+    function applyLink(url:string){
+        const address=url.trim();
+        if(address&&!richLinkUrl.test(address)){setMessage('Enter a full web address that starts with https://.');return;}
+        if(address&&(!savedRange.current||savedRange.current.collapsed)){setMessage('Select the words that should become the link first.');return;}
+        execute(address?'createLink':'unlink',address||undefined);setLinkValue(null);
+    }
     function resizeImage(width:number,commit=true){
         const image=selectedImage.current;if(!image||!field.current?.contains(image))return;
         const next=Math.max(10,Math.min(100,Math.round(width)));image.dataset.width=String(next);image.style.width=`${next}%`;setImageWidth(next);if(commit)sync();
     }
     function imagePointerDown(event:ReactPointerEvent<HTMLDivElement>){
         const target=event.target instanceof HTMLElement?event.target:null;const image=target?.closest<HTMLElement>('[data-rich-image]')??null;
+        chooseFigure(target?.closest<HTMLElement>('[data-rich-figure]')??null);
         if(!image){chooseImage(null);return;}chooseImage(image);
         if(target?.classList.contains('pm-rich-image-handle')){event.preventDefault();const parent=image.parentElement;if(!parent)return;const container=parent.getBoundingClientRect().width;if(container<=0)return;drag.current={image,x:event.clientX,width:image.getBoundingClientRect().width,container};event.currentTarget.setPointerCapture(event.pointerId);}
     }
@@ -105,7 +141,7 @@ export function LessonFormatField({label,value,onChange,maxLength,rows,error,err
                 if(!['image/jpeg','image/png','image/webp'].includes(part.type)||!part.size||part.size>5*1024*1024){failure='Choose a JPG, PNG or WebP image up to 5 MB.';continue;}
                 try{
                     const body=new FormData();body.append('image',part);body.append('scope',mediaScope);
-                    const endpoint=courseId?`/admin/learning/courses/${courseId}/editor-media`:'/admin/learning/editor-media/draft';
+                    const endpoint=uploadUrl??(courseId?`/admin/learning/courses/${courseId}/editor-media`:'/admin/learning/editor-media/draft');
                     const response=await fetch(applicationUrl(endpoint),{method:'POST',credentials:'same-origin',headers:{Accept:'application/json','X-CSRF-TOKEN':document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content??'','X-Requested-With':'XMLHttpRequest'},body});
                     const data=await response.json().catch(()=>null);
                     if(!response.ok||typeof data?.url!=='string'||!editorMediaUrl.test(data.url))throw new Error(response.status===419?'Your session expired. Reload before retrying.':response.status===413?'The image exceeds the server upload limit.':response.status===429?'Too many uploads. Please try again shortly.':response.status===422?(data?.errors?.image?.[0]??data?.message??'Choose a supported image within the size limits.'):'Image upload failed. Please retry.');
@@ -159,10 +195,14 @@ export function LessonFormatField({label,value,onChange,maxLength,rows,error,err
                 <button type="button" className="pm-admin-button pm-admin-button-quiet" title="Redo" aria-label="Redo" onMouseDown={e=>e.preventDefault()} onClick={()=>execute('redo')}><Redo2 size={18}/></button>
                 <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>void uploadImage(e.target.files?.[0])}/>
                 <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={uploading} title="Insert image: JPG, PNG or WebP, up to 5 MB" onMouseDown={e=>e.preventDefault()} onClick={()=>fileInput.current?.click()}><ImagePlus size={18}/>{uploading?'Uploading…':'Image (max 5 MB)'}</button>
+                <button type="button" className="pm-admin-button pm-admin-button-quiet" aria-expanded={linkValue!==null} title="Link" aria-label="Link" onMouseDown={e=>e.preventDefault()} onClick={openLink}><Link2 size={18} aria-hidden="true"/></button>
+                {mediaScope==='lesson'&&<div className="pm-rich-size-control" onPointerDownCapture={remember}><PMDropdown id={`${id}-figure`} value="" placeholder="Figure" aria-label={`${label} insert figure`} options={figureTemplates.map(({value,label})=>({value,label}))} onValueChange={next=>requestAnimationFrame(()=>insertFigure(next))}/></div>}
                 <div className="pm-rich-size-control" onPointerDownCapture={remember}><PMDropdown id={`${id}-size`} value="" placeholder="Font size" aria-label={`${label} font size`} options={sizes} onValueChange={next=>{const index=richFontSizes.findIndex(size=>String(size)===next);if(index>=0)requestAnimationFrame(()=>execute('fontSize',String(index+1)));}}/></div>
                 <button type="button" className="pm-admin-button pm-admin-button-quiet" aria-expanded={decorationOpen} onMouseDown={event=>event.preventDefault()} onClick={openDecoration}><Palette size={18} aria-hidden="true"/> Content box</button>
             </div>
             {imageWidth!==null&&<div className="pm-rich-image-controls" role="group" aria-label="Selected image formatting"><label className="pm-admin-field"><span>Image width ({imageWidth}%)</span><input type="range" min={10} max={100} value={imageWidth} onChange={e=>resizeImage(Number(e.target.value))}/></label><label className="pm-admin-field"><span>Alternative text</span><input maxLength={200} value={imageAlt} onChange={e=>{const image=selectedImage.current;if(!image)return;setImageAlt(e.target.value);image.dataset.alt=e.target.value;const img=image.querySelector('img');if(img)img.alt=e.target.value;sync();}}/></label><button type="button" className="pm-admin-button pm-admin-button-quiet" onClick={()=>{selectedImage.current?.remove();chooseImage(null);sync();}}><Trash2 size={16}/> Remove image</button></div>}
+            {linkValue!==null&&<div className="pm-rich-image-controls" role="group" aria-label="Link"><label className="pm-admin-field"><span>Web address</span><input type="url" maxLength={1990} value={linkValue} onChange={e=>setLinkValue(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();applyLink(linkValue);}}}/></label><button type="button" className="pm-admin-button pm-admin-button-primary" onClick={()=>applyLink(linkValue)}>Apply link</button><button type="button" className="pm-admin-button pm-admin-button-quiet" onClick={()=>applyLink('')}>Remove link</button></div>}
+            {figureSource!==null&&<FigureSourcePanel source={figureSource} onChange={setFigureSource} onUpdate={updateFigure} onRemove={removeFigure}/>}
             {decorationOpen&&<div className="pm-rich-decoration" role="group" aria-label="Content box decoration">
                 <div className="pm-rich-decoration-heading"><strong>Content box</strong><small className="pm-admin-meta">Select text to style complete paragraphs as one box. Click inside a box to edit it.</small></div>
                 <div className="pm-rich-decoration-presets" role="group" aria-label="Background presets">{presets.map(preset=><button key={preset.color} type="button" className="pm-rich-decoration-swatch" aria-pressed={colors.background===preset.color} onClick={()=>setColors(old=>({...old,background:preset.color}))}><span style={{backgroundColor:preset.color==='none'?undefined:preset.color}}>{colors.background===preset.color&&<Check size={14}/>}</span>{preset.label}</button>)}<label className="pm-rich-decoration-custom"><input type="color" aria-label="Custom background color" value={colors.background==='none'?'#ffffff':colors.background} onChange={event=>setColors(old=>({...old,background:event.target.value}))}/>Custom</label></div>

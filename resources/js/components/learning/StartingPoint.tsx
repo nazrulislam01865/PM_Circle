@@ -1,16 +1,19 @@
+import { Compass } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import type { CatalogSettings } from './catalogSettings';
 import { LEARNING_GOAL_OPTIONS, WEEKLY_HOUR_OPTIONS, type CatalogChoice, type CatalogFilterSelection } from './courseCatalogSearch';
 
-export function StartingPoint({ settings, filters, levelOptions, topicOptions, accessOptions, onApply }: {
+export function StartingPoint({ settings, filters, levelOptions, topicOptions, accessOptions, onApply, compact = false }: {
     settings: CatalogSettings;
     filters: CatalogFilterSelection;
     levelOptions: CatalogChoice[];
     topicOptions: CatalogChoice[];
     accessOptions: CatalogChoice[];
     onApply: (filters: CatalogFilterSelection) => void;
+    /** The course catalogue's own banner, in place of the guide-page section. */
+    compact?: boolean;
 }) {
     const formId = useId();
     const [open, setOpen] = useState(false);
@@ -33,9 +36,10 @@ export function StartingPoint({ settings, filters, levelOptions, topicOptions, a
     }
 
     return <Dialog open={open} onOpenChange={changeOpen}>
-        <section className="pm-learn-v3-starting" aria-labelledby="pm-learn-start-title">
+        <section className={compact ? 'co-guide' : 'pm-learn-v3-starting'} aria-labelledby="pm-learn-start-title">
+            {compact && <span className="co-guide-icon" aria-hidden="true"><Compass/></span>}
             <div className="pm-learn-v3-start-copy"><h2 id="pm-learn-start-title">{settings.starting_title}</h2><p>{settings.starting_description}</p></div>
-            <DialogTrigger asChild><button type="button" className="pm-guide-button">{settings.starting_button}</button></DialogTrigger>
+            <DialogTrigger asChild><button type="button" className={compact ? 'btn' : 'pm-guide-button'}>{settings.starting_button}</button></DialogTrigger>
         </section>
         <DialogContent className="pm-starting-point-dialog pm-guide-public-shell" showCloseButton={false}>
             <DialogHeader className="pm-starting-point-header">

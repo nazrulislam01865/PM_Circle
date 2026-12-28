@@ -71,7 +71,7 @@ final class CourseLearningController extends Controller
         // Only enrolled, entitled members receive private material or progress.
         $enrolled = $access->canRead($request, $record, $plans);
         if (! $enrolled && $access->canPreview($request->user(), $record, $lesson)) {
-            return $this->preview($request, $record, $current, $progress->summary($lessons, collect(), false));
+            return $this->preview($request, $record, $current, $progress->summary($lessons, collect(), false), $lesson, $access->isStaffPreviewer($request->user()));
         }
         if (! $enrolled) {
             return Inertia::render('learning/Lesson', [
@@ -136,24 +136,25 @@ final class CourseLearningController extends Controller
     }
 
     /** The first lesson, read-only: only what is on the page, never notes, files or saved progress. */
-    private function preview(Request $request, LearningCourse $record, array $lesson, array $summary): Response
+    private function preview(Request $request, LearningCourse $record, array $lesson, array $summary, int $position, bool $staff): Response
     {
         $visible = array_intersect_key($lesson, array_flip(['title', 'key', 'body', 'reading_formatted', 'reading_heading', 'reading_sections', 'learning_outcome', 'read_minutes',
             'lesson_type', 'video_url', 'video_seconds', 'image_url', 'glossary', 'takeaway', 'takeaway_rows', 'takeaway_order', 'when_to_apply', 'example', 'application']));
         if (! empty($lesson['image_path'])) {
-            $visible['image_url'] = route('learning.courses.lesson.image', ['course' => $record->slug, 'lesson' => 1], false);
+            $visible['image_url'] = route('learning.courses.lesson.image', ['course' => $record->slug, 'lesson' => $position], false);
         }
         $scenario = $lesson['practice_scenario']['question'] ?? null;
 
         return Inertia::render('learning/Lesson', [
             'course' => [...$record->catalogData(), 'overview' => $record->overview, 'objectives' => $record->objectives ?? []],
-            'lesson' => [...$visible, 'position' => 1, 'completed' => false, 'practice_scenario' => $scenario ? ['question' => $scenario] : null],
+            'lesson' => [...$visible, 'position' => $position, 'completed' => false, 'practice_scenario' => $scenario ? ['question' => $scenario] : null],
             'takeawayLabels' => \App\Support\Admin\CourseMasterData::takeawayLabels($lesson),
             'progress' => $summary, 'notes' => '', 'question' => null,
-            'questions' => $this->question($record, $lesson)->limit(self::PREVIEW_QUESTIONS)->get(['id', 'prompt', 'options', 'question_type', 'scenario_text', 'scenario_video_url'])
+            'questions' => $this->question($record, $lesson)->limit($staff ? 100 : self::PREVIEW_QUESTIONS)->get(['id', 'prompt', 'options', 'question_type', 'scenario_text', 'scenario_video_url'])
                 ->map(fn ($question) => ['id' => $question->id, 'prompt' => $question->prompt, 'options' => $question->options, 'questionType' => $question->question_type,
                     'scenarioText' => $question->scenario_text, 'scenarioVideoUrl' => $question->scenario_video_url])->all(),
-            'resources' => [], 'canRead' => false, 'preview' => true,
+            'resources' => [], 'canRead' => false, 'preview' => true, 'staffPreview' => $staff,
+            'staffReturn' => app(\App\Services\Learning\CourseAccess::class)->staffReturn($request->user(), $record),
             'previewCards' => app(LessonInteractions::class)->cards($lesson),
             'recommended' => DB::table('learning_course_recommendations')->where('user_id', $request->user()->id)->where('course_id', $record->id)->exists(),
             'recommendCount' => DB::table('learning_course_recommendations')->where('course_id', $record->id)->count(),
@@ -201,7 +202,7 @@ final class CourseLearningController extends Controller
         $record = $this->course($course);
         $previewing = ! $access->canRead($request, $record, $plans) && $access->canPreview($request->user(), $record, $lesson);
         if ($previewing) {
-            $current = $progress->lessons($record)[0] ?? null;
+            $current = $progress->lessons($record)[$lesson - 1] ?? null;
             abort_unless($current && hash_equals($current['key'], (string) $request->input('lessonKey')), 409, 'This lesson has changed. Reload the page.');
         } else {
             [$record, $current] = $this->authorizedLesson($request, $course, $lesson, $plans, $access, $progress);
@@ -209,7 +210,7 @@ final class CourseLearningController extends Controller
         $data = $request->validate(['question' => ['required', 'integer'], 'option' => ['required', 'string', 'max:10000']]);
         // A preview may only check the questions it was shown.
         $query = $this->question($record, $current);
-        abort_if($previewing && ! (clone $query)->limit(self::PREVIEW_QUESTIONS)->pluck('id')->contains((int) $data['question']), 404);
+        abort_if($previewing && ! $access->isStaffPreviewer($request->user()) && ! (clone $query)->limit(self::PREVIEW_QUESTIONS)->pluck('id')->contains((int) $data['question']), 404);
         $question = $query->whereKey($data['question'])->firstOrFail();
         if (! \App\Services\Learning\QuestionAnswers::validAnswer($question->toArray(), $data['option'])) {
             throw ValidationException::withMessages(['option' => 'Choose an available answer.']);

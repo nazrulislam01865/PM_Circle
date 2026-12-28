@@ -101,3 +101,62 @@
 .pm-home-reaction-options[data-many='true'] { bottom: 100%; }
 .pm-home-reaction-remove-archived { width: 100%; min-height: var(--control-height); border: 0; border-radius: var(--radius-control); background: var(--canvas); color: var(--blue); cursor: pointer; font: var(--semibold) var(--text-sm)/var(--line-sm) var(--font-ui); }
 .pm-home-reaction-remove-archived:hover { background: var(--blue-soft); }
+
+/* One reaction bar everywhere: a single row in the top layer, so cards and lists cannot clip it. */
+html body .pm-home-reaction-options.pm-home-reaction-options.pm-reaction-flyout:not(#_) {
+    position: fixed; inset: auto; margin: 0; transform: none; box-sizing: border-box;
+    flex-wrap: nowrap; justify-content: center; gap: 2px; padding: 5px 6px;
+    width: max-content; max-width: calc(100vw - 16px); max-height: none; overflow: visible;
+    border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface);
+    box-shadow: 0 8px 28px rgb(20 12 40 / 18%);
+}
+html body .pm-home-reaction-options.pm-reaction-flyout:not(#_):not(:popover-open) { display: none; }
+html body .pm-home-reaction-options.pm-reaction-flyout:not(#_):popover-open { display: flex; opacity: 1; visibility: visible; pointer-events: auto; animation: pm-reaction-rise .16s ease-out; }
+/* Bridges the gap to the Like button so the pointer can travel into the bar. */
+html body .pm-home-reaction-options.pm-reaction-flyout:not(#_)::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 12px; }
+html body .pm-reaction-flyout:not(#_) button.pm-home-reaction-choice.pm-home-reaction-choice {
+    position: relative; display: inline-flex; align-items: center; justify-content: center;
+    flex: 0 1 40px; width: 40px; min-width: 0; height: 40px; min-height: 40px; padding: 0; border: 0; border-radius: 50%;
+    transform-origin: 50% 100%; transition: transform .14s ease;
+}
+html body .pm-reaction-flyout:not(#_) button.pm-home-reaction-choice:is(:hover, :focus-visible) { transform: translateY(-6px) scale(1.28); z-index: 1; }
+.pm-reaction-flyout .pm-home-reaction-choice.is-clap { color: var(--green); background: color-mix(in srgb, var(--green) 14%, var(--surface)); }
+.pm-reaction-flyout .pm-home-reaction-choice::after {
+    content: attr(data-label); position: absolute; bottom: calc(100% + 6px); left: 50%; translate: -50% 0;
+    padding: 2px 7px; border-radius: 999px; background: var(--ink); color: var(--surface);
+    font: var(--semibold) 11px/1.4 var(--font-ui); white-space: nowrap; opacity: 0; pointer-events: none;
+}
+.pm-reaction-flyout .pm-home-reaction-choice:is(:hover, :focus-visible)::after { opacity: 1; }
+@media (max-width: 30rem) {
+    html body .pm-home-reaction-options.pm-home-reaction-options.pm-reaction-flyout:not(#_) { gap: 1px; padding: 4px; }
+    html body .pm-reaction-flyout:not(#_) button.pm-home-reaction-choice.pm-home-reaction-choice { flex-basis: 36px; width: 36px; height: 36px; min-height: 36px; }
+}
+@keyframes pm-reaction-rise { from { opacity: 0; translate: 0 6px; } }
+@media (prefers-reduced-motion: reduce) {
+    html body .pm-home-reaction-options.pm-reaction-flyout:not(#_):popover-open { animation: none; }
+    html body .pm-reaction-flyout:not(#_) button.pm-home-reaction-choice.pm-home-reaction-choice { transition: none; }
+}
+
+/* Images and emoji inside comments. */
+.pm-comment-inline-image { display: block; width: fit-content; max-width: 100%; margin-top: 6px; }
+.pm-comment-inline-image img { display: block; max-width: min(100%, 320px); max-height: 320px; border-radius: 10px; border: 1px solid var(--border); }
+.pm-comment-attachments { display: grid; gap: 6px; min-width: 0; }
+.pm-comment-attachments-bar, .pm-comment-attachments-emoji { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.pm-comment-attachments button { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; min-height: 34px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; font-size: 18px; }
+.pm-comment-attachments button:hover { background: var(--blue-soft); color: var(--blue); }
+.pm-comment-attachments button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.pm-comment-attachments small { color: var(--muted); font-size: 12px; }
+.pm-comment-attachments [role="alert"] { margin: 0; color: var(--danger, #b42318); font-size: 13px; }
+.pm-comment-attachments-preview { position: relative; width: fit-content; }
+.pm-comment-attachments-preview img { display: block; max-width: 160px; max-height: 120px; border-radius: 10px; border: 1px solid var(--border); }
+.pm-comment-attachments .pm-comment-attachments-preview button { position: absolute; top: 4px; right: 4px; min-width: 26px; min-height: 26px; background: rgb(0 0 0 / 65%); color: #fff; }
+
+/* Course review threads and comment authors. */
+.pm-course-review-author .pm-avatar { flex: none; }
+.pm-course-review-text { white-space: pre-line; overflow-wrap: anywhere; }
+.pm-course-review-actions { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.pm-course-review-replies { display: grid; gap: 12px; margin: 10px 0 0; padding: 0 0 0 12px; list-style: none; border-left: 2px solid var(--border); }
+.pm-course-review-replies > li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; }
+.pm-course-review-replies p { margin: 0; }
+.pm-course-review-replies time { color: var(--muted); font-size: 12px; }
+.pm-event-comment-author { display: flex; align-items: center; gap: 8px; }

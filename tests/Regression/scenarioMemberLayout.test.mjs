@@ -23,7 +23,7 @@ test('both scenario views select the shared workspace from authenticated member 
 test('member pages use the shared rail and only guests get the public container and breadcrumb', () => {
     assert.doesNotMatch(css, /\.pm-dash-body:has\([^)]*\.pm-challenge-container/);
     assert.doesNotMatch(memberCss, /\.pm-member-public-content \.pm-challenge-container/);
-    assert.match(index, /member && progress && \(/);
+    assert.match(index, /\{member \? <div className=\"gc-home\">[\s\S]*\{progress && <ChallengeProgress/);
     assert.match(index, /member \? root : '\/scenarios'/);
     assert.match(detail, /member && memberShell/);
     assert.match(detail, /!expired && !auth.user/);

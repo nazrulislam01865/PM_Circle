@@ -94,7 +94,6 @@ export default function MasterData({ categories, options, selectedCategory, navi
         {notice && <p className="pm-admin-notice pm-admin-notice-success" role="status"><CheckCircle2 size={18}/>{notice}</p>}
         {error && <p className="pm-admin-notice pm-admin-notice-error" role="alert"><AlertCircle size={18}/>{error}</p>}
         <section className="pm-admin-panel pm-admin-master-main" aria-label={`${category?.label ?? 'Master data'} values`}>
-            <div className="pm-admin-master-rows">{rows.length ? rows.map(option => <OptionEditor key={option.id} option={option} navigation={navigation} imageRatios={imageRatios} sharedQuestionTypes={sharedQuestionTypes}/>) : <p className="pm-admin-empty">No values available. Add a value below or run the master-data seeder.</p>}</div>
             {category?.can_add && can(navigation?'navigation.create':'master.create') && <form onSubmit={addOption} className="pm-admin-master-create">
                 <h3>Add {navigation ? 'a destination' : imageRatios ? 'an aspect ratio' : sharedQuestionTypes ? 'a question type' : 'a dropdown value'}</h3><p>{navigation ? 'Only existing internal website routes are allowed.' : sharedQuestionTypes ? 'Choose an implemented answer behaviour and set its display label.' : 'New values appear in the relevant dropdown after saving.'}</p>
                 {sharedQuestionTypes && availableTypes.length === 0 && <p className="pm-admin-empty">All supported answer behaviours are already in the catalog. Delete one to add it again; new scoring behaviours require implementation.</p>}
@@ -102,6 +101,7 @@ export default function MasterData({ categories, options, selectedCategory, navi
                     <div className="pm-admin-field"><label htmlFor="new-master-label">Display label</label><input id="new-master-label" maxLength={160} required value={label} onChange={event => setLabel(event.target.value)} placeholder={imageRatios ? 'Landscape · 16:9' : 'Label shown in dropdown'}/></div>
                     <button className="pm-admin-button pm-admin-button-primary" type="submit" disabled={busy || (sharedQuestionTypes && !availableTypes.some(type => type.value === value))}><Plus size={16}/>{busy ? 'Adding…' : sharedQuestionTypes ? 'Add question type' : 'Add value'}</button></div>
             </form>}
+            <div className="pm-admin-master-rows">{rows.length ? rows.map(option => <OptionEditor key={option.id} option={option} navigation={navigation} imageRatios={imageRatios} sharedQuestionTypes={sharedQuestionTypes}/>) : <p className="pm-admin-empty">No values available. Add a value below or run the master-data seeder.</p>}</div>
         </section>
     </AdminLayout>;
 }

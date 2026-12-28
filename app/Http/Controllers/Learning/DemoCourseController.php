@@ -36,6 +36,11 @@ final class DemoCourseController extends Controller
         $eligible = MemberFeatureAccess::allowsCourse($tier, $record['accessTier']);
         $enrolled = $joined && DB::table('learning_demo_course_enrollments')
             ->where('user_id', $member->id)->where('course_slug', $course)->exists();
+        abort_if($courseModel->isArchived() && ! $enrolled && ! $member?->is_admin, 404);
+        // Lesson scenarios are already offered as lesson practice, so the Practice tab does not list them twice.
+        $scenarios = collect($record['lessons'])->map(fn ($lesson) => trim((string) ($lesson['practice_scenario']['question'] ?? '')))->filter()->flip();
+        $record['presentation']['practice_examples'] = array_values(array_filter($record['presentation']['practice_examples'] ?? [],
+            fn (array $example): bool => ! $scenarios->has(trim((string) ($example['question'] ?? '')))));
         $saved = $joined && DB::table('learning_demo_course_saves')
             ->where('user_id', $member->id)->where('course_slug', $course)->exists();
 
@@ -83,18 +88,26 @@ final class DemoCourseController extends Controller
         $ratingDistribution = $courseModel->public_review_count
             ? $courseModel->reviews()->selectRaw('rating, COUNT(*) AS total')->groupBy('rating')->pluck('total', 'rating')
             : collect();
+        // All sent together so the page can filter and sort them exactly; it shows ten at a time.
+        $reviewLimit = 200;
         $writtenReviews = $courseModel->public_review_count
             ? $courseModel->reviews()->where('is_published', true)->where('body', '<>', '')
                 ->join('users', 'users.id', '=', 'learning_course_reviews.user_id')
-                ->orderByDesc('learning_course_reviews.updated_at')->orderByDesc('learning_course_reviews.id')->limit(11)
-                ->get(['learning_course_reviews.id', 'learning_course_reviews.rating', 'learning_course_reviews.body', 'learning_course_reviews.created_at', 'users.name as reviewer_name'])
+                ->orderByDesc('learning_course_reviews.updated_at')->orderByDesc('learning_course_reviews.id')->limit($reviewLimit + 1)
+                ->get(['learning_course_reviews.id', 'learning_course_reviews.user_id', 'learning_course_reviews.rating', 'learning_course_reviews.body', 'learning_course_reviews.created_at', 'users.name as reviewer_name'])
             : collect();
+
+        $completedBy = DB::table('learning_course_completions')->where('course_id', $courseModel->id)
+            ->whereIn('user_id', $writtenReviews->pluck('user_id'))->pluck('user_id')->flip();
 
         $completion = $canRead ? $progress->summary(
             $progress->lessons($courseModel), $progress->records($member, $courseModel->id), false
         ) : null;
 
+        $reviewExtras = \App\Domain\Community\Queries\ReviewThreads::load($writtenReviews->take($reviewLimit), $member);
+
         return Inertia::render('learning/CourseShow', [
+            'staffReturn' => app(\App\Services\Learning\CourseAccess::class)->staffReturn($member, $courseModel),
             'catalogSettings' => fn () => app(CatalogSettings::class)->get(),
             'certificate' => $certificate ? CourseCertificateData::fromRecord($certificate) : null,
             'course' => [
@@ -121,16 +134,19 @@ final class DemoCourseController extends Controller
             'practice' => $practice,
             'resources' => $resources,
             'ratingDistribution' => array_map(fn ($rating) => (int) $ratingDistribution->get($rating, 0), range(1, 5)),
-            'reviews' => $writtenReviews->take(10)->map(function ($review) {
+            'reviews' => $writtenReviews->take($reviewLimit)->map(function ($review) use ($reviewExtras, $completedBy) {
                 $initials = collect(preg_split('/\s+/u', trim((string) $review->reviewer_name), -1, PREG_SPLIT_NO_EMPTY) ?: [])
                     ->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('');
 
                 return [
                     'id' => $review->id, 'rating' => $review->rating, 'body' => $review->body,
-                    'initials' => $initials ?: 'L', 'reviewedOn' => $review->created_at?->toDateString(),
+                    'initials' => $initials ?: 'L', 'completed' => $completedBy->has($review->user_id), 'reviewedOn' => $review->created_at?->toDateString(),
+                    ...$reviewExtras->of($review->id, (int) $review->user_id),
                 ];
             })->values()->all(),
-            'hasMoreReviews' => $writtenReviews->count() > 10,
+            'writtenReviewCount' => $courseModel->public_review_count
+                ? $courseModel->reviews()->where('is_published', true)->where('body', '<>', '')->count() : 0,
+            'hasMoreReviews' => $writtenReviews->count() > $reviewLimit,
             'ownReview' => $ownReview ? [...$ownReview->toArray(), 'comments' => ReviewComments::items($ownReview->comments, $ownReview->body)] : null,
             'nextLesson' => $completion['next'] ?? 1,
             'completion' => $completion ? array_intersect_key($completion, array_flip(['total', 'completed', 'percent'])) : null,

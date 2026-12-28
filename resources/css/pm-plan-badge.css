@@ -1,11 +1,15 @@
-/* Plan badge: outline for Free, soft for Plus, solid for Pro. */
+/* Plan badge: one colour per plan so they are told apart at a glance. */
 .pm-plan-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border: 1px solid transparent; border-radius: 999px; font-size: .75rem; font-weight: 700; line-height: 1.4; white-space: nowrap; }
-.pm-plan-badge.is-free { background: var(--surface, #fff); border-color: var(--pmw-border, #d9d5e6); color: var(--pmw-muted, #5f5b70); }
-.pm-plan-badge.is-plus { background: var(--pmw-art-lilac-surface, #f3f0ff); border-color: var(--pmw-primary, #5535d4); color: var(--pmw-primary, #5535d4); }
-.pm-plan-badge.is-pro { background: var(--pmw-primary, #5535d4); color: #fff; }
+/* Card and heading icon styles (size, padding, tile background) must never reach the badge's own icon. */
+.pm-plan-badge.pm-plan-badge.pm-plan-badge > svg { flex: none; width: 1em; height: 1em; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; }
+.pm-plan-badge.is-free { background: #e7f6ee; border-color: #9fd6b9; color: #146c43; }
+.pm-plan-badge.is-plus { background: #efeaff; border-color: #b9a8f5; color: #4b2bbd; }
+.pm-plan-badge.is-pro { background: #fff3d6; border-color: #ecc255; color: #7a5200; }
+.pm-browse-course-badge:has(.pm-plan-badges) { padding: 0; border: 0; background: none; box-shadow: none; }
+.pm-plan-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 /* On the avatar: sits on its lower edge, so it needs no room in the header. */
 .pm-plan-avatar { position: relative; display: inline-flex; }
-.pm-plan-avatar > .pm-plan-badge { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); padding: 0 5px; font-size: .5625rem; line-height: 1.5; box-shadow: 0 0 0 2px var(--surface, #fff); }
+.pm-plan-avatar > .pm-plan-badge { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); gap: 2px; padding: 0 5px; font-size: .5625rem; line-height: 1.5; box-shadow: 0 0 0 2px var(--surface, #fff); }
 .pm-member-account-plan { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .875rem 0; border-bottom: 1px solid var(--pmw-border, #e7e4ef); }
 .pm-member-account-plan a { color: var(--pmw-primary, #5535d4); font-weight: 700; text-decoration: none; }
 .profile-identity-name { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }

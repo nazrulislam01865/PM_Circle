@@ -9,6 +9,7 @@ import { CommentFeedback } from './CommentFeedback';
 import { CommentMentionSuggestions, type MentionMember } from './CommentMentionSuggestions';
 import { commentMentionAt, insertCommentMention, replyMention, updateCommentMentions, mentionPayload, type CommentMention, type MentionMatch } from './commentMentions';
 import { Avatar } from '@/components/pm/Avatar';
+import { COMMENT_IMAGE_LENGTH, uploadCommentImage } from '@/lib/comment-images';
 import { requestKey } from '@/lib/request-key';
 import type { RequestToJoin } from '@/components/home/HomeEngagement';
 
@@ -106,9 +107,12 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
         }
         commentDrafts.set(postId, { body: value, mentions }); return true;
     };
+    // Text-only backends carry the picture as a marker in the body; post comments upload it with the request.
+    const inlineImage = !allowMedia && Boolean(onSubmitText);
+    const media = allowMedia || inlineImage;
     const trimmedLength = Array.from(body.trim()).length;
     const hasOnlyInitialMention = Boolean(initialMention) && body.trim() === initialMention.trim();
-    const valid = trimmedLength <= maxLength && ((!hasOnlyInitialMention && trimmedLength >= minLength) || (allowMedia && Boolean(file) && (trimmedLength === 0 || hasOnlyInitialMention)));
+    const valid = trimmedLength <= maxLength && ((!hasOnlyInitialMention && trimmedLength >= minLength) || (media && Boolean(file) && (trimmedLength === 0 || hasOnlyInitialMention)));
     const mentionOpen = Boolean(allowMentions && mention && viewer && canInteract && !busy);
     const currentSuggestions = suggestions?.match === mention ? suggestions : null;
     const members = currentSuggestions?.members ?? [];
@@ -199,7 +203,7 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
     };
 
     const selectFile = (selected?: File) => {
-        if (!allowMedia || !selected) return;
+        if (!media || !selected) return;
         if (!allowed.includes(selected.type) || selected.size > maxFileBytes) {
             setError('Choose a PNG, JPEG, WebP, or GIF image up to 5 MB.');
             return;
@@ -216,8 +220,10 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
         setBusy(true); setMention(null); setError(''); setReviewNotice('');
         try {
             if (onSubmitText) {
-                await onSubmitText(body.trim(), mentionPayload(body, selectedMentions), allowAnonymous && anonymous);
-                setSelectedMentions([]); if (bodyValue === undefined) setBody(''); setEmojiOpen(false);
+                const image = inlineImage && file ? await uploadCommentImage(file) : '';
+                if (image && body.trim().length + COMMENT_IMAGE_LENGTH > maxLength) throw new Error('Shorten the text a little to attach an image.');
+                await onSubmitText([body.trim(), image].filter(Boolean).join('\n'), mentionPayload(body, selectedMentions), allowAnonymous && anonymous);
+                setSelectedMentions([]); if (bodyValue === undefined) setBody(''); setFile(null); setEmojiOpen(false);
                 return;
             }
             if (postId === undefined) throw new Error('Comment destination is unavailable.');
@@ -294,7 +300,7 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
             <div className="pm-comment-compose-toolbar">
                 <div className="pm-comment-tools">
                     <button type="button" title="Insert emoji" aria-label="Insert emoji" aria-expanded={emojiOpen} disabled={!canInteract || busy} onClick={() => setEmojiOpen(open => !open)}><Smile size={22}/></button>
-                    {allowMedia && <>
+                    {media && <>
                         <button type="button" title="Attach a GIF, up to 5 MB" aria-label="Attach a GIF" disabled={!canInteract || busy} onClick={() => animationInput.current?.click()}><span className="pm-comment-gif-icon" aria-hidden="true">GIF</span></button>
                         <button type="button" title={`Attach an image, up to 5 MB. ${imageUploadGuidance.flexible}`} aria-label="Attach an image" disabled={!canInteract || busy} onClick={() => photoInput.current?.click()}><ImageIcon size={22}/></button>
                         <input type="file" ref={animationInput} hidden accept="image/gif" onChange={event => { selectFile(event.target.files?.[0]); event.target.value = ''; }}/>
@@ -311,7 +317,7 @@ export function GrowthCommentComposer({ postId, parentId = null, avatarName, ava
             {mentionOpen && <CommentMentionSuggestions id={mentionId} members={members} active={activeMention}
                 loading={!currentSuggestions} error={currentSuggestions?.error ?? ''} onChoose={chooseMention} onActive={setActiveMention}/>}
             {body.length > 0 && maxLength < 100000 && <span className="pm-comment-character-count">{Array.from(body).length}/{maxLength}</span>}
-            {allowMedia && preview && <div className="pm-comment-media-preview"><img src={applicationUrl(preview)} alt="Selected attachment preview"/><span>{file?.name}</span><button type="button" disabled={busy} onClick={() => setFile(null)} aria-label="Remove image"><X size={17}/></button></div>}
+            {media && preview && <div className="pm-comment-media-preview"><img src={applicationUrl(preview)} alt="Selected attachment preview"/><span>{file?.name}</span><button type="button" disabled={busy} onClick={() => setFile(null)} aria-label="Remove image"><X size={17}/></button></div>}
             {emojiOpen && <div className="pm-comment-emoji-list" role="group" aria-label="Choose an emoji">{emojis.map(emoji => <button key={emoji} type="button" aria-label={`Insert ${emoji}`} disabled={busy} onClick={() => insertEmoji(emoji)}>{emoji}</button>)}</div>}
             {(reviewNotice || error) && <div className="pm-comment-feedback-stack">
                 {reviewNotice && <CommentFeedback tone="info" message={reviewNotice}/>}

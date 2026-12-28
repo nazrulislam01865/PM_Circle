@@ -42,7 +42,7 @@ test('support screenshots are private, owner scoped and submissions deduplicated
     assert.match(controller,/insertOrIgnore/);
     const migration=read('database/migrations/2026_11_24_210001_create_support_request_tables.php');
     assert.match(migration,/unique\(\['user_id', 'submission_key'\]\)/);
-    assert.match(read('app/Http/Requests/Support/CreateSupportRequest.php'),/mimes:jpg,jpeg,png,webp/);
+    assert.match(read('app/Domain/Support/SupportAttachment.php'),/mimes:jpg,jpeg,png,webp,pdf', 'max:5120/);
 });
 test('new workspace uses centralized typography and no profile sample stats',()=>{
     const css=read('resources/css/pm-account-workspace.css');

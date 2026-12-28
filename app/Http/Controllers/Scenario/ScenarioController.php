@@ -122,13 +122,28 @@ class ScenarioController extends Controller
             ->selectRaw('topic.value AS name, COUNT(*) AS total')
             ->groupBy('topic.value')->orderByDesc('total')->orderBy('name')->get();
         $today = now('Asia/Dhaka')->toDateString();
+        // With nothing published today, the newest open challenge takes the headline, so the page never opens empty.
+        $latestChallenge = fn () => Scenario::query()->where('status', 'published')->where('published_at', '<=', now())
+            ->where(fn ($open) => $open->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->orderByDesc('published_at')->orderByDesc('id')->first(['id', 'slug', 'title', 'summary', 'published_at', 'minutes', 'cover_image_path', 'difficulty', 'topics']);
         $todaysChallenge = Scenario::query()->where('status', 'published')
             ->where('published_at', '<=', now())
             ->where(fn ($todayQuery) => $todayQuery->where('daily_slot', $today)
                 ->orWhere(fn ($manual) => $manual->whereNull('daily_slot')
                     ->where('published_at', '>=', now('Asia/Dhaka')->startOfDay()->utc())))
             ->where(fn ($open) => $open->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-            ->orderByDesc('published_at')->orderByDesc('id')->first(['id', 'slug', 'title', 'summary', 'published_at', 'minutes', 'cover_image_path']);
+            ->orderByDesc('published_at')->orderByDesc('id')->first(['id', 'slug', 'title', 'summary', 'published_at', 'minutes', 'cover_image_path', 'difficulty', 'topics']);
+        $headline = $todaysChallenge ?? $latestChallenge();
+        // The headline card shows the member's own state, whatever page or filter the library is on.
+        if ($headline && $viewerId) {
+            $mine = fn () => ScenarioResponse::query()->where('scenario_id', $headline->id)
+                ->where('user_id', $viewerId)->whereNull('parent_id')->oldest('id');
+            $headline->setAttribute('viewer_completed', $mine()->exists());
+            $headline->setAttribute('viewer_score', ModuleAccess::memberEnabled($request->user(), 'daily_history')
+                ? $mine()->value('ai_score') : null);
+            $headline->setAttribute('viewer_bookmarked', DB::table('scenario_reactions')
+                ->where('scenario_id', $headline->id)->where('user_id', $viewerId)->where('type', 'save')->exists());
+        }
 
         return Inertia::render('scenarios/Index', [
             'content' => fn () => PublicPageContent::load('daily-challenge'),
@@ -136,6 +151,7 @@ class ScenarioController extends Controller
             'topics' => $topics,
             'todaySlug' => $todaysChallenge?->slug,
             'featured' => $todaysChallenge,
+            'latest' => $todaysChallenge ? null : $headline,
             'week' => fn () => GrowthChallengeRead::week($viewerId),
             'progress' => fn () => $viewerId ? GrowthChallengeRead::progress($request->user()) : null,
             'levels' => fn () => Scenario::query()->whereIn('status', ['published', 'closed'])->where('published_at', '<=', now())

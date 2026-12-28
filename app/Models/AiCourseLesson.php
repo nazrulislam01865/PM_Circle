@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property string $seed
  * @property array<string, mixed>|null $content
  * @property array<string, mixed>|null $starter
+ * @property array<string, array{by: int, at: string}>|null $approved_visuals
  * @property Carbon|null $reviewed_at
  * @property int|null $reviewed_by
  */
@@ -28,7 +29,7 @@ final class AiCourseLesson extends Model
     protected function casts(): array
     {
         return [
-            'content' => 'array', 'starter' => 'array', 'reviewed_at' => 'datetime',
+            'content' => 'array', 'starter' => 'array', 'approved_visuals' => 'array', 'reviewed_at' => 'datetime',
             'position' => 'integer', 'minutes' => 'integer', 'draft_id' => 'integer', 'reviewed_by' => 'integer',
         ];
     }

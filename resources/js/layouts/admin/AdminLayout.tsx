@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { ChevronDown, ChevronRight, Database, ExternalLink, Flag, House, LayoutDashboard, LogOut, Menu, PanelTop, ClipboardCheck, Gift, Route, Image, Settings2, CalendarDays, X, BookOpen, Heart, MessageSquareMore, Search, Award, History, Newspaper, ToggleRight } from 'lucide-react';
 import { aiManagementGroupFor, aiManagementGroups, aiSettingsLinks, aiWorkspaceLinks, canSeeRequestAllowances, requestAllowanceDestination } from '@/components/admin/ai/workspace-navigation';
 import { Brand } from '@/components/pm/Brand';
+import { CourseReturnLink } from '@/components/admin/CourseReturnLink';
 import { CompactWorkspaceHeader } from '@/components/pm/CompactWorkspaceHeader';
 import { Avatar } from '@/components/pm/Avatar';
 import { homepageSections, type HomepageSection, type HomepageSectionVisibility } from '@/components/admin/homepage-sections';
@@ -524,6 +525,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                     </div>
                 </div>}/>
             <main className="pm-admin-content" id="admin-main" ref={useStackableTables}>
+                <CourseReturnLink />
                 <div className="pm-admin-breadcrumb-row">
                 <div className="pm-admin-breadcrumb">{breadcrumb ? breadcrumb.map((item, index) => <span key={item}>{index > 0 && <span aria-hidden="true"> / </span>}{index === breadcrumb.length - 1 ? <strong>{item}</strong> : item}</span>) : <><span>PMwaypoint</span><span aria-hidden="true">/</span><span>Administration</span><span aria-hidden="true">/</span><strong>{title}</strong></>}
                     {(sectionLabel || catalogLabel || pmpLabel) && <><span aria-hidden="true">/</span><span>{sectionLabel || catalogLabel || pmpLabel}</span></>}

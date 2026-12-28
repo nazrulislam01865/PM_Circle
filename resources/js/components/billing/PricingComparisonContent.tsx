@@ -1,3 +1,4 @@
+import { PlanBadge } from '@/components/pm/PlanBadge';
 import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { useState, type ReactNode } from 'react';
 import { PlanComparisonRows } from '@/components/billing/PlanComparison';
@@ -63,7 +64,7 @@ export function PricingComparisonContent({ plans, previewPlans = [], renderActio
                         const price = selected(plan);
                         return <th key={code} scope="col" className={code === 'plus' ? 'pm-compare-plus' : undefined}>
                             {code === 'plus' && <span className="pm-compare-recommended">{comparison.recommended}</span>}
-                            <strong>{plan.name}</strong>
+                            <strong><PlanBadge plan={plan.code}/></strong>
                             {code === 'free' ? <span>{comparison.freeNote}</span> : <>
                                 <b>{price ? <>{money(price.amount_minor/price.months, price.currency)} <span className="pm-compare-per-month">{comparison.perMonth}</span></> : comparison.priceUnavailable}</b>
                                 {!!plan.prices.length && <div className="pm-compare-duration"><PMDropdown id={'pm-compare-duration-'+code} placeholder={comparison.priceUnavailable} aria-label={plan.name+' duration'} required value={String(price?.months ?? '')} onValueChange={value => setDuration(prev => ({...prev,[code]:Number(value)}))} options={plan.prices.map(option => ({value:String(option.months),label:durationLabel(option.months)}))}/></div>}

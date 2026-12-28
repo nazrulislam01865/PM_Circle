@@ -5,7 +5,9 @@ namespace App\Domain\Learning\AiCourses;
 /**
  * Turns the small set of marks the model may use into the course library's own text format
  * (resources/js/components/learning/readingFormattingRanges.ts), so generated text opens in the
- * library editor exactly as learners see it. HTML, links and images are never kept.
+ * library editor exactly as learners see it. HTML and images are never kept; a link is kept only when it
+ * points to one of the author's own references.
+ * Figures (tables, charts, processes, statistics, picture suggestions) are converted by CourseRichFigures.
  */
 final class CourseRichText
 {
@@ -20,9 +22,16 @@ final class CourseRichText
 
     private const TAGS = '~</?(?:p|br|b|strong|i|em|u|s|ul|ol|li|h[1-6]|div|span|a|mark|code|pre|blockquote|img|table|tr|td|th|thead|tbody|script|style)\b[^>]*>~i';
 
-    /** Subheadings, bullets, numbered steps, bold, highlights and callout boxes. */
-    public static function format(string $text, int $limit): string
+    /**
+     * Subheadings, bullets, numbered steps, bold, highlights, callout boxes, figures and reference links.
+     *
+     * @param  list<string>  $sources  web addresses the author supplied
+     * @param  string  $facts  everything the author wrote, to check statistics against
+     */
+    public static function format(string $text, int $limit, array $sources = [], string $facts = ''): string
     {
+        // The saved form of links, images and figures can only be produced here, never typed by the model.
+        $text = preg_replace('~\[/?(?:link|image|chart|flow|stat|picture)\b[^\]\n]*\]~iu', '', $text) ?? $text;
         $lines = array_map(function (string $line): string {
             if (preg_match('/^>\s*(.+)$/u', $line, $quote)) {
                 // The short label of a callout ("Key point:") is bold, so it stands out from the sentence.
@@ -35,7 +44,7 @@ final class CourseRichText
             }
 
             return self::inline($line);
-        }, explode("\n", self::lines($text)));
+        }, CourseRichFigures::convert(explode("\n", self::lines($text, $sources)), $facts));
 
         // A callout has its own spacing; blank lines around it would double the gap.
         $text = preg_replace(['/\n\n(?=\[box=)/', '/^(\[box=[^\n]+)\n\n(?!\[box=)/m'], ["\n", "$1\n"], implode("\n", $lines)) ?? implode("\n", $lines);
@@ -61,18 +70,36 @@ final class CourseRichText
 
     private static function unmark(string $text): string
     {
-        return preg_replace(['/\*\*(\S(?:[^*\n]*\S)?)\*\*/u', '/==(\S(?:[^=\n]*\S)?)==/u'], '$1', $text) ?? $text;
+        return preg_replace(['/\*\*(\S(?:[^*\n]*\S)?)\*\*/u', '/==(?=[^\s=])([^\n]+?)(?<=[^\s=])==/u'], '$1', $text) ?? $text;
     }
 
     private static function inline(string $line): string
     {
-        return preg_replace('/==(\S(?:[^=\n]*\S)?)==/u', '[decor='.self::HIGHLIGHT.']$1[/decor]', $line) ?? $line;
+        return preg_replace('/==(?=[^\s=])([^\n]+?)(?<=[^\s=])==/u', '[decor='.self::HIGHLIGHT.']$1[/decor]', $line) ?? $line;
     }
 
-    private static function lines(string $text): string
+    /** The author's own address when it is the one the model wrote; null for any other address. */
+    private static function source(string $url, array $sources): ?string
+    {
+        $key = fn (string $value): string => mb_strtolower(rtrim(preg_replace('~^https?://(?:www\.)?|#.*$~i', '', trim($value)) ?? $value, '/'));
+        foreach ($sources as $source) {
+            if (preg_match('~^https?://[^\s\[\]<>"]+$~i', $source) && $key($source) === $key($url)) {
+                return $source;
+            }
+        }
+
+        return null;
+    }
+
+    private static function lines(string $text, array $sources = []): string
     {
         $text = str_replace(["\r\n", "\r"], "\n", $text);
         $text = preg_replace(self::TAGS, '', $text) ?? $text;
+        $text = preg_replace_callback('/(!?)\[([^\]\n]+)\]\(([^)\s]+)[^)\n]*\)/u', function (array $match) use ($sources): string {
+            $url = $match[1] === '' ? self::source($match[3], $sources) : null;
+
+            return $url === null ? $match[2] : "[link={$url}]{$match[2]}[/link]";
+        }, $text) ?? $text;
         $text = preg_replace([
             '/!?\[([^\]\n]*)\]\((?:[^)\n]*)\)/u', // Links and images keep their words only.
             '/^[ \t]*#{1,6}[ \t]+/mu',            // "## " would start a new library section, so every heading is a subheading.
@@ -101,9 +128,10 @@ final class CourseRichText
             $kept .= ($kept === '' ? '' : "\n").$line;
         }
         if (trim($kept) !== '') {
-            return rtrim($kept);
+            // A table needs its heading row and at least one row below it.
+            return rtrim(preg_replace('/(?:^|\n)\|[^\n]*\n\|(?: --- \|)+$/u', '', rtrim($kept)) ?? $kept);
         }
-        $short = mb_substr(preg_replace('/\[\/?(?:box|decor)[^\]]*\]/', '', $text) ?? $text, 0, $limit - 1);
+        $short = mb_substr(preg_replace('/\[\/?(?:box|decor|link)[^\]]*\]/', '', $text) ?? $text, 0, $limit - 1);
 
         return rtrim(mb_substr($short, 0, mb_strrpos($short, ' ') ?: $limit - 1)).'…';
     }

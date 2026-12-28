@@ -15,7 +15,7 @@ import { usePostCheckFeed } from '@/hooks/community/usePostCheckFeed';
 import { useFeedScopeCounts } from '@/hooks/community/useFeedScopeCounts';
 import type { PostUpdate } from '@/components/community/PostComposerDialog';
 import { FeedFilters } from '@/components/community/FeedFilters';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 const noFilters: FeedFilterValues = { topic: 'All', tag: '', sort: 'newest', search: '' };
 
@@ -76,6 +76,15 @@ export function DashboardFeed({ dashboard, progressive = false, formats = [], to
     }, [progressive]);
     const { postChecks, refreshCheckFeed } = usePostCheckFeed(dashboard.postChecks, onCheckCompleted);
     const privateTab = dashboard.feedTab === 'private';
+    const moreSentinel = useRef<HTMLDivElement>(null);
+    const { hasMore, loading: loadingMore, error: feedError, loadMore } = feed;
+    useEffect(() => {
+        const node = moreSentinel.current;
+        if (!node || !hasMore || loadingMore || feedError || typeof IntersectionObserver === 'undefined') return;
+        const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) loadMore(); }, { rootMargin: '700px 0px' });
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, [hasMore, loadingMore, feedError, loadMore, feed.items.length]);
     const blocked = Boolean(postChecks.blocked_until && new Date(postChecks.blocked_until).getTime() > Date.now());
     const restrictionPolicy = postChecks.restriction_policy;
     const ownPending = postChecks.posts.filter(post => privateTab
@@ -131,7 +140,7 @@ export function DashboardFeed({ dashboard, progressive = false, formats = [], to
                 onMuteChange={muted => feed.updateItem(post.id, { isMuted: muted })} onVoteChanged={(choice, options) => feed.updateItem(post.id, { viewerVote: choice, pollOptions: options })} />} />
             : !privateTab && filtered ? <div className="pm-dash-posts"><div className="pm-dash-card pm-dash-empty"><SearchX size={24}/><h3>No posts match your filters</h3><p>Try another topic or post type, or clear the filters.</p><button type="button" className="pm-btn-load-more" onClick={() => applyFilters(noFilters)}>Clear filters</button></div></div>
             : !privateTab && visibleChecking.length === 0 ? <div className="pm-dash-posts"><div className="pm-dash-card pm-dash-empty"><Heart size={24}/><h3>{dashboard.feedTab === 'following' ? 'No posts from your connections yet' : dashboard.feedTab === 'mine' ? 'You have not posted yet' : dashboard.feedTab === 'saved' ? 'No saved posts yet' : dashboard.feedTab === 'hidden' ? 'No hidden posts' : 'No posts yet'}</h3><p>{dashboard.feedTab === 'following' ? 'Follow members or connect with your followers to see their posts.' : dashboard.feedTab === 'mine' ? 'Share something with the community to see it here.' : dashboard.feedTab === 'saved' ? 'Save a post to revisit it here.' : dashboard.feedTab === 'hidden' ? 'Hidden posts can be restored using their post menu.' : 'Share an update or question using the post box above.'}</p></div></div> : privateTab && visibleChecking.length === 0 ? <div className="pm-dash-posts"><div className="pm-dash-card pm-dash-empty"><Heart size={24}/><h3>No private posts</h3><p>Posts awaiting administrator review or restricted from publication will appear here.</p></div></div> : null}
-        {!privateTab && (feed.hasMore || feed.loading || feed.error) && <div className="pm-load-more-center" aria-live="polite">
+        {!privateTab && (feed.hasMore || feed.loading || feed.error) && <div ref={moreSentinel} className="pm-load-more-center" aria-live="polite">
             {feed.error ? dashboard.boundedFeedEnabled ? null : <><span role="status">{feed.error}</span><button type="button" className="pm-btn-load-more" onClick={feed.retry}>{feed.restart ? "Refresh feed" : "Retry loading posts"}</button></>
                 : feed.loading ? <ContentSkeleton fragment="post-more" label="Loading posts" />
                     : <button type="button" className="pm-btn-load-more" onClick={feed.loadMore}>Load more posts</button>}

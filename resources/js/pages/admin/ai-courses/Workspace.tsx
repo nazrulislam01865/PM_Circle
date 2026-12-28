@@ -6,6 +6,7 @@ import {
 } from '@/components/admin/ai-courses/AcsWorkspaceChrome';
 import { acsPaths } from '@/components/admin/ai-courses/routes';
 import { CourseCoverPanel } from '@/components/admin/ai-courses/workspace/CourseCoverPanel';
+import { picturePending } from '@/components/admin/ai-courses/workspace/LessonPicturesPanel';
 import { coverPending } from '@/components/admin/ai-courses/workspace/cover-state';
 import { StepBrief } from '@/components/admin/ai-courses/workspace/StepBrief';
 import { StepGenerate } from '@/components/admin/ai-courses/workspace/StepGenerate';
@@ -50,7 +51,7 @@ export default function Workspace({
 
     const [previewedCover, setPreviewedCover] = useState<string | null>(null);
     // Reload only the draft; a cover job never locks lesson editing or submits another image request.
-    const polling = jobActive || coverPending(draft.cover);
+    const polling = jobActive || coverPending(draft.cover) || draft.lessons.some(picturePending);
     useEffect(() => {
         if (!polling) return;
         const timer = window.setInterval(
@@ -88,14 +89,14 @@ export default function Workspace({
                 stage={draft.stageLabel}
             />
             <AcsStepBar step={step} progress={draft.progress} onSelect={select} />
-            {/* The cover sits above every step, so its options are there as soon as the draft is created. */}
-            {draft.cover && (
+            <Panel {...props} />
+            {/* The cover is made from the lesson plan, so it is offered below it, once the plan is ready. */}
+            {draft.cover && step >= 2 && draft.progress.maxStep >= 3 && (
                 <CourseCoverPanel cover={draft.cover} title={draft.title} stage={draft.stage}
                     draftId={draft.id} step={step} canReopen={permissions.canEdit && (permissions.canReview || permissions.isAdminView)}
                     planBlocker={draft.progress.maxStep >= 3 ? null : draft.progress.reason ?? 'Finish the lesson plan first.'}
                     onPreview={setPreviewedCover} key={draft.id} />
             )}
-            <Panel {...props} />
             <AcsActionsBar step={step} progress={draft.progress} onSelect={select} />
         </AcsPage>
     );

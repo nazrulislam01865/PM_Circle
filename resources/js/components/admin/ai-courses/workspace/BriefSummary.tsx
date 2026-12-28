@@ -19,7 +19,6 @@ export function BriefSummary({
             ],
             ['Language', brief.language],
             ['Teaching style', brief.tone],
-            ['Visual direction', brief.visual],
             ['Prerequisites', brief.prerequisites],
             ['Work context', brief.context],
             ['Must cover / avoid', brief.constraints],

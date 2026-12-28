@@ -66,6 +66,43 @@ final class CourseCoverSettingsTest extends TestCase
         Http::assertSent(fn ($r) => $r->hasHeader('Authorization', 'Bearer fake-course-image-only') && $r['model'] === self::MODEL && $r['size'] === '1536x1024');
     }
 
+    public function test_a_lesson_picture_uses_the_same_connection_and_lands_in_the_lesson(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        \Illuminate\Support\Facades\Queue::fake();
+        $this->actingAs($admin = $this->admin());
+        $webp = file_get_contents(base_path('tests/Fixtures/editorial-image-dimensions/1536x1024.webp'));
+        $calls = 0;
+        Http::fake(['*/images/generations' => function () use (&$calls, $webp) {
+            return ++$calls === 3 ? Http::response(['error' => ['message' => 'quota']], 429)
+                : Http::response(['data' => [['b64_json' => base64_encode($webp)]], 'usage' => ['input_tokens' => 25, 'output_tokens' => 100]]);
+        }]);
+        $this->post(route('admin.ai.course-generation-settings.test', absolute: false), $this->form())->assertSessionHasNoErrors();
+        $this->put(route('admin.ai.course-generation-settings.update', absolute: false), $this->form())->assertSessionHasNoErrors();
+        $draft = \App\Models\AiCourseDraft::query()->create(['uuid' => (string) \Illuminate\Support\Str::uuid(), 'created_by' => $admin->id, 'title' => 'Risk', 'topic' => 'Risk', 'tier' => 'Free', 'level' => 'Beginner',
+            'audience' => 'New managers', 'blurb' => 'About risk', 'brief' => [], 'stage' => 'lessons', 'step' => 3]);
+        $lesson = $draft->lessons()->create(['position' => 1, 'uid' => (string) \Illuminate\Support\Str::uuid(), 'title' => 'One', 'module' => 'M', 'outcome' => 'Explain risk', 'minutes' => 5, 'seed' => 'ai',
+            'content' => ['blocks' => [['title' => 'Intro', 'text' => '[picture] A wall plan']]]]);
+        \App\Domain\Learning\AiCourses\LessonPictures::automatic($draft, $lesson);
+        $row = \App\Models\AiCourseLessonPicture::query()->firstOrFail();
+        $run = fn (int $id) => app()->call([new \App\Domain\Learning\AiCourses\Jobs\GenerateLessonPicture($id), 'handle']);
+        $run($row->id);
+        $run($row->id);
+        $this->assertSame(['ready', null], [$row->refresh()->status, $row->error_code]);
+        $this->assertSame(2, $calls, 'A repeated delivery never pays twice.');
+        $this->assertStringContainsString($row->filename, $lesson->refresh()->content['blocks'][0]['text']);
+        $shown = \App\Domain\Learning\AiCourses\LessonPictures::forLesson($lesson)[0];
+        $this->assertSame(['ready', 125], [$shown['status'], $shown['tokens']]);
+        // A failed replacement keeps the current picture and explains why.
+        $this->post(route('admin.ai-courses.lessons.picture', [$draft->id, $lesson->id], false), ['target' => $row->filename, 'description' => 'Another plan'])->assertSessionHasNoErrors();
+        $run((int) \App\Models\AiCourseLessonPicture::query()->max('id'));
+        $this->assertStringContainsString($row->filename, $lesson->refresh()->content['blocks'][0]['text']);
+        $shown = \App\Domain\Learning\AiCourses\LessonPictures::forLesson($lesson)[0];
+        $this->assertSame('failed', $shown['status']);
+        $this->assertNotNull($shown['previewUrl']);
+        Http::assertSent(fn ($request) => str_contains((string) $request['prompt'], 'A wall plan'));
+    }
+
     public function test_misconfigured_models_keys_sizes_and_unauthorized_staff_never_spend(): void
     {
         Http::fake();

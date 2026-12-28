@@ -13,7 +13,7 @@ test('overview removes redundant visibility controls and shows upgrade only for 
     assert.match(profile, /<ProfilePrivacyTab/);
     assert.match(profile, /dashboardShell.plan === 'free' && <div[^>]*>[\s\S]*?Pro member insight/);
     assert.match(profile, /<PlanBadge plan=\{dashboardShell.plan\} member\/>/);
-    assert.match(read('resources/js/components/pm/PlanBadge.tsx'), /tier === 'pro' && <Crown/);
+    assert.match(read('resources/js/components/pm/PlanBadge.tsx'), /tier === 'pro' \? Crown : tier === 'plus' \? Sparkles/);
     assert.match(css, /var\(--pm-guide-profile-plan-tag-text\)/);
 });
 test('camera stays visible and retains its accessible touch target', () => {

@@ -1,3 +1,4 @@
+import { CourseTierBadge } from '@/components/pm/PlanBadge';
 import { tr } from '@/lib/i18n';
 import { applicationUrl } from '@/lib/application-url';
 import { usePrimaryNavigationLink } from '@/hooks/use-primary-navigation-link';
@@ -42,7 +43,7 @@ export function BrowseCourseCard({ course, href, included, locked, bookmark, det
             <Link href={detailsHref} className="pm-learn-v3-course-image" aria-label={`View ${course.title}`}>
                 <CourseCoverImage src={course.coverUrl}/>
             </Link>
-            <span className={`pm-browse-course-badge ${free ? 'is-free' : 'is-premium'}`}>{free ? 'FREE' : 'PREMIUM'}</span>
+            <span className="pm-browse-course-badge"><CourseTierBadge tier={course.accessTier}/></span>
             {bookmark && ('onToggle' in bookmark
                 ? <button type="button" className="pm-browse-course-bookmark" aria-label={bookmarkLabel} title={bookmarkLabel} aria-pressed={course.saved} aria-busy={bookmark.pending} disabled={bookmark.disabled} onClick={bookmark.onToggle}>{bookmarkIcon}</button>
                 : <Link href={applicationUrl(bookmark.signInHref)} className="pm-browse-course-bookmark" aria-label={`Sign in to save ${course.title}`} title="Sign in to save course">{bookmarkIcon}</Link>)}

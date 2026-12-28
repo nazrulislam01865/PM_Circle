@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Account;
 
+use App\Domain\Support\SupportAttachment;
 use App\Domain\Support\SupportTopics;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\PublicSite\ContactController;
@@ -102,17 +103,32 @@ final class SupportController extends Controller
     {
         $row = $this->owned($request, $ticket);
         abort_unless($row->screenshot_path && Storage::disk('local')->exists($row->screenshot_path), 404);
-        return Storage::disk('local')->download($row->screenshot_path, 'support-screenshot.'.pathinfo($row->screenshot_path, PATHINFO_EXTENSION), ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        return Storage::disk('local')->download($row->screenshot_path, 'support-attachment.'.pathinfo($row->screenshot_path, PATHINFO_EXTENSION), ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function adminIndex(Request $request)
     {
         $filter = $request->validate(['status' => ['nullable', Rule::in(SupportTopics::STATUSES)]]);
         return Inertia::render('admin/SupportRequests', ['guestMessages' => DB::table('verified_guest_support_messages')->orderByDesc('id')
-            ->paginate(15, ['id', 'name', 'email', 'topic', 'subject', 'message', 'created_at'], 'guest_page')->withQueryString(),
+            ->paginate(15, ['id', 'receipt', 'name', 'email', 'topic', 'subject', 'message', 'created_at'], 'guest_page')->withQueryString()
+            ->through(function (object $message): object {
+                $message->hasAttachment = SupportAttachment::guestPath($message->receipt) !== null;
+                unset($message->receipt);
+
+                return $message;
+            }),
             'tickets' => DB::table('support_requests')->join('users', 'users.id', '=', 'support_requests.user_id')
             ->when($filter['status'] ?? null, fn ($query, $status) => $query->where('support_requests.status', $status))
             ->orderByDesc('support_requests.updated_at')->orderByDesc('support_requests.id')->paginate(25, ['support_requests.id', 'topic', 'subject', 'support_requests.status', 'support_requests.updated_at', 'users.name'])->withQueryString(), 'statusFilter' => $filter['status'] ?? '', 'statuses' => SupportTopics::STATUSES]);
+    }
+
+    public function guestAttachment(int $message)
+    {
+        $receipt = DB::table('verified_guest_support_messages')->where('id', $message)->value('receipt');
+        $path = $receipt ? SupportAttachment::guestPath($receipt) : null;
+        abort_unless($path, 404);
+
+        return Storage::disk('local')->download($path, 'support-attachment.'.pathinfo($path, PATHINFO_EXTENSION), ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function adminShow(Request $request, int $ticket) { return Inertia::render('admin/SupportRequestDetails', [...$this->detail($request, $ticket), 'statuses' => SupportTopics::STATUSES]); }

@@ -146,6 +146,12 @@ final class CoursePublisher
         } else {
             $course->update($data);
         }
+        // Lesson pictures are private to the draft until now. The course gets its own copies.
+        $lessonsWithPictures = LessonPictures::publish($data['lessons'], $draft, $course->id, $user->id);
+        if ($lessonsWithPictures !== $data['lessons']) {
+            $data['lessons'] = $lessonsWithPictures;
+            $course->update(['lessons' => $lessonsWithPictures]);
+        }
         // A republish replaces this draft's knowledge checks. Earlier rows are unpublished, not deleted, so learner answers keep their question.
         DB::table('learning_course_questions')->where('course_id', $course->id)->whereIn('lesson_uid', array_column($attachments, 'uid'))
             ->where('is_published', true)->update(['is_published' => false, 'updated_at' => now()]);
@@ -218,10 +224,6 @@ final class CoursePublisher
         $bangla = ($brief['language'] ?? '') === 'Bangla';
         $details = CourseDetails::published($draft, $lessons);
         $references = array_values($brief['references'] ?? []);
-        // Up to three lesson scenarios double as open practice examples on the course page. Scored questions stay private.
-        $examples = array_slice(array_values(array_filter(array_map(fn (AiCourseLesson $lesson): array => [
-            'question' => trim((string) ($lesson->content['scenario']['question'] ?? '')), 'answer' => trim((string) ($lesson->content['scenario']['answer'] ?? '')),
-        ], $lessons), fn (array $row): bool => $row['question'] !== '' && $row['answer'] !== '')), 0, 3);
         $outline = [];
         foreach ($lessons as $lesson) {
             $module = self::fit($lesson->module, 200);
@@ -244,7 +246,7 @@ final class CoursePublisher
             'access_tier' => $access,
             'is_published' => true,
             'presentation' => [
-                'type' => 'Professional development', 'tags' => $details['tags'], 'faq' => $details['faq'], 'practice_examples' => $examples,
+                'type' => 'Professional development', 'tags' => $details['tags'], 'faq' => $details['faq'], 'practice_examples' => [],
                 'provider_name' => 'PMwaypoint by ITQAN', 'provider_description' => 'Project management learning and exam preparation resources.',
                 'audience' => self::fit($draft->audience, 10000), 'language' => $brief['language'] ?? 'English',
                 'source_attribution' => self::fit(CourseDetails::citationText(CourseDetails::citations($references)), 10000),
@@ -256,7 +258,7 @@ final class CoursePublisher
                 $content = $lesson->content ?? [];
                 $sections = array_map(fn (array $block): array => ['heading' => $block['title'],
                     // A main heading would start a new section in the library editor, so it stays a subheading.
-                    'body' => preg_replace('/^## /m', '### ', $block['text']) ?? $block['text']], $content['blocks'] ?? []);
+                    'body' => CourseRichFigures::withoutSuggestions(preg_replace('/^## /m', '### ', $block['text']) ?? $block['text'])], $content['blocks'] ?? []);
                 $quiz = $content['quiz'] ?? ['q' => '', 'options' => [], 'correct' => 0, 'why' => ''];
                 $letters = ['A', 'B', 'C'];
                 $lettered = [];

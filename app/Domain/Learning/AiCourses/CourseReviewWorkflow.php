@@ -105,6 +105,9 @@ final class CourseReviewWorkflow
         }
         CourseStage::requireStep($draft, 4);
         $reviewed = $lesson->reviewed_at === null;
+        if ($reviewed && ($blocker = LessonVisuals::blocker($lesson)) !== null) {
+            throw ValidationException::withMessages(['review' => $blocker]);
+        }
         $lesson->forceFill(['reviewed_at' => $reviewed ? now() : null, 'reviewed_by' => $reviewed ? $user->id : null])->save();
         // Toggling outside the review stage returns the course to Lessons. On an Approved course this removes the approval, so warn.
         $warning = $draft->stage !== 'in_review' ? CourseStage::move($draft, 'lessons') : null;
@@ -125,6 +128,9 @@ final class CourseReviewWorkflow
         }
         if ($lessons->contains(fn (AiCourseLesson $lesson): bool => $lesson->starter !== null)) {
             $blockers[] = 'Replace the starter drafts with topic-specific reading and quiz questions.';
+        }
+        if (LessonPictures::pending($draft->id)) {
+            $blockers[] = 'Wait until the lesson pictures are ready.';
         }
         if (! ($current ?? CourseStructureCheck::current($draft, $lessons))) {
             $blockers[] = self::TEST_REQUIRED;

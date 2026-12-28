@@ -12,7 +12,7 @@ test('both access variants use the same card and actual metadata in prototype or
     for (const value of ['course.coverUrl', 'course.saved', 'course.level', 'course.category', 'course.title', 'course.summary', 'course.minutes', 'course.lessonCount', 'course.rating', 'course.reviewCount', 'course.recommendCount']) assert.ok(card.includes(value), value);
     const order = ['pm-browse-course-cover', 'pm-browse-course-tags', '<h3>', '<p>{course.summary}', 'aria-label="Study information"', 'aria-label="Course activity"', 'pm-browse-course-footer'];
     for (let i = 1; i < order.length; i++) assert.ok(card.indexOf(order[i]) > card.indexOf(order[i - 1]), order[i]);
-    for (const value of ['FREE', 'PREMIUM', 'Premium / Included', 'Premium / Locked', 'View Details', 'ArrowRight', 'No ratings yet', 'Self-paced']) assert.ok(card.includes(value), value);
+    for (const value of ['<CourseTierBadge', 'Premium / Included', 'Premium / Locked', 'View Details', 'ArrowRight', 'No ratings yet', 'Self-paced']) assert.ok(card.includes(value), value);
     assert.match(browse, /<BrowseCourseCard key=\{course.slug\}/);
     assert.match(browse, /memberCourseAllowed\(featureAccess, course.accessTier\)/);
     assert.doesNotMatch(card, /CourseShareAction|CourseCardSocial|learnerCount/);

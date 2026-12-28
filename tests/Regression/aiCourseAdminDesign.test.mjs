@@ -390,13 +390,12 @@ test('lesson editor and preview cover knowledge checks, glossary, scenario and F
     );
 });
 
-test('reviewers can review a finished lesson from its closed row without bypassing the course approval gates', () => {
-    const row = flat('resources/js/components/admin/ai-courses/AcsLessonRow.tsx');
+test('reviewers work through one lesson at a time without bypassing the course approval gates', () => {
     const review = flat('resources/js/components/admin/ai-courses/workspace/StepReview.tsx');
-    assert.match(row, /aria-expanded=\{open\} aria-controls=\{bodyId\}/);
-    assert.match(row, /<\/button> <div className="pm-acs-review-action">\{action\}<\/div>/);
-    assert.match(row, /id=\{bodyId\} hidden=\{!open\}/);
-    assert.match(review, /action=\{lesson\.content && lesson\.outcome\.trim\(\) && !lesson\.starter && permissions\.canReview && draft\.stage !== 'published'/);
+    const lesson = flat('resources/js/components/admin/ai-courses/workspace/ReviewLesson.tsx');
+    assert.match(review, /aria-current=\{lesson\.id === current\.id \? 'true' : undefined\}/);
+    assert.match(lesson, /canMark = reviewable\(lesson\) && permissions\.canReview && draft\.stage !== 'published'/);
+    assert.match(lesson, /disabled=\{busy \|\| !!blocker\}/);
     assert.match(review, /acsUrl\.lessonReview\(draft\.id, lesson\)/);
     assert.match(review, /cover_version: event\.target\.checked && draft\.cover\?\.required \? currentCover : null/);
     assert.match(review, /!draft\.canApprove \|\| !approval\.data\.confirm_facts \|\| !learnerChecked/);

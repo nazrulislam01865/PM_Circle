@@ -135,7 +135,7 @@ final class HomepageOptimizationTest extends TestCase
         $course->reviews()->create(['user_id' => $learner->id, 'rating' => 5, 'body' => 'Visible', 'is_published' => true]);
         $course->reviews()->create(['user_id' => $other->id, 'rating' => 1, 'body' => 'Hidden text', 'is_published' => false]);
         $course->recommendations()->attach($learner->id, ['created_at' => now()]);
-        $expected = array_map(static fn (array $card): array => array_diff_key($card, array_flip(['topicTags', 'objectives'])),
+        $expected = array_map(static fn (array $card): array => array_diff_key($card, array_flip(['topicTags', 'objectives', 'addedAt', 'courseId'])),
             array_slice($catalog->all(null, includeTopicTags: true), 0, 8));
         $actual = [];
         $sql = $this->queries(function () use ($catalog, &$actual): void {

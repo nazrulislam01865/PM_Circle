@@ -1,3 +1,4 @@
+import { PlanBadge } from '@/components/pm/PlanBadge';
 import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 
@@ -21,7 +22,7 @@ export function SignupPlanCard({ plan, selected, onSelect, children, preview = f
                 <input type="radio" className="signup-visually-hidden" name="signup-plan-choice" value={plan.code} checked={selected && !preview} disabled={preview} onChange={onSelect} />
                 <span className="signup-plan-radio" aria-hidden="true" />
                 <span className="signup-plan-description">
-                    <span className="signup-plan-title">{plan.name}{!preview && plan.signup_badge && <span className="signup-plan-badge">{plan.signup_badge}</span>}</span>
+                    <span className="signup-plan-title"><PlanBadge plan={plan.code}/>{!preview && plan.signup_badge && <span className="signup-plan-badge">{plan.signup_badge}</span>}</span>
                     <span className="signup-plan-benefits">
                         {plan.benefits.map((benefit, index) => <span className="signup-plan-benefit" key={`${index}-${benefit}`}><Check size={14} strokeWidth={2} aria-hidden="true" />{benefit}</span>)}
                     </span>

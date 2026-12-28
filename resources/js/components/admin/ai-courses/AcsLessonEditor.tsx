@@ -257,6 +257,7 @@ export function AcsLessonEditor({
                             value={block.text}
                             rows={6}
                             maxLength={6000}
+                            uploadUrl={`/admin/learning/ai-courses/${draftId}/media`}
                             error={fieldError(`blocks.${index}.text`)}
                             onUploadBusyChange={(_, busy) => setUploading(busy)}
                             onChange={(next) => setBlock(index, 'text', next)}

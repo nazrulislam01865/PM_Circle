@@ -5,7 +5,7 @@ const read = file => readFileSync(new URL(`../../${file}`, import.meta.url), 'ut
 const composer = read('resources/js/components/community/CommentComposer.tsx');
 const scenario = read('resources/js/pages/scenarios/Show.tsx');
 const insight = read('resources/js/components/trends/InsightDiscussion.tsx');
-test('all scenario and insight composers use shared text and emoji only controls', () => {
+test('all scenario and insight composers share text, emoji and body-marker image controls', () => {
     const scenarioReply = scenario.match(/<CommentComposer\b[\s\S]*?\/>/g);
     assert.ok(scenarioReply?.length);
     for (const call of scenarioReply) assert.match(call,/allowMedia=\{false\}/);
@@ -13,7 +13,8 @@ test('all scenario and insight composers use shared text and emoji only controls
     assert.ok(insightCalls?.length >= 2);
     for (const call of insightCalls) assert.match(call,/allowMedia=\{false\}/);
     assert.match(composer, /<Smile size=\{22\}/);
-    assert.match(composer, /\{allowMedia && <>[\s\S]*?Attach a GIF[\s\S]*?Attach an image/);
+    assert.match(composer, /const inlineImage = !allowMedia && Boolean\(onSubmitText\)/);
+    assert.match(composer, /\{media && <>[\s\S]*?Attach a GIF[\s\S]*?Attach an image/);
     const response = read('resources/js/components/scenarios/GrowthChallengeResponse.tsx');
     assert.match(response, /<GrowthCommentComposer[\s\S]*?allowMedia=\{false\}/);
     assert.match(read('resources/js/components/community/GrowthCommentComposer.tsx'), /aria-label="Insert emoji"/);
@@ -31,7 +32,7 @@ test('insight root comment retains request key and text validation limits', () =
     assert.match(insight, /minLength=\{1\}/);
     assert.match(insight, /await submit\(body,intent.current.key,undefined,mentions\)/);
     assert.match(insight, /request_key:key/);
-    assert.match(composer, /await onSubmitText\(body.trim\(\), mentionPayload/);
+    assert.match(composer, /await onSubmitText\(\[body\.trim\(\), image\]\.filter\(Boolean\)\.join\('\\n'\), mentionPayload/);
 });
 test('sidebar badges share one blue style and retain original editorial variant', () => {
     const css = read('resources/css/pm-member-sidebar-restore.css');

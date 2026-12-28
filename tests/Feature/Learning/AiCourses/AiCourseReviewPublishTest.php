@@ -266,7 +266,7 @@ final class AiCourseReviewPublishTest extends TestCase
         $this->post($this->base($draft).'/checks');
         $this->post($this->base($draft).'/approve', ['confirm_facts' => '1', 'confirm_learner' => '1'])->assertSessionHasNoErrors();
         $this->post($this->base($draft).'/publish')->assertSessionHasErrors(['publish' => CoursePublisher::CATEGORY_ERROR]);
-        $this->get($this->base($draft).'/5')->assertInertia(fn (Assert $page) => $page->where('draft.category', null)->where('draft.categoriesHref', '/pmwayadmin/master-data'));
+        $this->get($this->base($draft).'/5')->assertInertia(fn (Assert $page) => $page->where('draft.category', null)->where('draft.categoriesHref', '/pmwayadmin/master-data?category=course_category'));
         $this->post($this->base($draft).'/publish', ['category' => 'Not a category either'])->assertSessionHasErrors(['publish' => CoursePublisher::CATEGORY_ERROR]);
     }
 

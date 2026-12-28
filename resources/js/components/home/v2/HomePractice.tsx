@@ -1,3 +1,4 @@
+import { CourseTierBadge } from '@/components/pm/PlanBadge';
 import type { HomepagePresentation } from '@/types/homepage-presentation';
 import { applicationUrl } from '@/lib/application-url';
 import { BookOpen, Users, Target, Pencil, MessageSquare } from 'lucide-react';
@@ -144,14 +145,7 @@ export function HomeCourses({
                                     </div>
                                     <div className="gr-line">
                                         <HomeSlotIcon image={content.card_icons[i % content.card_icons.length]?.icon_image} fallback={Icon} className={free ? 'gr-free-icon' : undefined} />
-                                        <span
-                                            className={
-                                                'gr-tag ' +
-                                                (free ? 'mint' : 'grey')
-                                            }
-                                        >
-                                            {free ? 'Free' : course.accessTier === 'paid' ? 'Paid' : course.accessTier}
-                                        </span>
+                                        <CourseTierBadge tier={course.accessTier}/>
                                     </div>
                                     <small>
                                         {duration(course.minutes)}

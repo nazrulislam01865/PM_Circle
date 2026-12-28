@@ -55,10 +55,21 @@ final class CourseLibraryDeletionAndDeferredAccessTest extends TestCase
         $url = '/pmwayadmin/learning/courses/'.$course->id;
         $this->actingAs($member)->deleteJson($url, ['confirmation' => 'DELETE'])->assertForbidden();
         $this->actingAs($admin)->deleteJson($url, ['confirmation' => 'DELETE NOW'])->assertUnprocessable();
+        // An enrolled course cannot be deleted, only archived: new visitors lose it, enrolled learners keep it.
+        $this->deleteJson($url, ['confirmation' => 'DELETE'])->assertUnprocessable();
+        $this->patch($url.'/archive')->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('activity_audit_events', ['event' => 'course_archived', 'subject_id' => $course->id]);
+        $this->actingAs($member)->get('/learning/courses/'.$course->slug)->assertOk();
+        auth()->logout();
+        $this->get('/learning/courses/'.$course->slug)->assertNotFound();
+        $other = User::factory()->create(['is_admin' => false, 'onboarding_step' => 3, 'email_verified_at' => now()]);
+        $this->actingAs($other)->post('/learning/courses/'.$course->slug.'/enroll')->assertNotFound();
+        $this->actingAs($admin)->patch($url.'/archive')->assertSessionHasNoErrors();
+        $this->assertNull($course->fresh()->archived_at);
+        DB::table('learning_demo_course_enrollments')->where('course_slug', $course->slug)->delete();
         $this->deleteJson($url, ['confirmation' => ' dElEtE '])->assertOk()->assertJsonPath('deleted', true);
         $this->assertSoftDeleted('learning_courses', ['id' => $course->id]);
         $this->assertDatabaseHas('learning_courses', ['id' => $course->id, 'is_published' => false]);
-        $this->assertDatabaseHas('learning_demo_course_enrollments', ['user_id' => $member->id, 'course_slug' => $course->slug]);
         $this->assertDatabaseHas('activity_audit_events', ['actor_id' => $admin->id, 'event' => 'course_deleted', 'subject_id' => $course->id]);
         $this->deleteJson($url, ['confirmation' => 'DELETE'])->assertNotFound();
         $this->actingAs($member)->get('/learning/courses/'.$course->slug)->assertNotFound();
@@ -84,7 +95,7 @@ final class CourseLibraryDeletionAndDeferredAccessTest extends TestCase
         foreach (['learning_demo_course_enrollments', 'learning_demo_course_saves'] as $table) {
             DB::table($table)->insert(['user_id' => $member->id, 'course_slug' => $base, 'created_at' => now(), 'updated_at' => now()]);
         }
-        $this->deleteJson('/pmwayadmin/learning/courses/'.$original->id, ['confirmation' => 'DELETE'])->assertOk();
+        $original->delete(); // Removed before enrolled courses became archive-only.
         $create();
         $replacement = LearningCourse::query()->where('slug', $base.'--reimport-2')->sole();
         $this->assertNotSame($original->id, $replacement->id);

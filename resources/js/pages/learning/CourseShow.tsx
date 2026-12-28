@@ -1,3 +1,4 @@
+import { CourseTierBadge } from '@/components/pm/PlanBadge';
 import { useApplicationPage as usePage } from '@/hooks/use-application-page';
 import { applicationUrl } from '@/lib/application-url';
 import { Head, router } from '@inertiajs/react';
@@ -10,16 +11,18 @@ import {
 import { isPmp } from '@/components/learning/courseDetailLabels';
 import type { CatalogSettings } from '@/components/learning/catalogSettings';
 import { CourseDetailCopy, hasOverview } from '@/components/learning/CourseDetail';
-import { CourseArt, CourseLink, CourseNav, CourseSurface, durationLabel, tierLabel } from '@/components/learning/CoursePrototype';
+import { CourseArt, CourseLink, CourseNav, CourseSurface, durationLabel } from '@/components/learning/CoursePrototype';
 import type { CoursePracticeSettings, CourseResourceData, DemoCourseDetailData, CourseReview, OwnCourseReview, CourseCertificate } from '@/types/learning';
 import { demoCourseHref } from '@/types/learning';
 import { Flag } from 'lucide-react';
+import { StaffReturnBar } from '@/components/learning/StaffReturnBar';
 
 type CourseShowProps = {
     catalogSettings?: CatalogSettings;
     course: DemoCourseDetailData;
     isMember: boolean;
     isAuthenticated: boolean;
+    writtenReviewCount?: number;
     eligible: boolean;
     enrolled: boolean;
     saved: boolean;
@@ -35,9 +38,10 @@ type CourseShowProps = {
     ratingDistribution?: number[];
     hasMoreReviews?: boolean;
     ownReview?: OwnCourseReview | null;
+    staffReturn?: string | null;
 };
 
-export default function CourseShow({ catalogSettings, course, isMember, isAuthenticated, eligible, enrolled, saved, recommended, recommendCount, memberTier, practice, resources, nextLesson = 1, reviews = [], ratingDistribution = [], hasMoreReviews = false, ownReview, certificate, completion }: CourseShowProps) {
+export default function CourseShow({ staffReturn, catalogSettings, course, isMember, isAuthenticated, eligible, enrolled, saved, recommended, recommendCount, memberTier, practice, resources, nextLesson = 1, reviews = [], ratingDistribution = [], hasMoreReviews = false, writtenReviewCount, ownReview, certificate, completion }: CourseShowProps) {
 
     const [submitting, setSubmitting] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -103,7 +107,7 @@ export default function CourseShow({ catalogSettings, course, isMember, isAuthen
     const requiredPlan = course.accessTier === 'pro' ? 'Pro' : 'Plus or Pro';
     const free = course.accessTier === 'free';
     const accessNote = canRead ? 'Your enrollment is active.'
-        : isAdmin ? 'Published course preview.'
+        : isAdmin ? 'Staff preview: every lesson is open and nothing is saved.'
         : !isMember ? (free ? 'Join the community for free to enroll in this course.' : `Join PMwaypoint and choose ${requiredPlan} to access this course.`)
         : !eligible ? `${requiredPlan} access required.`
         : free ? `Free access to all lessons${course.certificateEnabled ? ' and the completion certificate' : ''}. No upgrade needed.`
@@ -117,8 +121,8 @@ export default function CourseShow({ catalogSettings, course, isMember, isAuthen
         ...(canRead && resources.length ? [['resources', 'Resources']] : []),
         ['provider', 'Provider'],
     ];
-    return <CourseDetailCopy.Provider value={catalogSettings}><CourseSurface><Head title={course.title+' | PMwaypoint'}/><CourseNav root={root} active={fromMyLearning ? 'learning' : undefined}/>
-        <section className={'co-coursehero '+(free?'mint':'violet')}><div className="co-hero-text"><div className="co-tags"><span className="tag green">{tierLabel(course.accessTier)}</span>{course.category&&<span className="tag ink">{course.category}</span>}{course.level&&<span className="tag ink">{course.level}</span>}</div><h1>{course.title}</h1><p>{course.summary}</p><span className="tag co-hero-meta">{lessonCount}{course.minutes?' · '+durationLabel(course.minutes):''}</span></div><CourseArt src={course.coverUrl || catalogSettings?.fallback_cover} fallbackIcon={catalogSettings?.fallback_icon} topic={course.category} tier={course.accessTier} hero/></section>
+    return <CourseDetailCopy.Provider value={catalogSettings}><CourseSurface><Head title={course.title+' | PMwaypoint'}/><StaffReturnBar href={staffReturn}/><CourseNav root={root} active={fromMyLearning ? 'learning' : undefined}/>
+        <section className={'co-coursehero '+(free?'mint':'violet')}><div className="co-hero-text"><div className="co-tags"><CourseTierBadge tier={course.accessTier}/>{course.category&&<span className="tag ink">{course.category}</span>}{course.level&&<span className="tag ink">{course.level}</span>}</div><h1>{course.title}</h1><p>{course.summary}</p><span className="tag co-hero-meta">{lessonCount}{course.minutes?' · '+durationLabel(course.minutes):''}</span></div><CourseArt src={course.coverUrl || catalogSettings?.fallback_cover} fallbackIcon={catalogSettings?.fallback_icon} topic={course.category} tier={course.accessTier} hero/></section>
         <nav className="co-jump" aria-label="On this page">{jumps.map(([id,label])=><a key={id} href={'#course-'+id}>{label}</a>)}</nav>
         <div className="co-course-layout">
         <aside className="stack co-course-side">
@@ -128,7 +132,7 @@ export default function CourseShow({ catalogSettings, course, isMember, isAuthen
                 <div className="co-access-actions">
                     {!isAdmin&&(!isMember?<CourseLink to={isAuthenticated?'/join/step/2':'/login'} kind="btn co-access-main">{isAuthenticated?'Finish joining':'Enroll now'}</CourseLink>:!eligible?<CourseLink to="/membership?view=usage" kind="btn co-access-main">See plan &amp; usage</CourseLink>:!enrolled?<button type="button" className="btn co-access-main" disabled={busy||!course.lessons.length} onClick={enroll}>{submitting?'Enrolling…':free?'Enroll for free':'Enroll in course'}</button>:course.lessons.length?<CourseLink to={url+'/lessons/'+nextLesson} kind="btn co-access-main">Continue learning</CourseLink>:<p>No lessons available yet.</p>)}
                     {isMember&&<button type="button" className="btn outline" aria-pressed={saved} disabled={busy} onClick={toggleSave}>{saved?'Saved':'Save course'}</button>}
-                    {!canRead&&course.lessons.length>0&&<CourseLink to={url+'/lessons/1'} kind="btn outline">{isMember?'Preview lesson':'View lesson outline'}</CourseLink>}
+                    {!canRead&&course.lessons.length>0&&<CourseLink to={url+'/lessons/1'} kind="btn outline">Preview</CourseLink>}
                     {certificate&&<CourseLink to={root+'/certificates/'+encodeURIComponent(certificate.reference)} kind="btn outline">View certificate</CourseLink>}
                 </div>
                 {enrollmentError&&<p role="alert">{enrollmentError}</p>}{saveError&&<p role="alert">{saveError}</p>}
@@ -137,7 +141,7 @@ export default function CourseShow({ catalogSettings, course, isMember, isAuthen
             <section className="card co-panel"><h2>{catalogSettings?.feedback_title ?? 'Course feedback'}</h2><CourseEngagementActions {...{course,isMember,saved,saving:busy,onSave:toggleSave,recommended,recommendCount,recommendationBusy:busy,onRecommend:toggleRecommendation,recommendGuestHref:isMember||isAdmin?undefined:isAuthenticated?'/join/step/2':'/login'}} hideSave hideRating/>{recommendError&&<p role="alert">{recommendError}</p>}
                 {!isAdmin&&<div className="co-report"><p>Found a problem in this course? Tell us and our team will look into it.</p><CourseLink to={isMember?'/help-center/contact?'+new URLSearchParams({topic:'Courses & learning',subject:`Course issue: ${course.title}`.slice(0,100)}):'/help-center'} kind="btn outline"><Flag size={16} aria-hidden="true"/> Report an issue</CourseLink></div>}</section>
         </aside>
-        <div className="stack co-course-main"><CourseDetailOverview course={course}/><CourseDetailCurriculum course={course} canRead={canRead} preview={isMember} lessonRoot={root}/>{hasPractice&&<CourseDetailPracticePanel {...{course,practice,canRead,lessonRoot:root}}/>}<CourseDetailExtraPanel active="reviews" {...{course,practice,reviews,ratingDistribution,hasMoreReviews,ownReview,canRead}}/><CourseDetailExtraPanel active="questions" {...{course,practice}}/>{canRead&&resources.length>0&&<CourseDetailResourcesPanel {...{course,resources,canRead}}/>}<CourseProviderCard course={course}/></div>
+        <div className="stack co-course-main"><CourseDetailOverview course={course}/><CourseDetailCurriculum course={course} canRead={canRead} preview={isMember} previewAll={isAdmin} lessonRoot={root}/>{hasPractice&&<CourseDetailPracticePanel {...{course,practice,canRead,lessonRoot:root}}/>}<CourseDetailExtraPanel active="reviews" {...{course,practice,reviews,ratingDistribution,hasMoreReviews,writtenReviewCount,ownReview,canRead}} signedIn={isAuthenticated}/><CourseDetailExtraPanel active="questions" {...{course,practice}}/>{canRead&&resources.length>0&&<CourseDetailResourcesPanel {...{course,resources,canRead}}/>}<CourseProviderCard course={course}/></div>
         </div>
     </CourseSurface></CourseDetailCopy.Provider>;
 }

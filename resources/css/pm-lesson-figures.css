@@ -1,0 +1,47 @@
+/* Tables, bar charts, processes and statistics inside lesson text (learner page, previews and editor). */
+.pm-figure { display: block; margin: 4px 0 20px; container-type: inline-size; white-space: normal; color: var(--pmw-ink); font-size: .9375rem; line-height: 1.5; }
+.pm-lesson-formatted-text .pm-figure { margin-block: 4px 8px; }
+.pm-figure > figcaption { margin-bottom: 10px; font-weight: 700; }
+.pm-figure-table { overflow-x: auto; border: 1px solid #e3dff0; border-radius: 12px; }
+.pm-figure-table:focus-visible { outline: 2px solid var(--pmw-primary); outline-offset: 2px; }
+.pm-figure-table table { width: 100%; min-width: 26rem; border-collapse: collapse; font-size: inherit; }
+.pm-figure-table :is(th, td) { padding: 10px 14px; border: 0; text-align: start; vertical-align: top; overflow-wrap: break-word; }
+.pm-figure-table thead th { background: #f4f1fd; font-weight: 700; }
+.pm-figure-table tbody tr { border-top: 1px solid #ebe8f4; }
+.pm-figure-table tbody th { font-weight: 600; }
+.pm-figure-chart { display: grid; gap: 10px; margin: 0; padding: 16px; border: 1px solid #e3dff0; border-radius: 12px; list-style: none; }
+.pm-lesson-formatted-text .pm-figure-chart { padding: 16px; list-style: none; }
+.pm-figure-chart li { display: grid; grid-template-columns: minmax(6rem, 30%) minmax(0, 1fr) minmax(3.5rem, auto); align-items: center; gap: 12px; margin: 0; }
+.pm-figure-chart b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.pm-figure-track { display: block; height: 14px; }
+.pm-figure-track i { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--pmw-primary); }
+.pm-figure-flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.pm-lesson-formatted-text .pm-figure-flow { padding: 0; list-style: none; }
+.pm-figure-flow li { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 14px; border: 1px solid #e3dff0; border-radius: 12px; }
+.pm-figure-flow li > span { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: #ece7fd; color: #4b2bbd; font-size: .8125rem; font-weight: 700; }
+.pm-figure-flow b { font-weight: 600; }
+.pm-figure-stat { display: flex; align-items: center; gap: 18px; padding: 16px 18px; border-radius: 12px; background: #f4f1fd; }
+.pm-figure-stat > strong { flex: none; max-width: 45%; font-size: 2rem; line-height: 1.1; color: #4b2bbd; overflow-wrap: anywhere; }
+.pm-figure.pm-figure-stat > figcaption { margin: 0; font-weight: 500; }
+.pm-figure-stat small { display: block; margin-top: 4px; font-size: .8125rem; color: var(--pmw-muted); }
+a.pm-rich-link.pm-rich-link.pm-rich-link { color: var(--pmw-primary); text-decoration: underline; text-underline-offset: .18em; overflow-wrap: anywhere; }
+@container (max-width: 30rem) {
+    .pm-figure-chart li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+    .pm-figure-track { grid-column: 1 / -1; grid-row: 2; }
+    .pm-figure-flow { grid-template-columns: minmax(0, 1fr); }
+    .pm-figure-flow li { flex-direction: row; align-items: center; padding: 10px 14px; }
+}
+@media (max-width: 480px) { .pm-figure-stat { flex-direction: column; align-items: flex-start; gap: 6px; } .pm-figure-stat > strong { max-width: 100%; } }
+/* The blank line before a figure is already in the lesson text. */
+.pm-lesson-reading-text .pm-figure { margin-top: -.5rem; }
+/* Editor */
+.pm-rich-editor-figure { margin-block: 10px; padding: 12px 14px; border: 1px dashed #b9a8f5; border-radius: 10px; background: #faf9fe; color: var(--pmw-ink); cursor: pointer; overflow-x: auto; }
+.pm-rich-editor-figure.is-selected { outline: 2px solid var(--pmw-primary); }
+.pm-rich-editor-figure > :is(small, strong, span) { display: block; }
+.pm-rich-editor-figure > small { margin-bottom: 4px; font-weight: 700; color: #4b2bbd; }
+.pm-rich-editor-figure table { width: 100%; min-width: 24rem; border-collapse: collapse; }
+.pm-rich-editor-figure :is(th, td) { padding: 4px 8px; border: 1px solid #e3dff0; text-align: start; }
+.pm-rich-image-controls .pm-rich-figure-source { flex: 1 1 100%; }
+.pm-rich-figure-source textarea { width: 100%; font-family: ui-monospace, monospace; }
+/* The toolbar scrolls sideways on phones; this keeps its hidden inputs from widening the page. */
+.pm-import-format-tools { position: relative; }

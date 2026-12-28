@@ -1,5 +1,6 @@
 import { canonicalPath } from '@/lib/application-url';
 import { createInertiaApp, router } from '@inertiajs/react';
+import { ShareHost } from '@/components/pm/SocialShareDialog';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
@@ -78,7 +79,8 @@ void createInertiaApp({
             <TooltipProvider delayDuration={0}>
                 {app}
                 <NavigationSkeleton />
-                <Toaster />
+                <Toaster />
+                <ShareHost />
             </TooltipProvider>
         );
     },

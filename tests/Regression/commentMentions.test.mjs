@@ -50,7 +50,7 @@ test('composer uses only the shared protected lookup and cancels outdated reques
     assert.match(composer, /suggestions\?\.match === mention/);
     assert.match(composer, /event\.nativeEvent\.isComposing/);
     assert.match(composer, /submission_key/);
-    assert.match(composer, /onSubmitText\(body\.trim\(\), mentionPayload/);
+    assert.match(composer, /onSubmitText\(\[body\.trim\(\), image\]\.filter\(Boolean\)\.join\('\\n'\), mentionPayload/);
     for (const path of ['resources/js/components/community/InlinePostComments.tsx', 'resources/js/components/community/CommunityComment.tsx', 'resources/js/pages/scenarios/Show.tsx']) {
         assert.match(read(path), /replyToName=/);
     }

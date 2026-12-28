@@ -11,22 +11,8 @@ const at = (date: string) => new Date(`${date}T00:00:00Z`);
 const monthName = (date: string) => at(date).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const fullDay = (date: string) => at(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
-/** A month calendar. Days arrive oldest first, as whole months ending with the current one. */
-export function WeekCalendar({ title, todayLabel, days, reload }: {
-    title: string;
-    todayLabel: string;
-    days: CalendarDay[];
-    /** The page prop to fetch again when the date changes while the page is open. */
-    reload: string;
-}) {
-    const months = Array.from(new Set(days.map((day) => day.date.slice(0, 7))));
-    // Counted back from the current month, so a new month opens by itself.
-    const [back, setBack] = useState(0);
-    const index = Math.max(0, months.length - 1 - back);
-    const shown = days.filter((day) => day.date.startsWith(months[index] ?? '-'));
-    const today = days.find((day) => day.today)?.date;
-
-    // Roll over to the new day without a manual refresh.
+/** Fetch the calendar again when the date changes while the page is open. */
+export function useDayRollover(today: string | undefined, reload: string) {
     useEffect(() => {
         let asked = false;
         const check = () => {
@@ -40,9 +26,27 @@ export function WeekCalendar({ title, todayLabel, days, reload }: {
         document.addEventListener('visibilitychange', check);
         return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', check); };
     }, [today, reload]);
+}
+
+/** A month calendar. Days arrive oldest first, as whole months ending with the current one. */
+export function WeekCalendar({ title, todayLabel, days, reload, personal = true }: {
+    title: string;
+    todayLabel: string;
+    days: CalendarDay[];
+    /** The page prop to fetch again when the date changes while the page is open. */
+    reload: string;
+    personal?: boolean;
+}) {
+    const months = Array.from(new Set(days.map((day) => day.date.slice(0, 7))));
+    // Counted back from the current month, so a new month opens by itself.
+    const [back, setBack] = useState(0);
+    const index = Math.max(0, months.length - 1 - back);
+    const shown = days.filter((day) => day.date.startsWith(months[index] ?? '-'));
+    const today = days.find((day) => day.today)?.date;
+    useDayRollover(today, reload);
 
     return <div className="pm-calendar">
-        <h3>{title}</h3>
+        {title && <h3>{title}</h3>}
         <div className="pm-calendar-head">
             <strong aria-live="polite">{shown[0] ? monthName(shown[0].date) : ''}</strong>
             <div className="pm-calendar-nav">
@@ -68,6 +72,6 @@ export function WeekCalendar({ title, todayLabel, days, reload }: {
                     : <span key={day.date} {...shared}>{body}</span>;
             })}
         </div>
-        <p className="pm-calendar-key"><span><i/>Challenge</span><span><i className="is-done"/>Completed</span></p>
+        <p className="pm-calendar-key"><span><i/>Challenge</span>{personal && <span><i className="is-done"/>Completed</span>}</p>
     </div>;
 }

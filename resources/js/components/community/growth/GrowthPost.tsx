@@ -7,6 +7,7 @@ import { useGrowthPostSecondaryActions } from '../useGrowthPostSecondaryActions'
 import { GrowthPostActionMenu } from '../GrowthPostActionMenu';
 import { PostContent } from '../PostContent';
 import { PostEngagementActions } from '../PostEngagementActions';
+import { PostReactionSummary } from '../PostReactions';
 import { PostPoll } from '../PostPoll';
 import { PostAuthorLink, postAuthorHref, postAuthorUnavailable } from '../PostAuthorLinks';
 import { type PostCard, type PostPreview } from '../PostCard';
@@ -57,7 +58,9 @@ export function GrowthPost(props: Omit<ComponentProps<typeof PostCard>, 'post'> 
         {!post.viewer_hidden && (isGuest || mode !== 'feed') && <div className="postactions">
           <ReactionPicker key={post.id} endpoint={postUrl+'/reactions'} initial={state.reaction}
               total={post.reactions_count ?? post.likes_count} version={post.engagement_version}
-              postCounts={state.counts} canInteract={!isGuest} onJoin={onJoin}
+              postCounts={state.counts} canInteract={!isGuest} onJoin={onJoin} showCount={false}
+              afterLike={<PostReactionSummary postId={post.id} total={Object.values(state.counts).reduce<number>((sum, value) => sum + (value ?? 0), 0)} counts={state.counts}
+                  onRefresh={(_total, counts) => setState(previous => ({ ...previous, counts }))}/>}
               onChanged={(reaction,count,counts,version)=>{
                   if (!counts) return;
                   setState(previous=>({...previous,reaction,counts}));

@@ -10,6 +10,7 @@ const { renderToStaticMarkup } = require('react-dom/server');
 const defaults = require('../../resources/js/data/daily-challenge.json');
 const h = React.createElement;
 let member = false;
+let overviewModule;
 const passthrough = ({ children }) => children;
 const empty = () => null;
 // The reader delegates its configurable discussion heading to the real shared shell.
@@ -24,6 +25,7 @@ function loadPage(name) {
     const mod = new Module(filename, module);
     const stubs = {
         '@/components/community/growth/CommunityDiscussionSection': shellModule.exports,
+        ...(name === 'Index' ? { '@/components/scenarios/MemberChallengeOverview': overviewModule } : {}),
         '@inertiajs/react': { Head: empty, Link: ({ href, children, ...props }) => h('a', { href, ...props }, children) },
         '@/lib/application-url': { applicationUrl: url => url },
         '@/hooks/use-application-page': { useApplicationPage: () => ({ props: {auth: {user: member ? {id: 2, onboarding_step: 3} : null}, memberShell: member} }) },
@@ -40,6 +42,20 @@ function loadPage(name) {
     }}).outputText, filename);
     return mod.exports.default;
 }
+// The member overview is real too: it renders the admin's progress and featured labels.
+const overviewPath = path.resolve(__dirname, '../../resources/js/components/scenarios/MemberChallengeOverview.tsx');
+const overview = new Module(overviewPath, module);
+overview.require = id => id === '@inertiajs/react' ? { Link: ({ href, children, ...props }) => h('a', { href, ...props }, children) }
+    : id === '@/lib/application-url' ? { applicationUrl: url => url }
+    : id === 'lucide-react' ? new Proxy({}, { get: () => () => null })
+    : id === './useScenarioBookmark' ? { useScenarioBookmark: () => ({}) }
+    : id === '@/components/growth/WeekCalendar' ? { WeekCalendar: empty, useDayRollover: () => {} }
+    : id === '@/components/community/SaveContentAction' || id === './ScenarioImage' ? { SaveContentAction: empty, ScenarioImage: empty }
+    : require(id);
+overview._compile(ts.transpileModule(fs.readFileSync(overviewPath, 'utf8'), {compilerOptions: {
+    jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
+}}).outputText, overviewPath);
+overviewModule = overview.exports;
 const List = loadPage('Index'), Reader = loadPage('Show');
 const scenario = { id: 77, title: 'Real published headline', summary: 'Real published summary', slug: 'real-story',
     topics: ['Schedule'], minutes: 13, published_at: '2026-12-20T15:00:00Z', status: 'published',
@@ -53,9 +69,11 @@ const listProps = { content, scenarios: { data: [], total: 0, current_page: 1, l
 test('challenge list renders admin copy around real features and discriminates member-only sections', () => {
     member = false;
     const html = renderToStaticMarkup(h(List, listProps));
-    for (const label of ['banner_title','featured_label','featured_startLabel','practice_title','week_title','library_title','filters_searchLabel','Real published headline','Real published summary','13 min.'])
+    for (const label of ['banner_title','featured_label','featured_startLabel','practice_title','response_joinLabel','week_title','library_title','filters_searchLabel','Real published headline','Real published summary','13 min'])
         assert.ok(html.includes(label), label);
     assert.ok(!html.includes('featured_emptyTitle') && !html.includes('progress_title'));
+    // Signed-out visitors get the calendar without completions, and no completion filter.
+    assert.ok(!html.includes('>Completed<') && !html.includes('filters_completeLabel'));
     assert.match(html, /href="\/scenarios\/real-story"/);
     member = true;
     assert.match(renderToStaticMarkup(h(List, listProps)), /progress_title/);

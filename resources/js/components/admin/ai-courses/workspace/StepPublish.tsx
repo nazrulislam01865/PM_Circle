@@ -114,7 +114,7 @@ export function StepPublish({
                             <AcsLink href={draft.categoriesHref}>
                                 Add one in Master data
                             </AcsLink>
-                            , then reload this page.
+                            , then use “Back to your course” at the top of that page.
                         </p>
                     </div>
                 )}

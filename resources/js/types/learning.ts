@@ -26,12 +26,15 @@ export type DemoCourseData = {
     topicTags?: string[];
     objectives?: string[]; // Public course objectives for Browse learning-goal filters.
     lessonCount?: number; // Public card projection; restricted lesson content is never sent.
+    addedAt?: number; courseId?: number; // Catalogue order: newest and oldest.
     enrolled: boolean;
     saved: boolean;
 };
 export type PublicPracticeExample = { id?: string; question: string; answer?: string | null; kind?: string; difficulty?: string; question_type?: import('@/components/learning/questionAnswerTypes').QuestionType; options?: Record<string,string>; correct_option?: string; option_explanations?: Record<string,string>|null; explanation?: string|null; incorrect_feedback?: string|null; scenario_text?: string|null; scenario_video_url?: string|null };
 export type CoursePresentation = { audience?:string; language?:string; source_attribution?:string | null; course_note?:string | null; type: string; tags: string[]; provider_name: string; provider_description: string; faq: {question: string; answer: string}[]; practice_examples: PublicPracticeExample[] };
-export type CourseReview = { id: number; rating: number; body: string; initials: string; reviewedOn: string | null };
+export type ContentReactionState = { total: number; viewer: string | null } | null;
+export type CourseReviewReply = { id: number; body: string; own: boolean; name: string; avatar_path: string | null; createdAt: string; reactions?: ContentReactionState };
+export type CourseReview = { completed?: boolean; id: number; rating: number; body: string; initials: string; reviewedOn: string | null; name?: string | null; avatar_path?: string | null; reactions?: ContentReactionState; replies?: CourseReviewReply[] | null };
 export type OwnCourseReview = { id: number; rating: number; body: string; is_published: boolean; comments: {id:string;body:string}[] };
 export type DemoCourseDetailData = Omit<DemoCourseData, 'enrolled' | 'saved'> & {
     lessons: { title: string; body: string | null; reading_formatted?: boolean; hasVideo?: boolean; hasPracticeScenario?: boolean; sectionTitle?: string | null; topicTitle?: string | null; minutes?: number | null }[];

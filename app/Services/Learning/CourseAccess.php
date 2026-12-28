@@ -30,8 +30,35 @@ final class CourseAccess
      * A signed-in member may read the first lesson of any published course before enrolling.
      * Progress, notes, downloads, comments and later lessons still need canRead().
      */
+    /** Staff who can view courses read every published lesson, as a preview that saves nothing. */
+    public function isStaffPreviewer(?\App\Models\User $user): bool
+    {
+        return (bool) $user?->is_admin && $user->status === 'active'
+            && \App\Support\Admin\StaffAccess::allows($user, 'courses.view');
+    }
+
+    /** Where staff go back to from the learner pages: the AI course workspace, the course editor or the course list. */
+    public function staffReturn(?\App\Models\User $user, LearningCourse $course): ?string
+    {
+        if (! $this->isStaffPreviewer($user)) {
+            return null;
+        }
+        $draft = \App\Models\AiCourseDraft::query()->where('learning_course_id', $course->id)->latest('id')->value('id');
+        [$name, $parameters] = match (true) {
+            $draft !== null => ['admin.ai-courses.workspace', ['draft' => $draft]],
+            \App\Support\Admin\StaffAccess::allows($user, 'courses.edit_all') => ['admin.learning-courses.edit', ['course' => $course->id]],
+            default => ['admin.learning-courses.index', []],
+        };
+
+        return \App\Support\ApplicationPath::canonical(route($name, $parameters, false));
+    }
+
     public function canPreview(?\App\Models\User $user, LearningCourse $course, int $lesson): bool
     {
+        if ($this->isStaffPreviewer($user)) {
+            return $lesson >= 1 && $course->is_published;
+        }
+
         return $lesson === 1 && $course->is_published && $course->access_tier !== null && $user && ! $user->is_admin
             && $user->status === 'active' && $user->onboarding_step >= 3 && $user->hasVerifiedEmail();
     }

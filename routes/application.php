@@ -20,6 +20,7 @@ use App\Http\Controllers\Admin\AI\FeatureSettingsController;
 use App\Http\Controllers\Admin\AI\MemberPeriodLimitController;
 use App\Http\Controllers\Admin\AiCourses\AiCourseDraftController;
 use App\Http\Controllers\Admin\AiCourses\AiCourseCoverController;
+use App\Http\Controllers\Admin\AiCourses\AiCourseMediaController;
 use App\Http\Controllers\Admin\AiCourses\AiCourseGenerationController;
 use App\Http\Controllers\Admin\AiCourses\AiCourseLessonController;
 use App\Http\Controllers\Admin\AiCourses\AiCoursePagesController;
@@ -158,6 +159,7 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix(ApplicationPath::ADM
     Route::get('/support-requests', [SupportController::class, 'adminIndex'])->middleware(EnforceModuleAccess::class.':help')->name('support.index');
     Route::get('/support-requests/{ticket}', [SupportController::class, 'adminShow'])->whereNumber('ticket')->middleware(EnforceModuleAccess::class.':help')->name('support.show');
     Route::post('/support-requests/{ticket}', [SupportController::class, 'reply'])->whereNumber('ticket')->middleware('throttle:30,1')->name('support.reply');
+    Route::get('/support-requests/guest/{message}/attachment', [SupportController::class, 'guestAttachment'])->whereNumber('message')->middleware(EnforceModuleAccess::class.':help')->name('support.guest-attachment');
     Route::get('/support-requests/{ticket}/screenshot', [SupportController::class, 'screenshot'])->whereNumber('ticket')->middleware(EnforceModuleAccess::class.':help')->name('support.screenshot');
 
     Route::get('/audit-log', ActivityAuditController::class)->name('audit-log.index');
@@ -276,6 +278,9 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix(ApplicationPath::ADM
         Route::put('/{draft}/details', [$drafts, 'updateDetails'])->whereNumber('draft')->middleware($courseEdit)->name('details.update');
         Route::post('/{draft}/details', [$generation, 'details'])->whereNumber('draft')->middleware($courseGenerate)->name('details.generate');
         Route::get('/{draft}/cover', [AiCourseCoverController::class, 'preview'])->whereNumber('draft')->name('cover.preview');
+        Route::post('/{draft}/media', [AiCourseMediaController::class, 'upload'])->whereNumber('draft')->middleware($courseEdit)->name('media.upload');
+        Route::get('/{draft}/media/{filename}', [AiCourseMediaController::class, 'show'])->whereNumber('draft')->where('filename', '[A-Za-z0-9]{40}\\.(?:jpg|jpeg|png|webp)')->name('media.show');
+        Route::post('/{draft}/lessons/{lesson}/picture', [AiCourseMediaController::class, 'generate'])->whereNumber(['draft', 'lesson'])->scopeBindings()->middleware($courseGenerate)->name('lessons.picture');
         Route::post('/{draft}/outline', [$generation, 'outline'])->whereNumber('draft')->middleware($courseGenerate)->name('outline.generate');
         Route::post('/{draft}/lessons', [$lessons, 'store'])->whereNumber('draft')->middleware($courseEdit)->name('lessons.store');
         Route::put('/{draft}/lessons/{lesson}', [$lessons, 'update'])->whereNumber(['draft', 'lesson'])->scopeBindings()->middleware($courseEdit)->name('lessons.update');
@@ -284,6 +289,7 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix(ApplicationPath::ADM
         Route::post('/{draft}/drafts', [$generation, 'drafts'])->whereNumber('draft')->middleware($courseGenerate)->name('drafts.generate');
         Route::put('/{draft}/lessons/{lesson}/content', [$lessons, 'content'])->whereNumber(['draft', 'lesson'])->scopeBindings()->middleware($courseEdit)->name('lessons.content');
         Route::post('/{draft}/lessons/{lesson}/review', [$lessons, 'review'])->whereNumber(['draft', 'lesson'])->scopeBindings()->middleware($courseEdit)->name('lessons.review');
+        Route::post('/{draft}/lessons/{lesson}/visuals', [$lessons, 'visuals'])->whereNumber(['draft', 'lesson'])->scopeBindings()->middleware('throttle:60,1,course-authoring-visuals:')->name('lessons.visuals');
         Route::post('/{draft}/checks', [$drafts, 'checks'])->whereNumber('draft')->middleware($courseEdit)->name('checks.run');
         Route::post('/{draft}/submit', [$drafts, 'submit'])->whereNumber('draft')->middleware($courseEdit)->name('submit');
         Route::post('/{draft}/approve', [$drafts, 'approve'])->whereNumber('draft')->middleware($courseEdit)->name('approve');
@@ -311,6 +317,7 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix(ApplicationPath::ADM
     Route::put('/learning/courses/{course}', [LearningCourseController::class, 'update'])->middleware('throttle:20,1')->whereNumber('course')->name('learning-courses.update');
     Route::delete('/learning/courses/{course}', [LearningCourseController::class, 'destroy'])->middleware('throttle:15,1')->whereNumber('course')->name('learning-courses.destroy');
     Route::patch('/learning/courses/{course}/publish', [LearningCourseController::class, 'toggle'])->middleware('throttle:20,1')->whereNumber('course')->name('learning-courses.publish');
+    Route::patch('/learning/courses/{course}/archive', [LearningCourseController::class, 'archive'])->middleware('throttle:20,1')->whereNumber('course')->name('learning-courses.archive');
     Route::get('/learning/courses/questions/lesson-template', [LearningCourseContentController::class, 'lessonQuestionTemplate'])->name('learning-courses.questions.lesson-template');
     Route::get('/learning/courses/catalog-settings', [LearningCatalogSettingsController::class, 'edit'])->name('learning-courses.catalog-settings');
     Route::put('/learning/courses/catalog-settings', [LearningCatalogSettingsController::class, 'update'])->middleware('throttle:20,1')->name('learning-courses.catalog-settings.update');
@@ -439,6 +446,8 @@ Route::get('/daily-challenge', [ScenarioController::class, 'index'])->middleware
 Route::get('/scenarios/{scenario:slug}', [ScenarioController::class, 'show'])->middleware(EnforceModuleAccess::class.':daily')->name('scenarios.show');
 Route::get('/scenarios/{scenario}/cover/{filename}', [ScenarioController::class, 'cover'])
     ->whereNumber('scenario')->where('filename', '[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\\.webp')->name('scenarios.cover');
+Route::get('/comment-images/{name}', [\App\Http\Controllers\Community\CommentImageController::class, 'show'])
+    ->where('name', '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(?:webp|gif)')->middleware('throttle:300,1,comment-image-read:')->name('comment-images.show');
 // Member email login is independent of the administrator Fortify endpoint.
 Route::middleware(['guest', 'throttle:20,1'])->group(function () {
     Route::post('/api/auth/login-code', [MemberLoginCodeController::class, 'start'])->block(15, 15);
@@ -637,6 +646,11 @@ Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded'])->group(func
     Route::put('/learning/courses/{course}/practice/{attempt}/answer', [CoursePracticeController::class, 'answer'])->middleware('throttle:120,1')->whereNumber('attempt')->name('learning.courses.practice.answer');
     Route::post('/learning/courses/{course}/practice/{attempt}/submit', [CoursePracticeController::class, 'submit'])->middleware('throttle:15,1')->whereNumber('attempt')->name('learning.courses.practice.submit');
     Route::get('/learning/courses/{course}/practice/{attempt}/result', [CoursePracticeController::class, 'result'])->whereNumber('attempt')->name('learning.courses.practice.result');
+    Route::post('/learning/courses/{course}/reviews/{review}/replies', [\App\Http\Controllers\Learning\CourseReviewReplyController::class, 'store'])->whereNumber('review')->middleware('throttle:20,1,course-review-reply:')->middleware(EnforceModuleAccess::class.':course_qa')->name('learning.courses.reviews.replies.store');
+    Route::delete('/learning/courses/{course}/reviews/{review}/replies/{reply}', [\App\Http\Controllers\Learning\CourseReviewReplyController::class, 'destroy'])->whereNumber(['review', 'reply'])->middleware('throttle:20,1,course-review-reply:')->middleware(EnforceModuleAccess::class.':course_qa')->name('learning.courses.reviews.replies.destroy');
+    Route::post('/content-reactions/{target}/{id}', [\App\Http\Controllers\Community\ContentReactionController::class, 'store'])->whereIn('target', \App\Http\Controllers\Community\ContentReactionController::TARGETS)->whereNumber('id')->middleware('throttle:60,1,content-reaction:')->name('content-reactions.store');
+    Route::delete('/content-reactions/{target}/{id}', [\App\Http\Controllers\Community\ContentReactionController::class, 'destroy'])->whereIn('target', \App\Http\Controllers\Community\ContentReactionController::TARGETS)->whereNumber('id')->middleware('throttle:60,1,content-reaction:')->name('content-reactions.destroy');
+    Route::post('/comment-images', [\App\Http\Controllers\Community\CommentImageController::class, 'store'])->middleware('throttle:20,1,comment-image:')->name('comment-images.store');
     Route::post('/learning/courses/{course}/reviews', [CourseReviewController::class, 'store'])->middleware('throttle:20,1,course-review:')->middleware(EnforceModuleAccess::class.':course_qa')->name('learning.courses.reviews.store');
     Route::delete('/learning/courses/{course}/reviews', [CourseReviewController::class, 'destroy'])->middleware('throttle:20,1,course-review:')->middleware(EnforceModuleAccess::class.':course_qa')->name('learning.courses.reviews.destroy');
     Route::get('/learning/courses/{course}/resources/{resource}', [CourseResourceController::class, 'open'])->middleware('throttle:40,1')->whereNumber('resource')->name('learning.courses.resources.open');

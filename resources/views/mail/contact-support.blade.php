@@ -6,4 +6,7 @@
 <p><strong>Subject:</strong> {{ $details['subject'] }}</p>
 <p><strong>Message:</strong></p>
 <pre style="font:inherit;white-space:pre-wrap;overflow-wrap:anywhere">{{ $details['message'] }}</pre>
+@if ($details['hasAttachment'] ?? false)
+<p><strong>Attachment:</strong> open Admin &gt; Support requests to download it.</p>
+@endif
 </body></html>

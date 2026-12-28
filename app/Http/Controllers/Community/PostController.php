@@ -65,6 +65,7 @@ class PostController extends Controller
             'topicCounts' => fn () => \App\Domain\Community\Queries\GrowthConversations::topicCounts($canCompose ? $viewer->id : null),
             'focusPost' => fn () => \App\Domain\Community\Queries\GrowthConversations::postInFocus($canCompose ? $viewer->id : null),
             'growthFormats' => \App\Domain\Community\Queries\GrowthConversations::FORMATS,
+            'newMembers' => fn () => \App\Domain\Community\Queries\NewestMembers::for($request->user()),
             'activeTopic' => $topic,
             'feedTab' => $tab,
             'feedScopeCounts' => app(FeedTabAvailability::class)->forViewer($request->user()),

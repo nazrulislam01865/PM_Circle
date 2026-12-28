@@ -147,7 +147,7 @@
     "button_url": "/learning",
     "limit": 3,
     "free_label": "Start free course",
-    "preview_label": "Preview course",
+    "preview_label": "Preview",
     "note": "Reading, quizzes and notes in courses you can access do not use AI credits.",
     "card_icons": [
       {

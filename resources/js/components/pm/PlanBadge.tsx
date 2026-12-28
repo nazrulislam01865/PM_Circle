@@ -10,6 +10,6 @@ export function PlanBadge({ plan, member = false, small = false }: { plan: strin
     return <span className={`pm-plan-badge is-${tier}${small ? ' is-small' : ''}`}>
         {!small && tier === 'pro' && <Crown size={13} fill="currentColor" aria-hidden="true"/>}
         {!small && tier === 'plus' && <Sparkle size={12} fill="currentColor" aria-hidden="true"/>}
-        {tier === 'free' ? (member ? 'Free member' : 'Free') : tier === 'pro' ? 'pro' : 'plus'}
+        {tier === 'free' ? (member ? 'Free' : 'Free') : tier === 'pro' ? 'pro' : 'plus'}
     </span>;
 }

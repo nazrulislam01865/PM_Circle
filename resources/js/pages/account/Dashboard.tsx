@@ -3,12 +3,16 @@ import { Head, router } from '@inertiajs/react';
 import { needsProfileCompletionRefresh, rememberProfileCompletion } from '@/components/dashboard/profileCompletionSnapshot';
 import { useEffect, useRef, useState } from 'react';
 import { DashboardComposer } from '@/components/dashboard/DashboardComposer';
+import type { PostDraft } from '@/components/community/PostComposerDialog';
 import { DashboardFeed } from '@/components/dashboard/DashboardFeed';
 import { MemberHomeOverview } from '@/components/dashboard/MemberHomeOverview';
 import { MemberDashboardLayout } from '@/layouts/pm/MemberDashboardLayout';
 import type { DashboardData, DashboardIdentity, DashboardFeedData, DashboardStatistics, DashboardFeedProps } from '@/types/dashboard';
 
-export default function Dashboard({ dashboard, feed, postChecks, feedScopeCounts, statistics, planUsage, flashStatus }: {
+export default function Dashboard({ dashboard, feed, postChecks, feedScopeCounts, statistics, planUsage, flashStatus, growthFormats, growthTopics, drafts }: {
+    drafts?: PostDraft[];
+    growthFormats?: string[];
+    growthTopics?: string[];
     dashboard: DashboardIdentity & Partial<DashboardData>;
     feed?: DashboardFeedData;
     postChecks?: DashboardData['postChecks'];
@@ -51,8 +55,8 @@ export default function Dashboard({ dashboard, feed, postChecks, feedScopeCounts
         <div className="pm-dash-columns"><div className="pm-dash-center">
             <h1 className="sr-only">Member dashboard</h1>
             {flashStatus && <p role="status" className="pm-dashboard-flash">{flashStatus}</p>}
-            {available('/community') && <><DashboardComposer name={dashboard.member.name} plan={dashboard.isPreview ? 'free' : dashboard.plan} demo={dashboard.isDemo} blockedUntil={feedData.postChecks.blocked_until} />
-            <DashboardFeed dashboard={feedData} progressive={Boolean(feed)} /></>}
+            {available('/community') && <><DashboardComposer name={dashboard.member.name} plan={dashboard.isPreview ? 'free' : dashboard.plan} demo={dashboard.isDemo} blockedUntil={feedData.postChecks.blocked_until} formats={growthFormats} topics={growthTopics} drafts={drafts} />
+            <DashboardFeed dashboard={feedData} progressive={Boolean(feed)} formats={growthFormats} topics={growthTopics} /></>}
             {!available('/community') && <section className="pm-dash-card p-4"><h2>Welcome back, {dashboard.member.name}</h2><p>Manage your learning and profile using the available navigation.</p></section>}
         </div><aside className="pm-dash-right" aria-label="Member overview">
             <MemberHomeOverview dashboard={staleIdentity ? { ...dashboard, reward: null } : dashboard} statistics={summary} planUsage={planUsage ?? dashboard.planUsage}/>

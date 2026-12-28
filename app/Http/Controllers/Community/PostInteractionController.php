@@ -30,7 +30,10 @@ class PostInteractionController extends Controller
 {
     private function ensurePublic(Post $post, ?Request $request = null): void
     {
-        abort_unless($post->readableBy($request?->user()), 404);
+        abort_unless(! $post->trashed() && $post->status === 'published' && ($post->visibility === 'public' || ($post->visibility === 'members' && $request?->user()?->onboarding_step >= 3
+                && $request?->user()?->status === 'active' && ! $request?->user()?->is_admin
+                && $request?->user()?->hasVerifiedEmail())
+                || ($post->visibility === Post::ONLY_ME && $request?->user()?->id === $post->author_id)), 404);
         if ($request?->user()) abort_unless(Post::query()->whereKey($post->id)->notHiddenBy($request->user()->id)->exists(), 404);
     }
 
@@ -249,20 +252,15 @@ class PostInteractionController extends Controller
     public function destroyComment(Request $request, Post $post, Comment $comment): JsonResponse
     {
         $this->ensureWritesOpen();
-        return DB::transaction(function () use ($request, $post, $comment): JsonResponse {
-            EngagementStats::lockMember((int) $comment->author_id);
-            $locked = EngagementStats::lockPost((int) $post->id);
-            if ($locked->visibility === 'private') abort_unless($locked->readableBy($request->user()), 404);
-            abort_unless($comment->post_id === $post->id && $comment->author_id === $request->user()->id, 403);
-            app(\App\Domain\Activity\Services\ActivityAudit::class)->deleteContent($comment, (int) $request->user()->id, retainReplies: true);
-            $count = EngagementStats::readsEnabled() ? DB::table('post_engagement_stats')->where('post_id', $post->id)->value('comments_count') : null;
-            $count ??= Comment::query()->where('post_id', $post->id)->visible()->count();
-            $rootId = $comment->parent_id ?? $comment->id;
-            $replies = EngagementStats::commentReadsEnabled() ? DB::table('comment_engagement_stats')->where('comment_id', $rootId)->value('replies_count') : null;
-            $replies ??= Comment::query()->where('parent_id', $rootId)->where('post_id', $post->id)->visible()->count();
-            return response()->json(['deleted' => true, 'post_comments_count' => (int) $count,
-                'root_replies_count' => (int) $replies, 'thread_retained' => $comment->parent_id === null && (int) $replies > 0]);
-        }, 3);
+        abort_unless($comment->post_id === $post->id && $comment->author_id === $request->user()->id, 403);
+        app(\App\Domain\Activity\Services\ActivityAudit::class)->deleteContent($comment, (int) $request->user()->id, retainReplies: true);
+        $count = EngagementStats::readsEnabled() ? DB::table('post_engagement_stats')->where('post_id', $post->id)->value('comments_count') : null;
+        $count ??= Comment::query()->where('post_id', $post->id)->visible()->count();
+        $rootId = $comment->parent_id ?? $comment->id;
+        $replies = EngagementStats::commentReadsEnabled() ? DB::table('comment_engagement_stats')->where('comment_id', $rootId)->value('replies_count') : null;
+        $replies ??= Comment::query()->where('parent_id', $rootId)->where('post_id', $post->id)->visible()->count();
+        return response()->json(['deleted' => true, 'post_comments_count' => (int) $count,
+            'root_replies_count' => (int) $replies, 'thread_retained' => $comment->parent_id === null && (int) $replies > 0]);
     }
 
     /** Use the already loaded profile; never expose a field outside its audience. */
@@ -311,7 +309,6 @@ class PostInteractionController extends Controller
     public function toggleCommentLike(Request $request, Post $post, Comment $comment, ReactToComment $action): RedirectResponse|JsonResponse
     {
         $this->ensureWritesOpen();
-        if ($post->visibility === 'private') abort_unless($post->readableBy($request->user()), 404);
         abort_unless($comment->post_id === $post->id, 404);
         $result = $action->execute($request->user(), $comment, null, true);
 
@@ -323,7 +320,6 @@ class PostInteractionController extends Controller
     public function reactToComment(Request $request, Post $post, Comment $comment, ReactToComment $action): RedirectResponse|JsonResponse
     {
         $this->ensureWritesOpen();
-        if ($post->visibility === 'private') abort_unless($post->readableBy($request->user()), 404);
         abort_unless($comment->post_id === $post->id, 404);
         $data = $request->validate(['type' => ['required', Rule::in(ReactionIconCatalog::activeTypes(true))]]);
         $result = $action->execute($request->user(), $comment, $data['type'], growth: true);
@@ -334,7 +330,6 @@ class PostInteractionController extends Controller
     public function unreactToComment(Request $request, Post $post, Comment $comment, ReactToComment $action): RedirectResponse|JsonResponse
     {
         $this->ensureWritesOpen();
-        if ($post->visibility === 'private') abort_unless($post->readableBy($request->user()), 404);
         abort_unless($comment->post_id === $post->id, 404);
         $result = $action->execute($request->user(), $comment, null);
 

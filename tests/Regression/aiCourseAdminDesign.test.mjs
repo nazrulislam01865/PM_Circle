@@ -47,9 +47,7 @@ test('every AI course page exists, renders through AcsPage and uses no admin-the
         const source = flat(file);
         assert.match(
             source,
-            path.basename(file) === 'Index.tsx'
-                ? /<AcsPage title="[^"]+" active=\{canonicalPath\(listPath\)\}/
-                : /<AcsPage title="[^"]+" active=\{acsPaths\./,
+            /<AcsPage title="[^"]+" active=\{acsPaths\./,
             `${file} must render AcsPage with a sidebar path`,
         );
         assert.doesNotMatch(

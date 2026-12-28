@@ -41,7 +41,7 @@ final class BackfillEngagementStats extends Command
         $processed = 0;
         $mismatches = 0;
         try {
-            Post::withTrashed()->select('id')->chunkById($chunk, function ($posts) use ($verify, &$processed, &$mismatches): void {
+            Post::withTrashed()->withoutGlobalScope('onlyMe')->select('id')->chunkById($chunk, function ($posts) use ($verify, &$processed, &$mismatches): void {
                 $ids = $posts->pluck('id')->all();
                 $mismatches += DB::transaction(function () use ($ids, $verify): int {
                     DB::table('posts')->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get(['id']);

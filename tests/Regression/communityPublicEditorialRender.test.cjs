@@ -16,6 +16,7 @@ const stubs = {
     '@/components/availability/pageVisibility': {usePageVisibility: () => ({available: () => true})},
     '@/components/community/PostAuthorLinks': {postAuthorHref: () => null},
     '../PostAuthorLinks': {postAuthorHref: () => null},
+    '../postAppearance': {communityPostByline: () => '', formatName: value => value},
     '@/hooks/community/usePostCheckFeed': {usePostCheckFeed: postChecks => ({postChecks})},
     '@/hooks/community/useFeedScopeCounts': {useFeedScopeCounts: counts => ({counts})},
     '@/hooks/community/useSlidingFeed': {useSlidingFeed: page => ({items:page.data})},
@@ -27,6 +28,10 @@ function load(rel) {
         ? load('components/community/growth/GrowthAside.tsx')
         : id === '@/components/community/growth/CommunityDiscussionSection'
             ? load('components/community/growth/CommunityDiscussionSection.tsx')
+        : id === './DiscussionRow'
+            ? load('components/community/growth/DiscussionRow.tsx')
+        : id === '@/components/community/FeedFilters'
+            ? load('components/community/FeedFilters.tsx')
         : id.startsWith('@/components/') || id.startsWith('./Growth') || id === 'lucide-react'
             ? new Proxy({}, { get: () => empty }) : id.endsWith('.css') ? {} : require(id));
     mod._compile(ts.transpileModule(fs.readFileSync(file,'utf8'), {compilerOptions:{
@@ -43,15 +48,15 @@ const post = {id:77,title:'Real member post',body:'Post body',is_anonymous:true,
 test('default guest photo and search labels stay unchanged; uploaded hero and edited chrome render without replacing related content', () => {
     const baseline = renderToStaticMarkup(h(Feed,{...feedProps, content: defaults}));
     assert.match(baseline, /\/images\/growth\/community\/community-team.webp/);
-    assert.match(baseline, /aria-label="Search conversations"/);
-    assert.match(baseline, />Grow together</);
+    assert.match(baseline, /aria-label="Search posts"/);
+    assert.match(baseline, />Community</);
 
     const content = structuredClone(defaults);
     Object.assign(content.banner, {title:'New hero heading', image:'/storage/homepage/community-banner.webp', imageAlt:'New hero alt'});
     content.filters.searchLabel = 'Search the Community';
-    content.related.newsTitle = 'Related reading';
+    content.feed.startLabel = 'Begin a discussion';
     const html = renderToStaticMarkup(h(Feed,{...feedProps, content}));
-    for (const marker of ['New hero heading', '/storage/homepage/community-banner.webp', 'alt="New hero alt"', 'aria-label="Search the Community"', 'Related reading', 'Real current challenge','Real published report', '/scenarios/current-challenge','/newsroom/published-report']) assert.ok(html.includes(marker), marker);
+    for (const marker of ['New hero heading', '/storage/homepage/community-banner.webp', 'alt="New hero alt"', 'aria-label="Search the Community"', 'Begin a discussion']) assert.ok(html.includes(marker), marker);
     assert.doesNotMatch(html, /community-team\.webp/);
 });
 test('reader chrome and guidelines use admin copy but omit the anonymous author panel', () => {

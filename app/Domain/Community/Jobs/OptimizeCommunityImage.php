@@ -29,15 +29,6 @@ final class OptimizeCommunityImage implements ShouldQueue
             return;
         }
 
-        if ($this->disk === 'public') {
-            $variants->withPublicImageLock($this->path, fn () => $this->optimize($variants));
-        } else {
-            $this->optimize($variants);
-        }
-    }
-
-    private function optimize(CommunityImageVariants $variants): void
-    {
         // Existing WebP uploads are left alone. Animated formats must not be flattened.
         $ext = strtolower(pathinfo($this->path, PATHINFO_EXTENSION));
         if (! in_array($ext, ['jpg', 'jpeg', 'png'], true)) {

@@ -63,7 +63,7 @@ final class CourseLessonProgress
             // Serialize completion for the same enrollment; also protect against concurrent course edits.
             $expectedTier = $course->access_tier;
             $course = LearningCourse::query()->whereKey($course->id)->sharedLock()->firstOrFail();
-            abort_unless($course->is_published || $course->archived_at, 403);
+            abort_unless($course->is_published, 403);
             abort_unless($course->access_tier === $expectedTier, 409, 'Course access has changed. Reload the page.');
             $enrollment = DB::table('learning_demo_course_enrollments')->where('user_id', $user->id)
                 ->where('course_slug', $course->slug)->lockForUpdate()->first();
@@ -116,7 +116,7 @@ final class CourseLessonProgress
         if ($slugs === []) {
             return [];
         }
-        $courses = LearningCourse::query()->where(fn ($course) => $course->where('is_published', true)->orWhereNotNull('archived_at'))->whereIn('slug',
+        $courses = LearningCourse::query()->where('is_published', true)->whereIn('slug',
             DB::table('learning_demo_course_enrollments')->where('user_id', $user->id)->select('course_slug'))
             ->when($slugs !== null, fn ($query) => $query->whereIn('slug', $slugs))
             ->orderBy('sort_order')->orderBy('id')

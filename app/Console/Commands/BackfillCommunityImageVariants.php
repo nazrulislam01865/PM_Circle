@@ -45,7 +45,7 @@ final class BackfillCommunityImageVariants extends Command
                 foreach ($posts as $post) {
                     $afterPost = $post->id;
                     $name = basename((string) parse_url($post->image_path, PHP_URL_PATH));
-                    $disk = $post->visibility !== 'public' ? 'local' : 'public';
+                    $disk = \App\Models\Post::hasPrivateMedia($post->visibility) ? 'local' : 'public';
                     $path = ($disk === 'local' ? 'post-images-private/' : 'post-images/').$name;
                     $url = (string) $post->image_path;
                     $expected = $disk === 'local'

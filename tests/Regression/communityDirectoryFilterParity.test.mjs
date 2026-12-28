@@ -14,13 +14,10 @@ test('community uses the homepage sticky tab shell and live moderation count', (
 });
 test('restricted cards are isolated from ordinary published and pending feed cards', () => {
     assert.match(feed, /checks\.posts\.filter\(post => privateTab[\s\S]*?post\.status !== 'restricted'/);
-    // Private now combines the member's own published Only me cards with moderation notices.
-    assert.match(feed, /visibleChecking\.map\(post => <PostCheckCard/);
-    assert.match(feed, /feed\.items\.length \? \(\s*<VirtualizedFeed items=\{feed\.items\}/);
-    assert.match(feed, /privateTab && !feed\.items\.length && visibleChecking\.length === 0/);
+    assert.match(feed, /!privateTab && \(feed\.items\.length/);
+    assert.match(feed, /privateTab && visibleChecking\.length === 0/);
     assert.match(controller, /abort_if\(\$tab === 'private' && ! \$canCompose, 403\)/);
-    assert.match(controller, /'posts' => \$feed->page\(\$tab, \$topic, \$search, \$request->user\(\)/);
-    assert.match(read('app/Models/Post.php'), /if \(\$tab === 'private'\)[\s\S]*?where\('posts.visibility', 'private'\)->where\('posts.author_id', \$viewerId\)/);
+    assert.match(controller, /'posts' => \$tab === 'private'[\s\S]*?\['data' => \[\], 'next_cursor' => null, 'previous_cursor' => null, 'has_more' => false\]/);
     assert.match(read('app/Domain/Community/Queries/PostCheckFeed.php'), /where\('author_id', \$userId\)/);
     assert.match(read('app/Models/Post.php'), /where\('posts.status', 'published'\)[\s\S]*?whereNotExists/);
 });

@@ -14,7 +14,7 @@ final class CourseReviewController extends Controller
 {
     public function store(Request $request, string $course, CourseAccess $access, CurrentMemberPlan $plans): RedirectResponse
     {
-        $record = LearningCourse::query()->where('slug', $course)->visibleToLearner($request->user()?->id)->firstOrFail();
+        $record = LearningCourse::query()->where('slug', $course)->where('is_published', true)->firstOrFail();
         $access->ensureEnrolled($request, $record, $plans);
         $data = $request->validate(ReviewComments::rules());
         app(ReviewComments::class)->write('learning_course_reviews', [
@@ -26,7 +26,7 @@ final class CourseReviewController extends Controller
 
     public function destroy(Request $request, string $course, CourseAccess $access, CurrentMemberPlan $plans): RedirectResponse
     {
-        $record = LearningCourse::query()->where('slug', $course)->visibleToLearner($request->user()?->id)->firstOrFail();
+        $record = LearningCourse::query()->where('slug', $course)->where('is_published', true)->firstOrFail();
         $access->ensureEnrolled($request, $record, $plans);
         $record->reviews()->where('user_id', $request->user()->id)->delete();
 

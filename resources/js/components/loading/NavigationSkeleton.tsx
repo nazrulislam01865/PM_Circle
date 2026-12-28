@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { destinationLayout, normalizedPath, renderLayout, skeletons } from './skeletonLayout';
 
 const DELAY = 250;
+const TABS = '.tabs, .co-nav, .side-nav, .pm-member-settings-tabs';
 const MAIN = '#admin-main, #main-content, .pm-page-shell > main, .pm-auth-main, .pm-exam-taking .pm-exam-take-body, main';
 const STICKY_HEADERS = '.pm-member-compact-header, .pm-admin-topbar, .pm-v2-offer-bar, .pm-v2-header, .pm-site-header, .pm-exam-examhead';
 
@@ -25,12 +26,19 @@ export function NavigationSkeleton() {
             restore = undefined;
         };
 
+        // Switching tabs keeps the page in place, so no placeholder is drawn over it.
+        let fromTabs = false;
+        const noteTabs = (event: MouseEvent) => {
+            fromTabs = event.target instanceof Element && event.target.closest(TABS) !== null;
+        };
+        document.addEventListener('click', noteTabs, true);
+
         const start = router.on('start', ({ detail: { visit } }) => {
             // Exclude background reloads, prefetching, mutations, and silent visits.
             // Do not interrupt an unrelated foreground visit when polling starts.
             if (visit.prefetch || !visit.showProgress || visit.async) return;
             clear();
-            if (visit.method !== 'get') return;
+            if (visit.method !== 'get' || fromTabs) return;
             const from = new URL(window.location.href);
             const to = visit.url;
             if (to.origin !== from.origin || (normalizedPath(from) === normalizedPath(to) && from.search === to.search)) return;
@@ -102,7 +110,7 @@ export function NavigationSkeleton() {
             if (detail.visitId === currentId || !detail.visitId) clear();
         });
         window.addEventListener('pagehide', clear);
-        return () => { start(); finish(); navigate(); window.removeEventListener('pagehide', clear); clear(); };
+        return () => { document.removeEventListener('click', noteTabs, true); start(); finish(); navigate(); window.removeEventListener('pagehide', clear); clear(); };
     }, []);
     return null;
 }

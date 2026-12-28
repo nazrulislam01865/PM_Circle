@@ -102,7 +102,7 @@ final class GrowthChallengePrivacyTest extends TestCase
         $this->actingAs($this->member())->get('/daily-challenge')->assertInertia(fn (Assert $p) => $p
             ->where('scenarios.data.0.viewer_completed', false)->where('scenarios.data.0.viewer_score', null));
         $this->actingAs($u)->get('/daily-challenge?level=Intermediate&completion=completed')->assertInertia(fn (Assert $p) => $p->where('scenarios.total', 1)->where('scenarios.data.0.viewer_completed', true)
-            ->where('scenarios.data.0.responses_count', 0)->where('levels', ['Intermediate'])->where('featured.slug', $s->slug)->has('week', 7)->where('week.'.now('Asia/Dhaka')->dayOfWeek.'.completed', true)->where('scenarios.data.0.viewer_score', 0)->where('scenarios.per_page', 9)->where('progress.completed', 1)->where('progress.average', 0)->where('progress.streak', 1));
+            ->where('scenarios.data.0.responses_count', 0)->where('levels', ['Intermediate'])->where('featured.slug', $s->slug)->has('week', (int) now('Asia/Dhaka')->startOfMonth()->subMonths(5)->diffInDays(now('Asia/Dhaka')->startOfMonth()->addMonth()))->where('week.'.(int) now('Asia/Dhaka')->startOfMonth()->subMonths(5)->diffInDays(now('Asia/Dhaka')->startOfDay()).'.completed', true)->where('scenarios.data.0.viewer_score', 0)->where('scenarios.per_page', 9)->where('progress.completed', 1)->where('progress.average', 0)->where('progress.streak', 1));
         $this->get('/daily-challenge?completion=incomplete')->assertInertia(fn (Assert $p) => $p->where('scenarios.total',0));
     }
 }

@@ -10,11 +10,11 @@ test('courses navigation has both submenus; sample promotion is removed', () => 
  assert.doesNotMatch(ui, /Try the Scrum course|Use sample workbook|Download sample/);
  assert.match(ui, /Category and membership access may be left blank during upload/);
 });
-test('both admin course entries share visible row actions and typed deletion', () => {
- assert.match(read('resources/js/pages/admin/LearningCourses.tsx'), /export \{ default \} from '.\/ai-courses\/Index'/);
- const ui=read('resources/js/pages/admin/ai-courses/Index.tsx');
- assert.doesNotMatch(ui, /DropdownMenuTrigger/);
- for(const label of ['Reviews','Archive','Delete course','Find courses','Clear filters','Create course by AI','Bulk import']) assert.ok(ui.includes(label));
+test('course row actions use a portal menu and shared typed deletion dialog', () => {
+ const ui=read('resources/js/pages/admin/LearningCourses.tsx');
+ assert.match(ui, /<DropdownMenuTrigger asChild>/);
+ for(const label of ['Edit','Reviews','Unpublish','Publish','Delete course']) assert.ok(ui.includes(label));
+ assert.doesNotMatch(ui, /Questions &amp; resources/);
  assert.match(ui, /<DeleteContentDialog open kind="course"/);
  const dialog=read('resources/js/components/pm/DeleteContentDialog.tsx');
  assert.match(dialog, /confirmation\.trim\(\)\.toLowerCase\(\) !== 'delete'/); assert.match(dialog, /onPaste=/);
@@ -31,7 +31,7 @@ test('deletion soft-deletes, unpublishes, requires admin and confirmation, and a
  assert.ok(c.includes('DELETE\\s*\\z/i')); assert.match(c, /\$locked->update\(\['is_published' => false\]\);[\s\S]*?\$locked->delete\(\)/);
  assert.match(c, /'event' => 'course_deleted'/);
  assert.match(read('app/Models/LearningCourse.php'), /use SoftDeletes;/);
- assert.match(read('routes/application.php'), /Route::delete\('\/learning\/courses\/\{course\}'/);
+ assert.match(read('routes/web.php'), /Route::delete\('\/learning\/courses\/\{course\}'/);
 });
 
 test('category and access are optional only for drafts and required before publication', () => {

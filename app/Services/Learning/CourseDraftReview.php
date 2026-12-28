@@ -83,7 +83,7 @@ final class CourseDraftReview
 
     public function ensureEditable(LearningCourse $course): void
     {
-        if ($course->archived_at || $course->is_published || DB::table('learning_demo_course_enrollments')->where('course_slug', $course->slug)->exists() || DB::table('learning_course_lesson_progress')->where('course_id', $course->id)->exists() || DB::table('learning_course_practice_attempts')->where('course_id', $course->id)->exists()) {
+        if ($course->is_published || DB::table('learning_demo_course_enrollments')->where('course_slug', $course->slug)->exists() || DB::table('learning_course_lesson_progress')->where('course_id', $course->id)->exists() || DB::table('learning_course_practice_attempts')->where('course_id', $course->id)->exists()) {
             throw ValidationException::withMessages(['course' => 'This course is no longer an unused draft. Use the regular course editor.']);
         }
     }

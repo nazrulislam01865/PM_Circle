@@ -29,6 +29,7 @@ function loadPage(name) {
         '@/hooks/use-application-page': { useApplicationPage: () => ({ props: {auth: {user: member ? {id: 2, onboarding_step: 3} : null}, memberShell: member} }) },
         '@/components/availability/pageVisibility': { usePageVisibility: () => ({ available: () => true }) },
         '@/layouts/pm/GrowthLayout': { GrowthLayout: passthrough },
+        '@/components/growth/WeekCalendar': { WeekCalendar: ({ title }) => h('h3', null, title) },
         '@/components/scenarios/useScenarioDeadline': { useScenarioClosed: () => false },
         '@/components/scenarios/useScenarioBookmark': { useScenarioBookmark: () => ({}) },
     };

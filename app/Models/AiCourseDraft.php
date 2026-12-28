@@ -35,17 +35,12 @@ final class AiCourseDraft extends Model
 {
     use SoftDeletes;
 
-    protected static function booted(): void
-    {
-        static::addGlobalScope('activeAuthoring', fn ($query) => $query->whereNull('ai_course_drafts.archived_at'));
-    }
-
     protected $guarded = ['id'];
 
     protected function casts(): array
     {
         return [
-            'archived_at' => 'datetime', 'cover_required' => 'boolean', 'cover_request_id' => 'integer',
+            'cover_required' => 'boolean', 'cover_request_id' => 'integer',
             'brief' => 'array', 'qa' => 'array', 'step' => 'integer',
             'confirm_facts_at' => 'datetime', 'confirm_learner_at' => 'datetime', 'approved_at' => 'datetime',
             'created_by' => 'integer', 'approved_by' => 'integer', 'learning_course_id' => 'integer', 'published_release_id' => 'integer',

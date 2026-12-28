@@ -34,7 +34,7 @@ export function GrowthPost(props: Omit<ComponentProps<typeof PostCard>, 'post'> 
     const [state,setState]=useState({reaction:post.viewer_reaction,counts:post.reaction_breakdown??{},saved:Boolean(post.viewer_saved)});
     const [busy,setBusy]=useState(false),[error,setError]=useState('');
     useEffect(()=>{setState({reaction:post.viewer_reaction,counts:post.reaction_breakdown??{},saved:Boolean(post.viewer_saved)});},[post.id,post.viewer_reaction,post.reaction_breakdown,post.viewer_saved]);
-    const secondary=useGrowthPostSecondaryActions({publicShare:(post.visibility??'public')==='public',postId:post.id,canInteract:!isGuest,onJoin,saved:state.saved,onSavedChange:v=>{setState(s=>({...s,saved:v}));props.onSavedChange?.(v);}});
+    const secondary=useGrowthPostSecondaryActions({publicShare:post.visibility!=='members',postId:post.id,canInteract:!isGuest,onJoin,saved:state.saved,onSavedChange:v=>{setState(s=>({...s,saved:v}));props.onSavedChange?.(v);}});
     const postUrl='/posts/'+post.id, href=postAuthorHref(post), unavailable=postAuthorUnavailable(post);
     const {auth}=usePage<{auth?:{user?:{id:number}|null}}>().props;
     const [closed,setClosed]=useState(Boolean(post.comments_closed));
@@ -42,19 +42,19 @@ export function GrowthPost(props: Omit<ComponentProps<typeof PostCard>, 'post'> 
     async function toggleComments(){if(busy)return;setBusy(true);setError('');try{const r=await fetch(url(postUrl+'/discussion-settings'),{method:'PATCH',credentials:'same-origin',headers:headers(),body:JSON.stringify({closed:!closed})});if(!r.ok)throw Error('Could not update comment settings.');const j=await r.json();setClosed(Boolean(j.closed));window.dispatchEvent(new CustomEvent('growth-comments',{detail:{id:post.id,closed:Boolean(j.closed)}}));}catch(e){setError(e instanceof Error?e.message:'Could not update comment settings.');}finally{setBusy(false);}}
     return <article className={`card post${mode==='feed'?' pm-community-feed-card':''}`}>
         <div className="between"><div className="author row"><PostAuthorLink href={href} name={post.author.name} avatar unavailable={unavailable}><Avatar src={post.author.profile?.avatar_path} name={post.author.name} disableDemoFallback/></PostAuthorLink>
-        <div><strong><PostAuthorLink href={href} unavailable={unavailable} name={post.author.name}>{post.author.name}</PostAuthorLink></strong><div className="small">{communityPostByline(post)}{post.visibility==='private' && ' · Only me'}</div></div></div>
-        <div className="row"><GrowthFollow post={post} canInteract={!isGuest} onJoin={onJoin}/><GrowthPostActionMenu commentControl={{closed,busy,run:()=>void toggleComments()}} post={post} isOwner={Boolean(auth?.user && post.viewer_is_author)} authorName={post.author.name} canInteract={!isGuest} onJoin={onJoin} muted={Boolean(post.viewer_muted)} hidden={Boolean(post.viewer_hidden)} secondary={post.visibility==='private'?undefined:secondary} onRemoved={props.onRemoved} onUpdated={props.onUpdated} onMuteChange={props.onMuteChange} onHiddenChange={props.onHiddenChange}/></div></div>
+        <div><strong><PostAuthorLink href={href} unavailable={unavailable} name={post.author.name}>{post.author.name}</PostAuthorLink></strong><div className="small">{communityPostByline(post)}</div></div></div>
+        <div className="row"><GrowthFollow post={post} canInteract={!isGuest} onJoin={onJoin}/><GrowthPostActionMenu commentControl={{closed,busy,run:()=>void toggleComments()}} post={post} isOwner={Boolean(auth?.user && post.viewer_is_author)} authorName={post.author.name} canInteract={!isGuest} onJoin={onJoin} muted={Boolean(post.viewer_muted)} hidden={Boolean(post.viewer_hidden)} secondary={secondary} onRemoved={props.onRemoved} onUpdated={props.onUpdated} onMuteChange={props.onMuteChange} onHiddenChange={props.onHiddenChange}/></div></div>
         {!!post.tags?.length && <div className="chiprow gc-post-tags">{post.tags.map(tag=><span key={tag} className="tag ink">{tag}</span>)}</div>}
         {post.title && (mode==='detail'?<h3>{post.title}</h3>:<h3>{post.viewer_hidden?post.title:<Link href={url(postUrl)}>{post.title}</Link>}</h3>)}
         <div className="gc-body">{mode==='detail'||post.viewer_hidden?<PostContent body={post.body} image={post.image_path}/>:<Link href={url(postUrl)}><PostContent body={post.body} image={post.image_path}/></Link>}</div>
         {post.ai_generated && <p className="small">AI-generated community content</p>}
         {!post.viewer_hidden && post.topic==='Poll' && post.poll_options && <PostPoll postId={post.id} options={post.poll_options} selected={post.viewer_vote} canInteract={!isGuest} onJoin={onJoin} onVoteChanged={props.onVoteChanged}/>}
-        {!post.viewer_hidden && post.visibility!=='private' && !isGuest && mode === 'feed' && <PostEngagementActions
+        {!post.viewer_hidden && !isGuest && mode === 'feed' && <PostEngagementActions
             postId={post.id} initial={post.viewer_reaction} total={post.reactions_count ?? post.likes_count ?? 0}
             version={post.engagement_version} breakdown={post.reaction_breakdown} comments={post.comments_count}
-            canInteract onJoin={onJoin} showSave secondary={secondary} inlineComments={!closed}
+            canInteract onJoin={onJoin} showSave secondary={secondary} shareable={post.visibility !== 'only_me'} inlineComments={!closed}
             onReactionChange={props.onReactionChange} onCommentAdded={props.onCommentAdded}/>}
-        {!post.viewer_hidden && post.visibility!=='private' && (isGuest || mode !== 'feed') && <div className="postactions">
+        {!post.viewer_hidden && (isGuest || mode !== 'feed') && <div className="postactions">
           <ReactionPicker key={post.id} endpoint={postUrl+'/reactions'} initial={state.reaction}
               total={post.reactions_count ?? post.likes_count} version={post.engagement_version}
               postCounts={state.counts} canInteract={!isGuest} onJoin={onJoin}
@@ -64,7 +64,7 @@ export function GrowthPost(props: Omit<ComponentProps<typeof PostCard>, 'post'> 
                   props.onReactionChange?.(reaction,count,counts,version);
               }}/>
           <Link href={url(postUrl+'#post-comments')} aria-label={post.comments_count+' comments'}><MessageCircle/>{post.comments_count}</Link>
-          <button aria-pressed={state.saved} className={state.saved?'on':''} disabled={secondary.saveBusy} onClick={()=>void secondary.toggleSave()}><Bookmark/><span className="pm-action-label">{state.saved?'Saved':'Save'}</span></button><button onClick={()=>void secondary.share()}><Share2/><span className="pm-action-label">{secondary.copied?'Copied':'Share'}</span></button>
+          <button aria-pressed={state.saved} className={state.saved?'on':''} disabled={secondary.saveBusy} onClick={()=>void secondary.toggleSave()}><Bookmark/><span className="pm-action-label">{state.saved?'Saved':'Save'}</span></button>{post.visibility!=='only_me'&&<button onClick={()=>void secondary.share()}><Share2/><span className="pm-action-label">{secondary.copied?'Copied':'Share'}</span></button>}
         </div>}
         {(error||secondary.saveError||secondary.error)&&<p role="alert">{error||secondary.saveError||secondary.error}</p>}
     </article>;

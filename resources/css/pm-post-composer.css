@@ -172,9 +172,3 @@
 
 /* Keep private moderation cards separated from the discussion feed. */
 .pm-community-post-checks { margin-bottom: var(--s3); }
-
-/* Optional title/topic metadata belongs to the shared rich editor. */
-.pm-compose-metadata { margin-block: .75rem; }
-.pm-compose-metadata summary { cursor: pointer; font-weight: 600; }
-.pm-compose-metadata label { display: block; margin: .65rem 0 .25rem; }
-.pm-compose-metadata input { width: 100%; max-width: 100%; }

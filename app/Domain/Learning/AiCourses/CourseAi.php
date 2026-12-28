@@ -13,6 +13,7 @@ use App\Domain\AI\Support\AiHttp;
 use App\Domain\AI\Support\ProviderHttpFailure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /** One metered structured call through the shared provider, credential, price and budget services (newsletter pattern). */
@@ -97,7 +98,9 @@ final class CourseAi
                 try {
                     $result = $this->catalog->validate($code, $response['result'], null, $version, $schema);
                 } catch (AiFailure $invalid) {
-                    throw new AiFailure($invalid->safeCode, 503, usage: $response);
+                    // Only the name of the rejected part is kept; no generated text is logged.
+                    Log::warning('Course AI answer rejected', ['request_id' => $request, 'feature' => $code, 'field' => $invalid->details['field'] ?? null]);
+                    throw new AiFailure($invalid->safeCode, 503, usage: $response, details: $invalid->details);
                 }
                 $this->usage->settle($request, $response['input_tokens'], $response['output_tokens'], $response['cached_tokens'] ?? 0);
 

@@ -123,7 +123,7 @@ final class MemberActivityFeed
         // otherwise become TEXT before smallint exam scores are combined.
         $postLabel = "COALESCE(NULLIF(posts.title, ''), SUBSTRING(posts.body, 1, 120))";
 
-        $add('post', DB::table('posts')->where('posts.author_id', $userId)->where('posts.visibility', '!=', 'private')
+        $add('post', DB::table('posts')->where('posts.author_id', $userId)
             ->where('posts.status', 'published')->when(! $audit, fn ($q) => $q->whereNull('posts.deleted_at'))
             ->selectRaw("posts.id AS id, 'post' AS kind, {$postLabel} AS detail, COALESCE(posts.published_at, posts.created_at) AS occurred_at, CAST(NULL AS INTEGER) AS correct_count, CAST(NULL AS INTEGER) AS total_questions, posts.id AS ref_id, NULL AS ref_slug"), 'COALESCE(posts.published_at, posts.created_at)');
 

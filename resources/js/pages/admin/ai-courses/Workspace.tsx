@@ -88,9 +88,11 @@ export default function Workspace({
                 stage={draft.stageLabel}
             />
             <AcsStepBar step={step} progress={draft.progress} onSelect={select} />
-            {draft.cover && (step >= 3 || draft.cover.canGenerate || draft.cover.status !== 'missing') && (
+            {/* The cover sits above every step, so its options are there as soon as the draft is created. */}
+            {draft.cover && (
                 <CourseCoverPanel cover={draft.cover} title={draft.title} stage={draft.stage}
                     draftId={draft.id} step={step} canReopen={permissions.canEdit && (permissions.canReview || permissions.isAdminView)}
+                    planBlocker={draft.progress.maxStep >= 3 ? null : draft.progress.reason ?? 'Finish the lesson plan first.'}
                     onPreview={setPreviewedCover} key={draft.id} />
             )}
             <Panel {...props} />

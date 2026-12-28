@@ -302,9 +302,7 @@
 :is(.growth-ui .gc-page, .growth-ui .gc-reader, .growth-ui .postactions, .pm-engagement-actions.pm-post-controls) .pm-home-reaction-root .pm-home-reaction-options {
     display: flex; flex-flow: row nowrap; width: max-content;
     max-width: min(320px, calc(100vw - 64px)); justify-content: flex-start;
-    /* Horizontal scrolling clips both axes. Reserve room for the lifted
-       32px badge and its scaled selection/focus outline. */
-    overflow-x: auto; overflow-y: hidden; padding: 12px 8px 6px; gap: 4px; border-radius: 30px;
+    overflow-x: auto; padding: 6px; gap: 4px; border-radius: 30px;
     bottom: 100%;
 }
 :is(.growth-ui .gc-page, .growth-ui .gc-reader, .growth-ui .postactions, .pm-engagement-actions.pm-post-controls) .pm-home-reaction-options .pm-home-reaction-choice {

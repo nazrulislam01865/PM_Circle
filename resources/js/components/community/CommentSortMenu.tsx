@@ -5,7 +5,7 @@ export type CommentSort = 'relevant' | 'newest';
 
 const options: { value: CommentSort; label: string }[] = [
     { value: 'relevant', label: 'Most relevant' },
-    { value: 'newest', label: 'Newest first' },
+    { value: 'newest', label: 'Latest' },
 ];
 
 export function CommentSortMenu({ value, onChange }: {

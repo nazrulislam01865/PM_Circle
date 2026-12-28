@@ -307,10 +307,6 @@
     flex-wrap: wrap;
     gap: 0.55rem;
 }
-.pm-acs .pm-acs-inventory-cover {
-    object-fit: cover;
-    border-radius: var(--pm-acs-radius-control);
-}
 .pm-acs .pm-acs-course-row h3 {
     overflow-wrap: anywhere;
 }
@@ -496,6 +492,178 @@
 }
 .pm-acs .pm-acs-state > .pm-acs-issues {
     margin: 0;
+}
+
+/* Topic tags. */
+.pm-acs .pm-acs-tagfield {
+    display: grid;
+    gap: var(--pm-acs-label-gap);
+    min-width: 0;
+}
+.pm-acs .pm-acs-tagfield p {
+    margin: 0;
+}
+.pm-acs .pm-acs-tagfield-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--pm-acs-btn-gap);
+}
+.pm-acs .pm-acs-tagfield-head label {
+    font-weight: var(--pm-acs-weight-bold);
+}
+.pm-acs .pm-acs-tagbox {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pm-acs-btn-gap);
+    min-height: var(--pm-acs-touch);
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--pm-acs-field-border);
+    border-radius: var(--pm-acs-radius-control);
+    background: var(--pm-acs-surface);
+    cursor: text;
+}
+.pm-acs .pm-acs-tagbox:focus-within {
+    outline: var(--pm-acs-focus-ring);
+    outline-offset: 1px;
+}
+.pm-acs .pm-acs-form .pm-acs-tagbox input:not([type='checkbox']):not([type='radio']) {
+    flex: 1 1 9rem;
+    width: auto;
+    min-height: 2rem;
+    padding: 0.2rem;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    box-shadow: none;
+}
+.pm-acs .pm-acs-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 100%;
+    padding: 0.2rem 0.3rem 0.2rem 0.7rem;
+    border: 1px solid transparent;
+    border-radius: var(--pm-acs-radius-pill);
+    background: var(--pm-acs-tag-bg);
+    color: var(--pm-acs-active-text);
+    font-size: var(--pm-acs-text-small);
+    font-weight: var(--pm-acs-weight-check);
+    overflow-wrap: anywhere;
+}
+.pm-acs .pm-acs-chip button {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 0;
+    border-radius: var(--pm-acs-radius-pill);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+.pm-acs .pm-acs-chip button:hover {
+    background: var(--pm-acs-surface);
+}
+.pm-acs .pm-acs-chip :focus-visible,
+.pm-acs .pm-acs-chip--offer:focus-visible {
+    outline: var(--pm-acs-focus-ring);
+}
+.pm-acs .pm-acs-tagoffers,
+.pm-acs .pm-acs-taglist {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pm-acs-btn-gap);
+}
+.pm-acs .pm-acs-chip--offer {
+    min-height: 2.25rem;
+    padding: 0.2rem 0.8rem;
+    border-color: var(--pm-acs-outline-border);
+    background: var(--pm-acs-surface);
+    cursor: pointer;
+}
+.pm-acs .pm-acs-chip--offer:hover {
+    background: var(--pm-acs-tag-bg);
+}
+
+/* Reading text looks the same here as in the lesson; paragraphs do not use the quieter page text. */
+.pm-acs :is(.pm-rich-editor, .pm-lesson-formatted-text) p {
+    color: inherit;
+}
+/* One swipeable row of tools leaves room for the text on a phone. */
+@media (max-width: 660px) {
+    .pm-acs .pm-import-format-tools {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+    }
+    .pm-acs .pm-import-format-tools > * {
+        flex: none;
+    }
+}
+
+/* Generation progress. */
+.pm-acs .pm-acs-progress {
+    display: grid;
+    gap: 0.5rem;
+    padding: var(--pm-acs-state-pad);
+    margin: var(--pm-acs-state-margin);
+    border: 1px solid var(--pm-acs-notice-border);
+    border-radius: var(--pm-acs-radius-state);
+    background: var(--pm-acs-notice-bg);
+    overflow-wrap: anywhere;
+}
+.pm-acs .pm-acs-progress p {
+    margin: 0;
+}
+.pm-acs .pm-acs-progress-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 0.75rem;
+}
+.pm-acs .pm-acs-progress-head > span {
+    font-weight: var(--pm-acs-weight-bold);
+    color: var(--pm-acs-active-text);
+}
+.pm-acs .pm-acs-progress progress {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 0.65rem;
+    border: 0;
+    border-radius: var(--pm-acs-radius-pill);
+    background: var(--pm-acs-outline-border);
+    overflow: hidden;
+}
+.pm-acs .pm-acs-progress progress::-webkit-progress-bar {
+    background: var(--pm-acs-outline-border);
+}
+.pm-acs .pm-acs-progress progress::-webkit-progress-value {
+    border-radius: var(--pm-acs-radius-pill);
+    background: var(--pm-acs-progress);
+    transition: width 0.9s linear;
+}
+.pm-acs .pm-acs-progress progress::-moz-progress-bar {
+    border-radius: var(--pm-acs-radius-pill);
+    background: var(--pm-acs-progress);
+}
+@media (prefers-reduced-motion: reduce) {
+    .pm-acs .pm-acs-progress progress::-webkit-progress-value {
+        transition: none;
+    }
+}
+.pm-acs .pm-acs-jobinfo > summary {
+    width: fit-content;
+    min-height: var(--pm-acs-touch);
+    display: flex;
+    align-items: center;
+    font-size: var(--pm-acs-text-small);
+    color: var(--pm-acs-muted);
+    cursor: pointer;
 }
 
 /* Create course. */

@@ -58,7 +58,7 @@ export function useSlidingFeed<T extends Keyed>(initial: FeedPage<T>, filter: Fi
                     const seconds = header && /^\d+$/.test(header) ? Number(header) : header ? Math.max(0, (Date.parse(header) - Date.now()) / 1000) : 5;
                     retryAfter.current = Date.now() + (Number.isFinite(seconds) ? Math.max(1, seconds) : 5) * 1000;
                 }
-                throw new Error(response.status === 422 ? 'This feed has changed. Refresh the feed to continue.' : response.status === 401 || response.status === 403 ? 'Feed access changed. Refresh to continue.' : response.status === 429 ? 'Too many requests. Retry shortly.' : 'Could not load more discussions.');
+                throw new Error(response.status === 422 ? 'This feed has changed. Refresh the feed to continue.' : response.status === 401 || response.status === 403 ? 'Feed access changed. Refresh to continue.' : response.status === 429 ? 'Too many requests. Retry shortly.' : 'Could not load more posts.');
             }
             const page = await response.json() as FeedPage<T>;
             if (!stillCurrent()) return;
@@ -67,7 +67,7 @@ export function useSlidingFeed<T extends Keyed>(initial: FeedPage<T>, filter: Fi
             if (!next) throw new Error('Finish or discard an open editor, or move away from the current posts, then retry.');
             commit(next); setError('');
         } catch (cause) {
-            if (stillCurrent()) setError(cause instanceof Error ? cause.message : 'Could not load more discussions.');
+            if (stillCurrent()) setError(cause instanceof Error ? cause.message : 'Could not load more posts.');
         } finally {
             // Object identity, not just the filter key: an older finally cannot clear a newer request.
             if (stillCurrent()) { request.current = null; setLoading(false); }

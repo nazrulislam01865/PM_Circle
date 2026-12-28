@@ -29,7 +29,7 @@ final class LessonAiContext
         if (! preg_match('/^[a-f0-9]{64}$/D', $key)) {
             throw new AiFailure('SUBJECT_NOT_ACCESSIBLE', 404);
         }
-        $course = LearningCourse::query()->where('slug', $subject['course_slug'] ?? '')->visibleToLearner($user->id)->first();
+        $course = LearningCourse::query()->where('slug', $subject['course_slug'] ?? '')->where('is_published', true)->first();
         if (! $course || ! $this->access->canReadMember($user, $course, $this->plans)) {
             throw new AiFailure('SUBJECT_NOT_ACCESSIBLE', 404);
         }

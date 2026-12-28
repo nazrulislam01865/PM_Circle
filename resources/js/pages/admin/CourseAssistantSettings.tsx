@@ -92,7 +92,7 @@ function CourseCoverConnection({ settings }: { settings: AcsCourseCoverSettings 
         <form onSubmit={save} id="course-cover-settings" className="pm-career-settings-column">
             <p className="pm-admin-hint">Generate a cover from this course’s brief and lesson plan. The image model can differ from the writing model. These choices apply only to course covers.</p>
             <Notices saved={form.recentlySuccessful} errors={form.errors}/>
-            <CheckField checked={form.data.cover_enabled} onChange={busy ? undefined : v => form.setData('cover_enabled', v)}>Generate course covers automatically</CheckField>
+            <CheckField checked={form.data.cover_enabled} onChange={busy ? undefined : v => form.setData('cover_enabled', v)}>Enable course cover generation</CheckField>
             {!form.data.cover_enabled && <p className="pm-admin-hint">Turn on to configure and test the image connection. Switching off preserves the last saved selection.</p>}
             <AdminChoice id="course-cover-model" label="Cover image model" value={form.data.cover_model} options={settings.models} onChange={v => edit('cover_model', v)} disabled={editingDisabled}/>
             <AdminChoice id="course-cover-key" label="Saved image API credential" value={form.data.cover_credential_id} options={settings.credentials} onChange={v => edit('cover_credential_id', v)} disabled={editingDisabled}/>

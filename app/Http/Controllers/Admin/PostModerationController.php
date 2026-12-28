@@ -32,7 +32,7 @@ final class PostModerationController extends Controller
         $reports = null;
         if (in_array($tab, ['pending', 'resolved', 'archived'], true)) {
             $query = DB::table('post_reports as reports')
-                ->join('posts', 'posts.id', '=', 'reports.post_id')->where('posts.visibility', '!=', 'private')
+                ->join('posts', 'posts.id', '=', 'reports.post_id')
                 ->leftJoin('comments', 'comments.id', '=', 'reports.comment_id')
                 ->leftJoin('users as reporters', 'reporters.id', '=', 'reports.reporter_id')
                 ->leftJoin('users as authors', 'authors.id', '=', DB::raw('COALESCE(comments.author_id, posts.author_id)'))
@@ -77,8 +77,8 @@ final class PostModerationController extends Controller
             // Every work queue, whichever tab is open; unaffected by the list filters.
             'pendingCounts' => [
                 'pending' => DB::table('post_reports')->where('status', 'pending')->count(),
-                'posts' => Post::query()->where('visibility', '!=', 'private')->where('status', 'pending_review')->count(),
-                'comments' => Comment::query()->whereHas('post', fn ($q) => $q->where('visibility', '!=', 'private'))->where('check_status', 'pending_review')->count(),
+                'posts' => Post::query()->where('status', 'pending_review')->count(),
+                'comments' => Comment::query()->where('check_status', 'pending_review')->count(),
             ],
             'search' => $search = trim((string) $request->query('search', '')),
             'members' => $tab === 'members' ? \App\Models\User::query()->where('is_admin', false)
@@ -88,7 +88,7 @@ final class PostModerationController extends Controller
                 ->paginate($perPage)->withQueryString()
                 ->through(fn ($member) => ['id' => $member->id, 'name' => $member->name, 'email' => $member->email, 'status' => $member->status,
                     'restricted_until' => $member->blocked_until && \Illuminate\Support\Carbon::parse($member->blocked_until)->isFuture() ? \Illuminate\Support\Carbon::parse($member->blocked_until)->toIso8601String() : null]) : null,
-            'pendingComments' => $tab === 'comments' ? Comment::query()->whereHas('post', fn ($q) => $q->where('visibility', '!=', 'private'))->where('check_status', 'pending_review')
+            'pendingComments' => $tab === 'comments' ? Comment::query()->where('check_status', 'pending_review')
                 ->with('author:id,name')->select(['id', 'post_id', 'author_id', 'body',
                     'media_path', 'check_reason', 'created_at'])->latest('id')->paginate($perPage)->withQueryString()
                 ->through(fn (Comment $comment) => [
@@ -98,7 +98,7 @@ final class PostModerationController extends Controller
                     'has_image' => (bool) $comment->media_path,
                     'created_at' => $comment->created_at,
                 ]) : null,
-            'pendingPosts' => $tab === 'posts' ? Post::query()->where('visibility', '!=', 'private')->where('status', 'pending_review')
+            'pendingPosts' => $tab === 'posts' ? Post::query()->where('status', 'pending_review')
                 ->with('author:id,name')
                 ->select(['id', 'author_id', 'body', 'image_path', 'topic', 'visibility', 'created_at'])
                 ->latest('id')->paginate($perPage)->withQueryString()
@@ -115,11 +115,11 @@ final class PostModerationController extends Controller
     public function reviewPost(Request $request, Post $post, PostCheckMedia $media): RedirectResponse
     {
         $data = $request->validate(['decision' => ['required', Rule::in(['approve', 'reject'])]]);
-        abort_unless($post->visibility !== 'private' && $post->status === 'pending_review', 404);
+        abort_unless($post->status === 'pending_review', 404);
         $oldPath = $post->getRawOriginal('image_path');
         DB::transaction(function () use ($post, $data, $media): void {
             $locked = Post::query()->whereKey($post->id)->lockForUpdate()->firstOrFail();
-            abort_unless($locked->visibility !== 'private' && $locked->status === 'pending_review', 409);
+            abort_unless($locked->status === 'pending_review', 409);
             if ($data['decision'] === 'approve') $media->approve($locked);
             $locked->forceFill([
                 'status' => $data['decision'] === 'approve'
@@ -143,7 +143,7 @@ final class PostModerationController extends Controller
     /** Admin-only access to staged/approved review imagery. */
     public function reviewPostMedia(Post $post, PostCheckMedia $media): \Illuminate\Http\Response
     {
-        abort_unless($post->visibility !== 'private' && $post->status === 'pending_review' && $post->getRawOriginal('image_path'), 404);
+        abort_unless($post->status === 'pending_review' && $post->getRawOriginal('image_path'), 404);
         [$bytes, $mime] = $media->bytes($post);
         abort_unless(is_string($bytes) && is_string($mime), 404);
         return response($bytes, 200, [
@@ -159,7 +159,7 @@ final class PostModerationController extends Controller
         DB::transaction(function () use ($comment, $data): void {
             abort_if(config('community.engagement_write_gate'), 503, 'Community engagement is temporarily paused.', ['Retry-After' => '60']);
             EngagementStats::lockMember($comment->author_id);
-            abort_if(EngagementStats::lockPost($comment->post_id)->visibility === 'private', 404);
+            EngagementStats::lockPost($comment->post_id);
             $locked = EngagementStats::lockComment($comment);
             abort_if($locked->trashed(), 404);
             abort_unless($locked->check_status === 'pending_review', 404);
@@ -188,7 +188,7 @@ final class PostModerationController extends Controller
 
     public function reviewCommentMedia(Comment $comment): BinaryFileResponse
     {
-        abort_unless($comment->post()->where('visibility', '!=', 'private')->exists() && $comment->check_status === 'pending_review' && $comment->media_path, 404);
+        abort_unless($comment->check_status === 'pending_review' && $comment->media_path, 404);
         $name = basename($comment->media_path);
         abort_unless(preg_match('/\A[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)\z/iD', $name)
             && $comment->media_path === 'comment-media/'.$name, 404);
@@ -204,7 +204,7 @@ final class PostModerationController extends Controller
     public function reportMedia(int $report, PostCheckMedia $media): \Illuminate\Http\Response|BinaryFileResponse
     {
         $row = DB::table('post_reports')->where('id', $report)->first();
-        abort_unless($row && Post::withTrashed()->whereKey($row->post_id)->where('visibility', '!=', 'private')->exists(), 404);
+        abort_unless($row, 404);
         if ($row->comment_id) {
             $comment = Comment::withTrashed()->where('post_id', $row->post_id)->findOrFail($row->comment_id);
             $name = basename((string) $comment->media_path);

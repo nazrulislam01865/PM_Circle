@@ -116,6 +116,15 @@
     & .pm-resume-editor .pm-field label { font-weight: var(--pmw-weight-bold); }
     & .pm-resume-entry-editor { padding: var(--pmw-space-4); border-color: var(--resume-line); border-radius: var(--pmw-radius-card); }
     & .pm-resume-entry-editor > .pm-resume-builder-row > strong { color: var(--career-violet); font-weight: var(--pmw-weight-bold); }
+    & .pm-resume-entry-list { display: grid; gap: var(--s3); min-width: 0; }
+    /* One column grid and one control box for every field: inputs, the dropdown and the month pickers. */
+    & .pm-resume-editor .pm-resume-period-dates { column-gap: var(--s4); }
+    & .pm-resume-editor .pm-field .pm-dropdown-trigger { width: 100%; min-width: 0; height: var(--control-height); min-height: var(--control-height); padding: var(--s2); border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font: var(--regular) var(--text-ui)/var(--line-ui) var(--font-ui); }
+    & .pm-resume-editor .pm-field .pm-dropdown-trigger[data-placeholder] { color: var(--muted); }
+    & .pm-resume-editor .pm-field .pm-dropdown-trigger[aria-invalid="true"] { border-color: var(--red); }
+    & .pm-resume-editor :is(.pm-input, .pm-textarea, .pm-dropdown-trigger, input[type="checkbox"]):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+    & .career-editor-heading p.pm-resume-keys { color: var(--muted); font-size: var(--pmw-type-control); }
+    @media (hover: none) { & .career-editor-heading p.pm-resume-keys { display: none; } }
     & .pm-resume-editor .pm-resume-dropzone { border: var(--pmw-border-width) dashed var(--pmw-strong-border); background: var(--resume-soft); }
     & .pm-resume-editor-footer { border-radius: 0 0 var(--pmw-radius-card) var(--pmw-radius-card); }
 

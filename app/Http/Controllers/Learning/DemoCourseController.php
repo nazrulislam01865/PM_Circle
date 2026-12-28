@@ -101,6 +101,7 @@ final class DemoCourseController extends Controller
                 ...collect($record)->except('lessons')->all(),
                 'lessons' => collect($record['lessons'])->map(fn ($lesson) => [
                     'title' => $lesson['title'],
+                    'minutes' => $this->lessonMinutes($lesson),
                     'sectionTitle' => $lesson['section_title'] ?? null, 'topicTitle' => $lesson['topic_title'] ?? null,
                     'hasVideo' => ! empty($lesson['video_url']),
                     'hasPracticeScenario' => ! empty($lesson['practice_scenario']['question']) && ! empty($lesson['practice_scenario']['answer']),
@@ -145,15 +146,17 @@ final class DemoCourseController extends Controller
 
     public function enroll(Request $request, string $course, DemoCourseCatalog $catalog, CurrentMemberPlan $plans): RedirectResponse
     {
-        // Serialize admission with archive/delete for this slug; do not enroll against a stale read.
-        $inserted = DB::transaction(function () use ($request, $course, $plans) {
-            $record = \App\Models\LearningCourse::query()->where('slug', $course)->where('is_published', true)
-                ->sharedLock()->firstOrFail(['id', 'access_tier']);
-            abort_unless(MemberFeatureAccess::allowsCourse($plans->code($request->user()), $record->access_tier), 403);
-            return DB::table('learning_demo_course_enrollments')->insertOrIgnore([
-                'user_id' => $request->user()->id, 'course_slug' => $course, 'created_at' => now(), 'updated_at' => now(),
-            ]);
-        }, 3);
+        $accessTier = $catalog->accessTier($course);
+        abort_unless($accessTier, 404);
+
+        // Paid-labelled courses carry no separate charge for active Plus/Pro subscribers.
+        abort_unless(MemberFeatureAccess::allowsCourse($plans->code($request->user()), $accessTier), 403);
+        $inserted = DB::table('learning_demo_course_enrollments')->insertOrIgnore([
+            'user_id' => $request->user()->id,
+            'course_slug' => $course,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         if ($inserted && ActivityPreferences::topicEnabled($request->user()->account_preferences ?? [], 'learnNotify')) {
             $userId = $request->user()->id;
@@ -199,5 +202,14 @@ final class DemoCourseController extends Controller
             ->where('course_slug', $course)->delete();
 
         return back();
+    }
+
+    /** Reading time (estimated from the text when the author left it blank) plus video length. */
+    private function lessonMinutes(array $lesson): ?int
+    {
+        $words = count(preg_split('/\s+/u', trim((string) ($lesson['body'] ?? '')), -1, PREG_SPLIT_NO_EMPTY) ?: []);
+        $reading = (int) ($lesson['read_minutes'] ?? ($words ? max(1, (int) ceil($words / 200)) : 0));
+
+        return $reading + (int) ceil((int) ($lesson['video_seconds'] ?? 0) / 60) ?: null;
     }
 }

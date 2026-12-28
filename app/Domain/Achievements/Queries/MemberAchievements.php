@@ -34,10 +34,10 @@ final class MemberAchievements
                 ->selectRaw("id, 'certificates' AS metric, issued_at AS occurred_at, course_title AS title, 'Course certificate' AS kind, 'Issued · PMwaypoint course completion' AS detail, 0 AS seconds"),
             DB::table('pmp_exam_attempts')->where('user_id', $id)->where('status', 'completed')->whereNotNull('finished_at')
                 ->selectRaw("id, CASE WHEN mode = 'focused' THEN 'focused' ELSE 'exams' END AS metric, finished_at AS occurred_at, CASE WHEN mode = 'focused' THEN 'PMP focused practice' ELSE 'PMP mock exam' END AS title, 'Simulator' AS kind, 'Completed · ' || CAST(COALESCE(correct_count, 0) AS TEXT) || ' of ' || CAST(total_questions AS TEXT) || ' correct' AS detail, {$seconds} AS seconds"),
-            DB::table('posts')->where('author_id', $id)->where('visibility', '!=', 'private')->where('status', 'published')->whereNull('deleted_at')
+            DB::table('posts')->where('author_id', $id)->where('status', 'published')->where('visibility', '!=', 'only_me')->whereNull('deleted_at')
                 ->selectRaw("id, 'posts' AS metric, COALESCE(published_at, created_at) AS occurred_at, '' AS title, '' AS kind, '' AS detail, 0 AS seconds"),
             DB::table('comments as c')->join('posts as p', 'p.id', '=', 'c.post_id')->where('c.author_id', $id)
-                ->whereNull('c.deleted_at')->whereNull('p.deleted_at')->where('p.status', 'published')->where('p.visibility', '!=', 'private')
+                ->whereNull('c.deleted_at')->whereNull('p.deleted_at')->where('p.status', 'published')->where('p.visibility', '!=', 'only_me')
                 ->where(fn (Builder $q) => $q->whereNull('c.check_status')->orWhere('c.check_status', 'approved'))
                 ->selectRaw("c.id, 'replies' AS metric, COALESCE(c.checked_at, c.created_at) AS occurred_at, '' AS title, '' AS kind, '' AS detail, 0 AS seconds"),
             // Count one qualifying top-level response per challenge, not comments or questions.

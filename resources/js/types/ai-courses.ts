@@ -38,6 +38,16 @@ export interface AcsBrief {
     references: string[];
     constraints: string;
     visual: string;
+    tags: string[];
+}
+
+/** Course page text for the course library. `missing` lists the fields that are still blank. */
+export interface AcsCourseDetails {
+    overview: string;
+    note: string;
+    faq: { question: string; answer: string }[];
+    modules: { module: string; summary: string }[];
+    missing: string[];
 }
 
 export type AcsKnowledgeCheckKind = 'question' | 'scenario';
@@ -56,6 +66,10 @@ export interface AcsKnowledgeCheck {
     /** Letter(s) for choice types ("A", "A,C"), accepted answers (one per line), a number or a sample answer. */
     correctOption: string;
     explanation: string;
+    /** Why each available option is right or wrong. */
+    optionExplanations?: Partial<Record<'A' | 'B' | 'C' | 'D', string>>;
+    /** One-based reading block to read again after a wrong answer. */
+    revisitSectionOrder?: number;
 }
 
 export interface AcsGlossaryTerm {
@@ -85,6 +99,10 @@ export interface AcsLessonContent {
     glossary: AcsGlossaryTerm[];
     scenario: AcsQuestionAnswer | null;
     faq: AcsQuestionAnswer[];
+    /** Empty on older drafts. */
+    readingHeading?: string;
+    example?: string;
+    whenToApply?: string;
 }
 
 export interface AcsLesson {
@@ -104,7 +122,7 @@ export interface AcsJob {
     id: number;
     /** "AC-{id}" */
     label: string;
-    step: 'outline' | 'lessons';
+    step: 'outline' | 'lessons' | 'details';
     lessonId: number | null;
     /** Lesson being generated now while the job is queued or running; null otherwise. */
     currentLessonId: number | null;
@@ -120,6 +138,14 @@ export interface AcsJob {
     createdAt: string;
     /** Why a finished job did not complete; null while queued, running or completed. */
     reason: string | null;
+    /** Finished and total steps while the job is queued or running; null afterwards. */
+    progress: {
+        done: number;
+        total: number;
+        /** Seconds the current step has been running. */
+        elapsed: number;
+        current: string | null;
+    } | null;
     /** Course generation settings link, set only when the job is provider_paused. */
     setupHref: string | null;
 }
@@ -165,6 +191,10 @@ export interface AcsCourseCover {
     setupHref: string | null;
     previewUrl: string | null;
     generateUrl: string;
+    /** What the author asked the picture to show. */
+    prompt: string;
+    removeUrl: string;
+    canRemove: boolean;
     error: string | null;
     /** Opaque revision of the image a reviewer saw, not a storage path. */
     version: string | null;
@@ -177,6 +207,7 @@ export interface AcsDraft extends AcsDraftSummary {
     audience: string;
     blurb: string;
     brief: AcsBrief;
+    details: AcsCourseDetails;
     lessons: AcsLesson[];
     qa: AcsQa | null;
     latestJob: AcsJob | null;
@@ -270,6 +301,8 @@ export interface AcsFormOptions {
     languages: AcsOption[];
     tones: AcsOption[];
     visuals: AcsOption[];
+    /** Tags already used in the course library. */
+    tags?: AcsOption[];
     /** Contract round 2: active public question types from course master data. */
     questionTypes?: AcsOption[];
     /** Easy / Moderate / Hard. */
@@ -312,17 +345,7 @@ export interface AcsOverviewProps {
     links: AcsOverviewLinks;
 }
 
-export interface CatalogueRowActions {
-    archived: boolean; draftArchived: boolean; category: string | null; cover: string | null;
-    archive: string | null; restoreDraft: string | null; delete: string | null;
-    toggle: string | null; toggleLabel: string; reviews: string | null;
-}
-
 export interface AcsIndexProps {
-    search: string;
-    listPath: string;
-    pagination: { total: number; links: { url: string | null; label: string; active: boolean }[] };
-    rowActions: Record<string, CatalogueRowActions>;
     permissions: AcsPermissions;
     filter: string;
     drafts: AcsDraftSummary[];

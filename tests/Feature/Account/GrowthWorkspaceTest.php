@@ -54,6 +54,21 @@ final class GrowthWorkspaceTest extends TestCase
         $this->get('/dashboard?growth=activity')->assertOk()->assertInertia(fn ($page) => $page->where('workspace.locked', true)->missing('workspace.stream'));
     }
 
+    public function test_saved_content_also_lists_saved_courses_and_insights(): void
+    {
+        $me = $this->member();
+        $course = \Illuminate\Support\Facades\DB::table('learning_courses')->where('is_published', true)->whereNull('deleted_at')->value('slug');
+        $insight = \Illuminate\Support\Facades\DB::table('trend_articles')->where('status', 'published')->where('published_at', '<=', now())->first(['id', 'slug']);
+        $this->assertNotNull($course);
+        $this->assertNotNull($insight);
+        \Illuminate\Support\Facades\DB::table('learning_demo_course_saves')->insert(['user_id' => $me->id, 'course_slug' => $course, 'created_at' => now(), 'updated_at' => now()]);
+        \Illuminate\Support\Facades\DB::table('trend_bookmarks')->insert(['user_id' => $me->id, 'article_id' => $insight->id, 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->actingAs($me)->get('/dashboard?growth=saved&kind=course')->assertOk()->assertInertia(fn ($p) => $p->has('workspace.stream.items', 1)->where('workspace.stream.items.0.href', '/dashboard/learning/courses/'.$course));
+        $this->get('/dashboard?growth=saved&kind=insight')->assertOk()->assertInertia(fn ($p) => $p->has('workspace.stream.items', 1)->where('workspace.stream.items.0.href', '/insights/'.$insight->slug));
+        $this->get('/dashboard?growth=saved')->assertOk()->assertInertia(fn ($p) => $p->has('workspace.stream.items', 2));
+    }
+
     public function test_saved_content_removal_uses_the_original_stores_and_does_not_cross_accounts(): void
     {
         $me = $this->member();
@@ -74,6 +89,17 @@ final class GrowthWorkspaceTest extends TestCase
         $this->assertDatabaseMissing('newsletter_bookmarks', ['article_id' => $story, 'user_id' => $me->id]);
         $this->assertDatabaseMissing('post_saves', ['post_id' => $post, 'user_id' => $me->id]);
         $this->get('/dashboard?growth=saved')->assertOk()->assertInertia(fn ($p) => $p->where('workspace.stream.items', []));
+    }
+
+    public function test_calendar_holds_whole_months_and_marks_today(): void
+    {
+        $today = now('Asia/Dhaka');
+        $index = (int) now('Asia/Dhaka')->startOfMonth()->subMonths(5)->diffInDays(now('Asia/Dhaka')->startOfDay());
+        $this->actingAs($this->member())->get('/dashboard?growth=overview')->assertOk()->assertInertia(fn ($p) => $p
+            ->has('workspace.week', (int) now('Asia/Dhaka')->startOfMonth()->subMonths(5)->diffInDays(now('Asia/Dhaka')->startOfMonth()->addMonth()))
+            ->where('workspace.week.0.number', 1)
+            ->where('workspace.week.'.$index.'.today', true)
+            ->where('workspace.week.'.$index.'.date', $today->toDateString()));
     }
 
     public function test_owner_habits_persist_idempotently_and_cannot_modify_others(): void

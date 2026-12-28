@@ -35,37 +35,13 @@ final class CourseAnalyticsQuery
     /** @return list<array{value: string, label: string}> */
     public function options(): array
     {
-        $builtIn = LearningCourse::query()->where(fn ($q) => $q->where('is_published', true)->orWhereNotNull('archived_at'))->whereNotIn('id', self::moduleCourseIds())
+        $builtIn = LearningCourse::query()->where('is_published', true)->whereNotIn('id', self::moduleCourseIds())
             ->orderBy('title')->get(['id', 'title'])
             ->map(fn (LearningCourse $course): array => ['value' => 'course:'.$course->id, 'label' => $course->title]);
         $releases = AiCourseRelease::query()->orderByDesc('id')->get(['id', 'title', 'revision', 'archived_at'])
             ->map(fn (AiCourseRelease $release): array => ['value' => 'release:'.$release->id, 'label' => $release->title.' · v'.$release->revision.($release->archived_at ? ' (Archived)' : '')]);
 
         return [...$builtIn->all(), ...$releases->all()];
-    }
-
-    /** All-time catalogue counts for this page only; do not load individual learner histories. */
-    public function catalogueRollups(Collection $courses): array
-    {
-        if ($courses->isEmpty()) return [];
-        $ids = $courses->pluck('id')->all();
-        $views = DB::table('learning_course_views')->whereIntegerInRaw('course_id', $ids)->groupBy('course_id')
-            ->selectRaw('course_id, COUNT(*) as total')->pluck('total', 'course_id');
-        $enrolled = DB::table('learning_demo_course_enrollments')->whereIn('course_slug', $courses->pluck('slug'))->groupBy('course_slug')
-            ->selectRaw('course_slug, COUNT(*) as total')->pluck('total', 'course_slug');
-        $completed = DB::table('learning_course_completions')->whereIntegerInRaw('course_id', $ids)->groupBy('course_id')
-            ->selectRaw('course_id, COUNT(*) as total')->pluck('total', 'course_id');
-        $progressing = DB::table('learning_course_lesson_progress as p')->whereIntegerInRaw('p.course_id', $ids)
-            ->whereNotNull('p.completed_at')->whereNotExists(fn ($q) => $q->selectRaw('1')->from('learning_course_completions as c')
-                ->whereColumn('c.course_id','p.course_id')->whereColumn('c.user_id','p.user_id'))
-            ->groupBy('p.course_id')->selectRaw('p.course_id, COUNT(DISTINCT p.user_id) as total')->pluck('total', 'course_id');
-        $ratings = DB::table('learning_course_reviews')->whereIntegerInRaw('course_id', $ids)->groupBy('course_id')
-            ->selectRaw('course_id, AVG(rating) as average, COUNT(*) as total')->get()->keyBy('course_id');
-        return $courses->mapWithKeys(fn ($course) => [$course->id => ['viewed' => (int) $views->get($course->id, 0),
-            'enrolled' => (int) $enrolled->get($course->slug, 0), 'progressing' => (int) $progressing->get($course->id, 0),
-            'completed' => (int) $completed->get($course->id, 0),
-            'ratingAverage' => isset($ratings[$course->id]) ? round((float) $ratings[$course->id]->average, 1) : null,
-            'ratingCount' => (int) ($ratings[$course->id]->total ?? 0)]])->all();
     }
 
     /**

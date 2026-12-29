@@ -9,10 +9,13 @@ use App\Domain\AI\Services\EditorialCoverFingerprint;
 use App\Domain\AI\Services\EditorialImageConnection;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\AI\Support\AiHttp;
+use App\Domain\Learning\AiCourses\CourseCoverAsset;
+use App\Domain\Learning\AiCourses\CourseCoverHistory;
 use App\Domain\Learning\AiCourses\CourseCoverPrompt;
 use App\Domain\Learning\AiCourses\CourseCoverSettings;
 use App\Domain\Learning\AiCourses\CourseCoverWorkflow;
 use App\Domain\Learning\AiCourses\CourseStage;
+use App\Models\AiCourseCoverImage;
 use App\Models\AiCourseDraft;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -42,7 +45,6 @@ final class GenerateCourseCover implements ShouldQueue
         $id = null;
         $sent = $settled = false;
         $newPath = null;
-        $oldPath = null;
         $runtime = new AiRuntimeSettings;
         $slot = EditorialImageConnection::SLOT;
         $feature = AiFeatureCatalog::COURSE_OUTLINE;
@@ -64,7 +66,14 @@ final class GenerateCourseCover implements ShouldQueue
             $key = $runtime->credential($slot);
             $account = $runtime->credentialAccounting($slot);
             if (! $key || ! $account) throw new AiFailure('IMAGE_PROVIDER_NOT_CONFIGURED');
-            [$endpoint, $payload] = EditorialImageConnection::request($model, CourseCoverPrompt::build($facts, $config['guidance'], $size), $size);
+            $record = CourseCoverHistory::available() ? AiCourseCoverImage::query()->where('attempt', $this->attempt)->first() : null;
+            if ($record?->change_request !== null) {
+                $source = CourseCoverAsset::bytesAt($draft, CourseCoverHistory::path($this->draftId, (string) $record->source_attempt));
+                if ($source === null) throw new AiFailure('COURSE_COVER_OUTDATED');
+                [$endpoint, $payload] = EditorialImageConnection::request($model, CourseCoverPrompt::edit($draft, $record->change_request, $facts['cover_direction'] ?? '', $size), $size, [$source], true);
+            } else {
+                [$endpoint, $payload] = EditorialImageConnection::request($model, CourseCoverPrompt::build($facts, $config['guidance'], $size), $size);
+            }
             $id = DB::transaction(function () use ($meter, $feature, $model, $price, $estimate, $account) {
                 $locked = $this->current()->where('cover_status', 'running')->lockForUpdate()->first();
                 if (! $locked || in_array($locked->stage, ['approved', 'published', 'archived'], true)
@@ -96,13 +105,15 @@ final class GenerateCourseCover implements ShouldQueue
             if ($error !== null) throw new AiFailure($error);
             $newPath = 'course-covers/drafts/'.$this->draftId.'/'.$this->attempt.'.webp';
             if (! Storage::disk('local')->put($newPath, $bytes, 'private')) throw new AiFailure('IMAGE_STORAGE_FAILED');
-            $oldPath = DB::transaction(function () use ($newPath, $hash): ?string {
+            DB::transaction(function () use ($newPath, $hash, $id): void {
                 $locked = $this->current()->where('cover_status', 'running')->lockForUpdate()->first();
                 if (! $locked || in_array($locked->stage, ['approved', 'published', 'archived'], true)
                     || ! hash_equals($hash, CourseCoverWorkflow::fingerprint($locked))) throw new AiFailure('COURSE_COVER_OUTDATED');
-                $old = $locked->cover_image_path;
                 $locked->forceFill(['cover_image_path' => $newPath, 'cover_status' => 'ready', 'cover_error_code' => null])->save();
-                return CourseCoverWorkflow::ownsPath($locked, $old) ? $old : null;
+                // The replaced file stays, so a person can go back to it.
+                if (CourseCoverHistory::available()) {
+                    AiCourseCoverImage::query()->where('attempt', $this->attempt)->update(['ready_at' => now(), 'request_id' => $id]);
+                }
             }, 3);
             $newPath = null; // committed; never remove the active file.
         } catch (Throwable $error) {
@@ -116,7 +127,6 @@ final class GenerateCourseCover implements ShouldQueue
             $runtime->clearCredentialSelection($slot);
             if ($newPath) Storage::disk('local')->delete($newPath);
         }
-        if ($oldPath) Storage::disk('local')->delete($oldPath);
     }
 
     public function failed(?Throwable $error): void

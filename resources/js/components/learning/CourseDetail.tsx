@@ -100,6 +100,9 @@ export function CourseDetailHero({ course, isMember, saved, saving, onSave, save
     </header>;
 }
 
+/** The page prints this heading itself, so the same one at the start of the written text is left out. */
+const withoutOwnHeading = (text: string) => text.replace(/^\s*(?:#{1,6}\s*|\*\*)?about (?:this|the) course(?:\*\*)?:?[ \t]*(?:\r?\n)+/i, '');
+
 /** A course with no goals, notes or longer description gets no empty box. */
 export const hasOverview = (course: DemoCourseDetailData) => !!(course.objectives?.length || course.presentation?.tags?.length || course.topicTags?.length
     || [course.presentation?.audience, course.presentation?.language, course.presentation?.course_note].some(value => value?.trim())
@@ -112,7 +115,7 @@ export function CourseDetailOverview({ course }: { course: DemoCourseDetailData 
     if (!hasOverview(course)) return null;
     return <DetailSection id="overview" ownTitle={goals.length > 0} title={goals.length ? copy?.outcomes_title ?? 'What you’ll learn' : 'About this course'} className="pm-course-detail-about">
         {goals.length > 0 && <ul className="co-learn-list">{goals.map((goal, index) => <li key={index}><Check size={18} aria-hidden="true"/><span>{goal}</span></li>)}</ul>}
-        {(course.overview || course.summary).trim() !== course.summary.trim() && <div className="pm-course-detail-information">{goals.length > 0 && <h3>About this course</h3>}<div className="pm-course-detail-full-description"><LessonFormattedText text={course.overview || course.summary}/></div></div>}
+        {(course.overview || course.summary).trim() !== course.summary.trim() && <div className="pm-course-detail-information">{goals.length > 0 && <h3>About this course</h3>}<div className="pm-course-detail-full-description"><LessonFormattedText text={withoutOwnHeading(course.overview || course.summary)}/></div></div>}
         {([
             ['Who it’s for', course.presentation?.audience],
             ['Course language', course.presentation?.language],

@@ -213,6 +213,9 @@ final class CourseReviewWorkflow
                     DB::table('ai_course_lesson_pictures')->where('draft_id', $draftId)->delete();
                 }
                 $draft->forceDelete();
+                if (CourseCoverHistory::available()) {
+                    DB::table('ai_course_cover_images')->where('draft_id', $draftId)->delete();
+                }
                 // Remove the generated media and cover files this draft owned.
                 DB::afterCommit(function () use ($draftId): void {
                     Storage::disk('local')->deleteDirectory(LessonPictures::directory($draftId));

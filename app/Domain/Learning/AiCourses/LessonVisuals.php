@@ -127,8 +127,9 @@ final class LessonVisuals
                 return;
             }
             $content = $lesson->content;
+            $back = $action === 'reject' ? self::suggestions($lesson, array_intersect_key($visuals, array_flip($ids))) : [];
             foreach ($content['blocks'] as $index => $block) {
-                $text = self::without((string) $block['text'], $ids);
+                $text = self::without((string) $block['text'], $ids, $back);
                 if ($text === '' && trim((string) $block['text']) !== '') {
                     $fail('This visual is the only content of its section. Edit or remove that section in the lesson instead.');
                 }
@@ -144,14 +145,45 @@ final class LessonVisuals
         }, 3);
     }
 
-    /** @param list<string> $ids */
-    private static function without(string $text, array $ids): string
+    /**
+     * A rejected AI picture leaves its suggestion behind: learners never see that, and the author can make it again or
+     * go back to an earlier version in the same place.
+     *
+     * @return array<string, string> suggestion line by visual id
+     */
+    private static function suggestions(AiCourseLesson $lesson, array $visuals): array
+    {
+        if (! LessonPictures::available() || ! Schema::hasColumn('ai_course_lesson_pictures', 'slot')) {
+            return [];
+        }
+        $rows = AiCourseLessonPicture::query()->where('lesson_id', $lesson->id)->whereNotNull('slot')->orderBy('id')->get();
+        $lines = [];
+        foreach ($visuals as $id => $visual) {
+            $row = $visual['kind'] === 'image' ? $rows->firstWhere('filename', $visual['target']) : null;
+            if ($row !== null) {
+                $first = $rows->firstWhere('slot', $row->slot);
+                $lines[$id] = '[picture] '.(preg_match('/^'.LessonPictures::FILENAME.'$/D', $first->target) ? $first->description : $first->target);
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @param  array<string, string>  $back  what takes the place of a visual, by its id
+     */
+    private static function without(string $text, array $ids, array $back = []): string
     {
         $changed = false;
         $keep = [];
         foreach (self::split($text) as [$kind, $source]) {
             if ($kind === 'text') {
-                $next = preg_replace_callback(self::TOKEN, fn (array $image): string => in_array(self::id('image', basename($image[1])), $ids, true) ? '' : $image[0], $source) ?? $source;
+                $next = preg_replace_callback(self::TOKEN, function (array $image) use ($ids, $back): string {
+                    $id = self::id('image', basename($image[1]));
+
+                    return ! in_array($id, $ids, true) ? $image[0] : (isset($back[$id]) ? "\n\n{$back[$id]}\n\n" : '');
+                }, $source) ?? $source;
                 $changed = $changed || $next !== $source;
                 $keep[] = $next;
             } elseif (in_array(self::id($kind, $kind === 'picture' ? trim(mb_substr($source, 10)) : $source), $ids, true)) {

@@ -38,10 +38,27 @@ final class AiCourseMediaController extends Controller
 
     public function generate(Request $request, AiCourseDraft $draft, AiCourseLesson $lesson, LessonPictures $pictures): RedirectResponse
     {
-        $data = $request->validate(['target' => ['required', 'string', 'max:400'], 'description' => ['nullable', 'string', 'max:300']],
-            ['description.max' => 'Keep the picture description within 300 characters.']);
-        $pictures->queue($draft, $lesson, $request->user(), $data['target'], (string) ($data['description'] ?? ''));
+        $data = $request->validate(['target' => ['required', 'string', 'max:400'], 'description' => ['nullable', 'string', 'max:300'], 'change' => ['nullable', 'string', 'max:500']],
+            ['description.max' => 'Keep the picture description within 300 characters.', 'change.max' => 'Describe the change within 500 characters.']);
+        $pictures->queue($draft, $lesson, $request->user(), $data['target'], (string) ($data['description'] ?? ''), (string) ($data['change'] ?? ''));
 
         return back();
+    }
+
+    public function restore(Request $request, AiCourseDraft $draft, AiCourseLesson $lesson, LessonPictures $pictures): RedirectResponse
+    {
+        $data = $request->validate(['target' => ['required', 'string', 'max:400'], 'version' => ['required', 'string', 'regex:/^'.LessonPictures::FILENAME.'$/D']]);
+        $pictures->restore($draft, $lesson, $request->user(), $data['target'], $data['version']);
+
+        return back()->with('status', 'Earlier picture restored.');
+    }
+
+    /** Make the pictures that are still missing, or remake the ones that do not follow the cover in use. */
+    public function generateAll(Request $request, AiCourseDraft $draft, LessonPictures $pictures): RedirectResponse
+    {
+        $data = $request->validate(['mode' => ['required', 'in:missing,match']]);
+        $count = $pictures->queueAll($draft, $request->user(), $data['mode'] === 'match');
+
+        return back()->with('status', $count === 0 ? 'No pictures needed this.' : ($count === 1 ? '1 picture requested.' : "{$count} pictures requested."));
     }
 }

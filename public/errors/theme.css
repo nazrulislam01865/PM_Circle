@@ -190,3 +190,11 @@ body:has(> .pm-error-screen) { margin: 0; }
 }
 @media (max-width: 28rem) { .pm-error-button { flex-basis: 100%; } }
 @media (max-width: 23rem) { .pm-error-screen { padding: var(--s2); } .pm-error-card { padding: var(--s4); } }
+/* Logo colours. The error document loads on its own, so these are literal values. */
+.pm-error-screen {
+    --pm-guide-ink: #211d35; --pm-guide-blue: #5236d4; --pm-guide-blue-hover: #4024b8; --pm-guide-focus: #5236d4;
+    --pm-guide-soft: #f8f7fc; --pm-guide-pale: #f0edfc; --pm-guide-line: #eae7f1;
+    --pm-error-paper: #fbfaff; --pm-error-wash: #f0edfc; --pm-error-code-ink: #3c2a9e; --pm-error-code-bg: #d9f8ef;
+    --pm-error-button-line: #c9c1ee; --pm-error-action-top: #5f43dc;
+}
+.pm-error-art { filter: hue-rotate(38deg); }

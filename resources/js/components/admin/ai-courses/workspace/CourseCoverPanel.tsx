@@ -5,10 +5,14 @@ import { router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import { AcsConfirmDialog } from '../AcsConfirmDialog';
 import { AcsTextarea } from '../AcsField';
-import { AcsActions, AcsButton, AcsCard, AcsLink, AcsState } from '../AcsPrimitives';
-import { acsPaths } from '../routes';
+import { AcsActions, AcsButton, AcsCard, AcsLink, AcsState, AcsTag } from '../AcsPrimitives';
+import { acsPaths, acsUrl } from '../routes';
+import { ImageChange, ImageVersions } from './ImageTools';
 import { coverAction, coverPending, coverReady } from './cover-state';
 import { stay } from './types';
+
+/** The author may decide on the cover even while image generation is switched off. */
+const offeredTo = (cover: AcsCourseCover) => !!cover.canDecide;
 
 export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen, planBlocker, onPreview }: {
     cover: AcsCourseCover;
@@ -40,7 +44,8 @@ export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen
     const replacing = action === 'regenerate';
     const blocked = action ? null : !cover.enabled ? 'Cover generation is switched off. Set up the image connection in AI settings, then come back here.'
         : planBlocker ? `${planBlocker} The cover is made from your lesson plan.` : 'You do not have permission to generate a cover for this course.';
-    const send = (direction: string) => {
+    const inUse = cover.versions?.find((version) => version.current);
+    const send = (direction: string, change?: string, done?: () => void) => {
         if (!action || sending.current) return;
         sending.current = true;
         setBusy(true);
@@ -48,10 +53,11 @@ export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen
         setRequestError('');
         router.post(applicationUrl(cover.generateUrl), {
             regenerate: action === 'regenerate',
-            prompt: direction,
+            ...(change ? { change } : { prompt: direction }),
             ...(action === 'regenerate' && cover.version ? { cover_version: cover.version } : {}),
         }, {
             ...stay,
+            onSuccess: () => done?.(),
             onError: (errors) => setRequestError(String(errors.cover ?? errors.prompt ?? Object.values(errors)[0] ?? 'Could not queue the cover.')),
             onFinish: () => { sending.current = false; setBusy(false); },
         });
@@ -69,10 +75,29 @@ export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen
         });
     };
 
+    const decide = (choice: 'approve' | 'restore', image: string) => {
+        if (sending.current) return;
+        sending.current = true;
+        setBusy(true);
+        setRequestError('');
+        router.post(acsUrl.coverDecision(draftId), { action: choice, image }, {
+            ...stay,
+            onError: (errors) => setRequestError(String(errors.cover ?? Object.values(errors)[0] ?? 'Could not save your decision.')),
+            onFinish: () => { sending.current = false; setBusy(false); },
+        });
+    };
+
     const request = (direction: string) => replacing ? setConfirm(direction) : send(direction);
 
     return (
-        <AcsCard title="Course cover (optional)">
+        <AcsCard title={cover.required ? 'Course cover' : 'Course cover (optional)'}>
+            {preview && inUse && !locked && (
+                <div className="pm-acs-visual-tools pm-acs-cover-decision">
+                    <AcsTag tone={cover.approved ? 'green' : 'ink'}>{cover.approved ? 'Approved' : 'Check this'}</AcsTag>
+                    {cover.canRemove && <AcsButton disabled={busy} onClick={remove}>Reject</AcsButton>}
+                    {!cover.approved && offeredTo(cover) && <AcsButton variant="primary" disabled={busy} onClick={() => decide('approve', inUse.id)}>Approve</AcsButton>}
+                </div>
+            )}
             {preview && (
                 failedPreview === preview ? (
                     <AcsState tone="warning" role="status">
@@ -96,23 +121,12 @@ export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen
                 ) : cover.status === 'stale' ? (
                     <AcsState tone="warning">The course brief or outline changed. Generate a new cover that matches this version.</AcsState>
                 ) : preview ? (
-                    <p className="pm-acs-small">Check that the image represents this course before approving it.</p>
+                    <p className="pm-acs-small">{cover.approved ? 'Lesson pictures follow the style, setting and characters of this cover.'
+                        : 'Approve it when it fits the course. Lesson pictures are then made with the same style, setting and characters.'}</p>
                 ) : (
                     <p>{cover.required ? 'Your automatic cover is made when the lesson plan is ready.' : 'No cover yet. Generate one, or publish without a cover.'}</p>
                 )}
             </div>
-            {!coverPending(cover) && <GenerationUsage usage={cover.spend} />}
-            {!!cover.usage?.length && (
-                <div className="pm-acs-small pm-acs-cover-usage">
-                    <strong>Tokens and cost per image</strong>
-                    <ul>{cover.usage.map((row, index) => (
-                        <li key={row.id}>
-                            <span>{`#${cover.usage!.length - index}`} · {new Date(row.at).toLocaleString()}{!row.completed && (coverPending(cover) && index === 0 ? ' · in progress' : ' · not completed')}</span>
-                            <span>{`${(row.inputTokens + row.outputTokens).toLocaleString()} tokens · ${money(row.cost)}`}<small>{` (input ${row.inputTokens.toLocaleString()} · output ${row.outputTokens.toLocaleString()})`}</small></span>
-                        </li>
-                    ))}</ul>
-                </div>
-            )}
             {cover.enabled && cover.status === 'failed' && cover.setupHref && <p><AcsLink href={cover.setupHref}>Check Course AI Setup</AcsLink></p>}
             {locked && !coverPending(cover) && !preview && (
                 <p className="pm-acs-small">
@@ -122,7 +136,11 @@ export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen
                 </p>
             )}
             {requestError && <AcsState tone="warning" role="alert">{requestError}</AcsState>}
+            {!coverPending(cover) && !!cover.versions?.length && (
+                <ImageVersions versions={cover.versions} label="the cover" busy={busy} canUse={!locked && offeredTo(cover) && cover.status !== 'unknown'} onUse={(version) => decide('restore', version.id)} />
+            )}
             {offered && (
+                <ImageChange name="cover" canEdit={!!preview && !!inUse && !!action} busy={busy} onEdit={(change, done) => send('', change, done)}>
                 <div className="pm-acs-form pm-acs-stack">
                     <AcsTextarea label="Describe the cover you want (optional)" name="coverPrompt" maxLength={4000} value={prompt} disabled={busy}
                         placeholder="E.g. A small team around a warehouse map, flat illustration, calm blue tones"
@@ -131,7 +149,14 @@ export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen
                             try { window.sessionStorage.setItem(promptKey, event.target.value); } catch { /* not remembered */ }
                         }} />
                     <p className="pm-acs-small">Type a description and click Generate from prompt, or click Auto generate to let AI choose.</p>
+                    <AcsActions>
+                        <AcsButton disabled={busy || !action} onClick={() => request('')}>{replacing ? 'Auto regenerate' : 'Auto generate'}</AcsButton>
+                        <AcsButton variant="primary" disabled={busy || !action || !prompt.trim()} onClick={() => request(prompt.trim())}>
+                            {busy ? 'Requesting cover…' : replacing ? 'Regenerate from prompt' : 'Generate from prompt'}
+                        </AcsButton>
+                    </AcsActions>
                 </div>
+                </ImageChange>
             )}
             {offered && blocked && (
                 <AcsState tone="warning" role="status">
@@ -139,20 +164,26 @@ export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen
                     {!cover.enabled && (cover.setupHref ? <AcsLink href={cover.setupHref}>Open AI settings</AcsLink> : 'Ask an administrator to set it up.')}
                 </AcsState>
             )}
-            {(offered || cover.canRemove) && (
+            {cover.canRemove && !(preview && inUse) && (
                 <AcsActions>
-                    {cover.canRemove && <AcsButton disabled={busy} onClick={remove}>{preview ? 'Remove cover' : 'Continue without a cover'}</AcsButton>}
-                    {offered && <AcsButton disabled={busy || !action} onClick={() => request('')}>
-                        {replacing ? 'Auto regenerate' : 'Auto generate'}
-                    </AcsButton>}
-                    {offered && <AcsButton variant="primary" disabled={busy || !action || !prompt.trim()} onClick={() => request(prompt.trim())}>
-                        {busy ? 'Requesting cover…' : replacing ? 'Regenerate from prompt' : 'Generate from prompt'}
-                    </AcsButton>}
+                    <AcsButton disabled={busy} onClick={remove}>{preview ? 'Remove cover' : 'Continue without a cover'}</AcsButton>
                 </AcsActions>
+            )}
+            {!coverPending(cover) && <GenerationUsage usage={cover.spend} />}
+            {!!cover.usage?.length && (
+                <details className="pm-acs-small pm-acs-cover-usage">
+                    <summary>Tokens and cost per image</summary>
+                    <ul>{cover.usage.map((row, index) => (
+                        <li key={row.id}>
+                            <span>{`#${cover.usage!.length - index}`} · {new Date(row.at).toLocaleString()}{!row.completed && (coverPending(cover) && index === 0 ? ' · in progress' : ' · not completed')}</span>
+                            <span>{`${(row.inputTokens + row.outputTokens).toLocaleString()} tokens · ${money(row.cost)}`}<small>{` (input ${row.inputTokens.toLocaleString()} · output ${row.outputTokens.toLocaleString()})`}</small></span>
+                        </li>
+                    ))}</ul>
+                </details>
             )}
             <AcsConfirmDialog open={confirm !== null && !!action} title="Request a new course cover?" confirmLabel="Generate new cover"
                 busy={busy} onConfirm={() => send(confirm ?? '')} onClose={() => setConfirm(null)}>
-                <p>This sends a new image request using the course cover budget. The course text and published versions are unchanged.</p>
+                <p>This sends a new image request using the course cover budget. The current cover is kept, so you can go back to it.</p>
             </AcsConfirmDialog>
         </AcsCard>
     );

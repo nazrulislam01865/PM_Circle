@@ -20,12 +20,12 @@ final class UpdateSiteBrandingRequest extends FormRequest
      */
     public function rules(): array
     {
-        $artworkRules = fn (string $field): array => ['nullable', Rule::prohibitedIf($this->boolean('reset_'.$field)), 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048', 'dimensions:min_width=32,min_height=32,max_width=4096,max_height=4096'];
+        $artworkRules = fn (string $field): array => ['nullable', Rule::prohibitedIf($this->boolean('reset_'.$field)), 'image', 'mimes:png,jpg,jpeg,webp', 'max:5120', 'dimensions:min_width=32,min_height=32,max_width=4096,max_height=4096'];
 
         // Logos accept scalable SVG (sanitized on store) or a raster image up to 4096 px per side.
         $logoRules = fn (string $field): array => SvgAsset::isSvg($this->file($field))
-            ? $this->svgRules($field, 2048)
-            : ['nullable', Rule::prohibitedIf($this->boolean('reset_'.$field)), 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048', 'dimensions:min_width=32,min_height=32,max_width=4096,max_height=4096'];
+            ? $this->svgRules($field, 5120)
+            : ['nullable', Rule::prohibitedIf($this->boolean('reset_'.$field)), 'image', 'mimes:png,jpg,jpeg,webp', 'max:5120', 'dimensions:min_width=32,min_height=32,max_width=4096,max_height=4096'];
 
         return [
             'login_artwork' => $artworkRules('login_artwork'),

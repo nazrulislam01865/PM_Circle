@@ -13,7 +13,7 @@ test('course summary and about the course are independently editable in the shar
 });
 test('catalog uses only summary and the details section preserves full overview paragraphs', () => {
     assert.match(read('resources/js/components/learning/CatalogCourseTile.tsx'), /<p>\{course\.summary\}<\/p>/);
-    assert.match(read('resources/js/components/learning/CourseDetail.tsx'), /className="pm-course-detail-full-description"><LessonFormattedText text=\{course\.overview \|\| course\.summary\}/);
+    assert.match(read('resources/js/components/learning/CourseDetail.tsx'), /className="pm-course-detail-full-description"><LessonFormattedText text=\{withoutOwnHeading\(course\.overview \|\| course\.summary\)\}/);
     assert.match(read('resources/css/pm-learning-course-detail.css'), /\.pm-course-detail-full-description \{ white-space: pre-wrap; overflow-wrap: anywhere; \}/);
     assert.match(read('resources/css/pm-learning-public.css'), /-webkit-line-clamp: 4/);
 });

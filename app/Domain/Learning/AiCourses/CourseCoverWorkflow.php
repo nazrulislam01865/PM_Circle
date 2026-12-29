@@ -3,6 +3,7 @@
 namespace App\Domain\Learning\AiCourses;
 
 use App\Domain\Learning\AiCourses\Jobs\GenerateCourseCover;
+use App\Models\AiCourseCoverImage;
 use App\Models\AiCourseDraft;
 use App\Models\AiCourseSettings;
 use App\Models\User;
@@ -51,10 +52,10 @@ final class CourseCoverWorkflow
         }
     }
 
-    public function queue(AiCourseDraft $draft, User $actor, bool $regenerate = false, ?string $expectedVersion = null, ?string $direction = null): void
+    public function queue(AiCourseDraft $draft, User $actor, bool $regenerate = false, ?string $expectedVersion = null, ?string $direction = null, ?string $change = null): void
     {
         abort_unless(CourseAccess::canEdit($actor, $draft), 403);
-        $this->admit($draft, $regenerate, false, $expectedVersion, $direction);
+        $this->admit($draft, $regenerate, false, $expectedVersion, $direction, trim((string) $change) !== '' ? trim((string) $change) : null);
     }
 
     /** Continue without a cover: the course can be approved and published, and a cover can still be made later. */
@@ -77,9 +78,9 @@ final class CourseCoverWorkflow
         }, 3);
     }
 
-    private function admit(AiCourseDraft $draft, bool $regenerate, bool $automatic, ?string $expectedVersion = null, ?string $direction = null): void
+    private function admit(AiCourseDraft $draft, bool $regenerate, bool $automatic, ?string $expectedVersion = null, ?string $direction = null, ?string $change = null): void
     {
-        DB::transaction(function () use ($draft, $regenerate, $automatic, $expectedVersion, $direction): void {
+        DB::transaction(function () use ($draft, $regenerate, $automatic, $expectedVersion, $direction, $change): void {
             $locked = AiCourseDraft::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
             $state = self::state($locked);
             if ($automatic && ($state !== 'missing' || in_array($locked->stage, ['approved', 'published', 'archived'], true))) return;
@@ -101,10 +102,17 @@ final class CourseCoverWorkflow
             if (! AiCourseSettings::current()->cover_enabled) {
                 throw ValidationException::withMessages(['cover' => 'Enable and configure course cover generation in Course AI setup first.']);
             }
-            if ($direction !== null) {
+            if ($change !== null && ($state !== 'ready' || ! CourseCoverHistory::available())) {
+                throw ValidationException::withMessages(['cover' => $state !== 'ready' ? 'There is no current cover to edit. Generate one first.' : 'Run the latest database update before editing a cover.']);
+            }
+            if ($direction !== null && $change === null) {
                 $locked->forceFill(['brief' => [...($locked->brief ?? []), 'cover_prompt' => trim($direction)]]);
             }
             $attempt = (string) Str::uuid();
+            if (CourseCoverHistory::available()) {
+                AiCourseCoverImage::query()->create(['draft_id' => $locked->id, 'attempt' => $attempt, 'prompt' => $locked->brief['cover_prompt'] ?? null,
+                    'change_request' => $change, 'source_attempt' => $change !== null ? CourseCoverHistory::key($locked) : null]);
+            }
             $locked->forceFill(['cover_required' => true, 'cover_status' => 'queued', 'cover_source_hash' => self::fingerprint($locked),
                 'cover_error_code' => null, 'cover_request_id' => null, 'cover_attempt' => $attempt])->save();
             DB::afterCommit(function () use ($locked, $attempt): void {

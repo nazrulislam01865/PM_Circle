@@ -47,27 +47,41 @@ final class LessonPictures
     {
         $text = implode("\n", array_column($lesson->content['blocks'] ?? [], 'text'));
         preg_match_all(CourseRichFigures::PICTURE, $text, $found);
-        $rows = self::available() ? AiCourseLessonPicture::query()->where('lesson_id', $lesson->id)->orderByDesc('id')->limit(50)->get() : new Collection;
+        $rows = self::available() ? AiCourseLessonPicture::query()->where('lesson_id', $lesson->id)->orderByDesc('id')->limit(200)->get() : new Collection;
+        $style = $rows->isEmpty() ? null : self::styleKey($lesson);
         $usage = GenerationUsage::forRequests($rows->pluck('request_id'));
         $out = [];
         foreach (array_unique($found[1]) as $target) {
-            $out[] = self::entry($lesson, $target, $target, null, $rows->firstWhere('target', $target), $usage);
+            $out[] = self::entry($lesson, $target, $target, null, $rows->firstWhere('target', $target), $usage, $rows, $style);
         }
         foreach ($rows->where('status', 'ready') as $row) {
             if ($row->filename !== null && str_contains($text, $row->filename)) {
-                $out[] = self::entry($lesson, $row->filename, $row->description, $row, $rows->firstWhere('target', $row->filename) ?? $row, $usage);
+                $out[] = self::entry($lesson, $row->filename, $row->description, $row, $rows->firstWhere('target', $row->filename) ?? $row, $usage, $rows, $style);
             }
         }
 
         return $out;
     }
 
-    private static function entry(AiCourseLesson $lesson, string $target, string $description, ?AiCourseLessonPicture $saved, ?AiCourseLessonPicture $last, array $usage): array
+    private static function entry(AiCourseLesson $lesson, string $target, string $description, ?AiCourseLessonPicture $saved, ?AiCourseLessonPicture $last, array $usage, Collection $rows, ?string $style): array
     {
         $status = $last === null ? 'suggested' : self::state($last);
+        $versions = self::versions($rows, $saved ?? $last);
+        // A made picture whose place shows the suggestion again was taken out by a person.
+        if ($saved === null && $status === 'ready') {
+            $status = 'rejected';
+            $description = $versions !== [] ? $versions[0]->description : $description;
+        }
+        $number = count($versions);
 
         return [
-            'target' => $target, 'description' => $last !== null && $status !== 'ready' ? $last->description : $description, 'status' => $status,
+            'target' => $target, 'description' => $last !== null && ! in_array($status, ['ready', 'rejected'], true) ? $last->description : $description, 'status' => $status,
+            'versions' => array_map(function (AiCourseLessonPicture $row) use ($lesson, $saved, &$number): array {
+                return ['id' => (string) $row->filename, 'number' => $number--, 'current' => $saved !== null && $row->filename === $saved->filename, 'at' => (string) $row->created_at?->toIso8601String(),
+                    'description' => $row->description, 'change' => $row->change_request, 'url' => self::url((int) $lesson->draft_id, (string) $row->filename)];
+            }, $versions),
+            // Only the cover decides this: a picture made before it, or from an earlier cover, looks like a different set.
+            'matchesCover' => $saved === null || $style === null || $saved->style_key === $style,
             'previewUrl' => $saved ? self::url((int) $lesson->draft_id, (string) $saved->filename) : null,
             // The request being made now, otherwise the one behind the picture on screen.
             'usage' => $usage[in_array($status, ['queued', 'running'], true) ? $last->request_id : ($saved->request_id ?? $last?->request_id)] ?? null,
@@ -77,6 +91,19 @@ final class LessonPictures
                 default => null,
             },
         ];
+    }
+
+    /** @return list<AiCourseLessonPicture> every finished version of the same picture, newest first */
+    private static function versions(Collection $rows, ?AiCourseLessonPicture $row): array
+    {
+        return $row?->slot === null ? [] : $rows->filter(fn (AiCourseLessonPicture $item): bool => $item->slot === $row->slot && $item->status === 'ready' && $item->filename !== null)->values()->all();
+    }
+
+    private static function styleKey(AiCourseLesson $lesson): ?string
+    {
+        $draft = $lesson->relationLoaded('draft') ? $lesson->draft : AiCourseDraft::query()->find($lesson->draft_id);
+
+        return $draft ? CourseCoverHistory::key($draft) : null;
     }
 
     private static function failure(string $code): string
@@ -104,7 +131,7 @@ final class LessonPictures
     /** Makes the pictures AI chose, whenever image generation is set up. A failure here never affects the finished lesson. */
     public static function automatic(AiCourseDraft $draft, AiCourseLesson $lesson): void
     {
-        if (! self::available() || ! AiCourseSettings::current()->cover_enabled) return;
+        if (! self::available() || ! AiCourseSettings::current()->cover_enabled || CourseImageStyle::waiting($draft->refresh()) !== null) return;
         try {
             foreach (self::forLesson($lesson->refresh()) as $picture) {
                 if ($picture['status'] === 'suggested') app(self::class)->admit($draft, $lesson, $picture['target'], $picture['target']);
@@ -114,27 +141,84 @@ final class LessonPictures
         }
     }
 
-    public function queue(AiCourseDraft $draft, AiCourseLesson $lesson, User $actor, string $target, string $description): void
+    public static function automaticAll(AiCourseDraft $draft): void
     {
-        abort_unless(CourseAccess::canEdit($actor, $draft), 403);
-        $this->admit($draft, $lesson, $target, $description);
+        foreach ($draft->lessons()->whereNotNull('content')->get() as $lesson) {
+            self::automatic($draft, $lesson);
+        }
     }
 
-    private function admit(AiCourseDraft $draft, AiCourseLesson $lesson, string $target, string $description): void
+    public function queue(AiCourseDraft $draft, AiCourseLesson $lesson, User $actor, string $target, string $description, string $change = ''): void
+    {
+        abort_unless(CourseAccess::canEdit($actor, $draft), 403);
+        $this->admit($draft, $lesson, $target, $description, $change);
+    }
+
+    /** Request every picture that has not been made yet, or every one that does not follow the cover in use. @return int how many */
+    public function queueAll(AiCourseDraft $draft, User $actor, bool $match): int
+    {
+        abort_unless(CourseAccess::canEdit($actor, $draft), 403);
+        if (! $match && CourseImageStyle::waiting($draft) !== null) {
+            // Remembered, so lessons drafted later do not wait for a cover either.
+            DB::transaction(function () use ($draft): void {
+                $locked = AiCourseDraft::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
+                $locked->forceFill(['brief' => [...($locked->brief ?? []), 'pictures_without_cover' => true]])->save();
+            }, 3);
+        }
+        $count = 0;
+        foreach ($draft->lessons()->whereNotNull('content')->get() as $lesson) {
+            foreach (self::forLesson($lesson) as $picture) {
+                if ($match ? $picture['matchesCover'] || in_array($picture['status'], ['queued', 'running', 'unknown'], true) : $picture['status'] !== 'suggested') continue;
+                $this->admit($draft, $lesson, $picture['target'], $picture['description']);
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    /** Put an earlier version of a picture back. Costs nothing. */
+    public function restore(AiCourseDraft $draft, AiCourseLesson $lesson, User $actor, string $target, string $filename): void
+    {
+        abort_unless(CourseAccess::canEdit($actor, $draft), 403);
+        $fail = fn (string $message) => throw ValidationException::withMessages(['picture' => $message]);
+        DB::transaction(function () use ($draft, $lesson, $target, $filename, $fail): void {
+            if (! in_array(AiCourseDraft::query()->whereKey($draft->id)->lockForUpdate()->value('stage'), self::OPEN_STAGES, true)) $fail('Reopen this course for review before changing its pictures.');
+            $locked = AiCourseLesson::query()->whereKey($lesson->id)->lockForUpdate()->firstOrFail();
+            $current = collect(self::forLesson($locked))->firstWhere('target', $target);
+            if ($current === null) $fail('This picture is no longer in the lesson. Refresh the page.');
+            if (in_array($current['status'], ['queued', 'running'], true)) $fail('Wait for the new picture to finish first.');
+            if ($filename === $target) return;
+            if (! collect($current['versions'])->contains('id', $filename) || CourseImageStyle::picture((int) $draft->id, $filename) === null) $fail('This version is no longer available.');
+            $row = AiCourseLessonPicture::query()->where('lesson_id', $locked->id)->where('filename', $filename)->firstOrFail();
+            if (! self::place($row->replicate()->forceFill(['target' => $target]), $filename)) $fail('This picture is no longer in the lesson. Refresh the page.');
+        }, 3);
+    }
+
+    private function admit(AiCourseDraft $draft, AiCourseLesson $lesson, string $target, string $description, string $change = ''): void
     {
         $fail = fn (string $message) => throw ValidationException::withMessages(['picture' => $message]);
         if (! self::available()) $fail('Run the latest database update before generating lesson pictures.');
         if (! AiCourseSettings::current()->cover_enabled) $fail('Set up and enable image generation in Course AI settings first.');
-        DB::transaction(function () use ($draft, $lesson, $target, $description, $fail): void {
-            $stage = AiCourseDraft::query()->whereKey($draft->id)->lockForUpdate()->value('stage');
-            if (! in_array($stage, self::OPEN_STAGES, true)) $fail('Reopen this course for review before changing its pictures.');
+        $description = Str::squish($description);
+        $change = Str::squish($change);
+        DB::transaction(function () use ($draft, $lesson, $target, $description, $change, $fail): void {
+            $owner = AiCourseDraft::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
+            if (! in_array($owner->stage, self::OPEN_STAGES, true)) $fail('Reopen this course for review before changing its pictures.');
             $locked = AiCourseLesson::query()->whereKey($lesson->id)->lockForUpdate()->firstOrFail();
             $current = collect(self::forLesson($locked))->firstWhere('target', $target);
             if ($current === null) $fail('This picture is no longer in the lesson. Refresh the page.');
             if (in_array($current['status'], ['queued', 'running'], true)) return;
             if ($current['status'] === 'unknown') $fail((string) $current['error']);
+            if (in_array(CourseCoverWorkflow::state($owner), ['queued', 'running'], true)) $fail('Wait for the course cover to finish, so this picture can match it.');
+            if ($change !== '' && $current['previewUrl'] === null) $fail('Generate this picture before editing it.');
+            $versioned = Schema::hasColumn('ai_course_lesson_pictures', 'slot');
+            if ($change !== '' && ! $versioned) $fail('Run the latest database update before editing a picture.');
+            $history = $versioned ? AiCourseLessonPicture::query()->where('lesson_id', $locked->id)->whereNotNull('slot') : null;
+            $slot = $history ? ((clone $history)->where('filename', $target)->value('slot') ?? (clone $history)->where('target', $target)->latest('id')->value('slot')) : null;
             $row = AiCourseLessonPicture::query()->create(['draft_id' => $draft->id, 'lesson_id' => $locked->id, 'attempt' => (string) Str::uuid(),
-                'target' => $target, 'description' => trim($description) !== '' ? trim($description) : $current['description'], 'status' => 'queued']);
+                'target' => $target, 'description' => $description !== '' && $change === '' ? $description : $current['description'], 'status' => 'queued',
+                ...($versioned ? ['slot' => $slot ?? (string) Str::uuid(), 'change_request' => $change !== '' ? $change : null] : [])]);
             DB::afterCommit(function () use ($row): void {
                 try {
                     GenerateLessonPicture::dispatch($row->id)->onQueue((string) config('pm-ai.editorial_queue', 'ai-editorial'));

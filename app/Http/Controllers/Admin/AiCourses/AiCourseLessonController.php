@@ -46,10 +46,11 @@ final class AiCourseLessonController extends Controller
     /** A person approves or removes the visuals AI put into a lesson. */
     public function visuals(Request $request, AiCourseDraft $draft, AiCourseLesson $lesson, LessonVisuals $visuals): RedirectResponse
     {
-        $data = $request->validate(['action' => ['required', 'in:approve,remove'], 'visuals' => ['required', 'array', 'min:1', 'max:60'], 'visuals.*' => ['required', 'string', 'distinct', 'max:24']]);
+        $data = $request->validate(['action' => ['required', 'in:approve,remove,reject'], 'visuals' => ['required', 'array', 'min:1', 'max:60'], 'visuals.*' => ['required', 'string', 'distinct', 'max:24']]);
         $visuals->decide($draft, $lesson, $request->user(), $data['action'], $data['visuals']);
 
-        return $this->saved(null, $data['action'] === 'approve' ? 'Approved.' : 'Visual removed. Check the sentence that introduced it.');
+        return $this->saved(null, match ($data['action']) {
+            'approve' => 'Approved.', 'reject' => 'Rejected. Learners will not see it.', default => 'Visual removed. Check the sentence that introduced it.' });
     }
 
     public function review(Request $request, AiCourseDraft $draft, AiCourseLesson $lesson, CourseReviewWorkflow $workflow): RedirectResponse

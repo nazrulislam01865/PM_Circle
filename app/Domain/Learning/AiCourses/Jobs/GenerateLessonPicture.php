@@ -11,6 +11,7 @@ use App\Domain\AI\Support\AiFailure;
 use App\Domain\AI\Support\AiHttp;
 use App\Domain\Learning\AiCourses\CourseCoverPrompt;
 use App\Domain\Learning\AiCourses\CourseCoverSettings;
+use App\Domain\Learning\AiCourses\CourseImageStyle;
 use App\Domain\Learning\AiCourses\LessonPictures;
 use App\Models\AiCourseLesson;
 use App\Models\AiCourseLessonPicture;
@@ -56,7 +57,15 @@ final class GenerateLessonPicture implements ShouldQueue
             $key = $runtime->credential($slot);
             $account = $runtime->credentialAccounting($slot);
             if (! $key || ! $account) throw new AiFailure('IMAGE_PROVIDER_NOT_CONFIGURED');
-            [$endpoint, $payload] = EditorialImageConnection::request($model, CourseCoverPrompt::lesson($lesson->draft, $lesson, $row->description, $config['guidance'], $size), $size);
+            $style = CourseImageStyle::reference($lesson->draft);
+            $edited = $row->change_request !== null ? CourseImageStyle::picture((int) $row->draft_id, $row->target) : null;
+            if ($row->change_request !== null && $edited === null) throw new AiFailure('LESSON_CHANGED');
+            // The first picture of a course without a cover is its own reference.
+            $match = $style !== null && $style['key'] !== $row->target ? $style : null;
+            $attached = array_values(array_filter([$edited, $match['bytes'] ?? null]));
+            $prompt = $edited !== null ? CourseCoverPrompt::edit($lesson->draft, $row->change_request, $row->description, $size, $match['cover'] ?? null)
+                : CourseCoverPrompt::lesson($lesson->draft, $lesson, $row->description, $config['guidance'], $size, $match['cover'] ?? null);
+            [$endpoint, $payload] = EditorialImageConnection::request($model, $prompt, $size, $attached, $edited !== null);
             $id = DB::transaction(function () use ($meter, $feature, $model, $price, $estimate, $account, $row): int {
                 $id = $meter->begin($feature, $model, $price, $estimate, $account, subjectType: 'course_lesson_image', subjectId: $row->id);
                 $row->forceFill(['request_id' => $id])->save();
@@ -87,9 +96,10 @@ final class GenerateLessonPicture implements ShouldQueue
             $filename = Str::random(40).'.webp';
             $path = LessonPictures::directory((int) $row->draft_id).'/'.$filename;
             if (! Storage::disk('local')->put($path, $bytes, 'private')) throw new AiFailure('IMAGE_STORAGE_FAILED');
-            DB::transaction(function () use ($row, $filename): void {
+            DB::transaction(function () use ($row, $filename, $match): void {
                 if (! LessonPictures::place($row, $filename)) throw new AiFailure('LESSON_CHANGED');
-                $row->forceFill(['status' => 'ready', 'filename' => $filename, 'error_code' => null])->save();
+                $row->forceFill(['status' => 'ready', 'filename' => $filename, 'error_code' => null,
+                    ...(\App\Domain\Learning\AiCourses\CourseCoverHistory::available() ? ['style_key' => $match['key'] ?? null] : [])])->save();
             }, 3);
             $path = null; // In use from here on; a replaced picture stays on disk because a saved version may still show it.
         } catch (Throwable $error) {

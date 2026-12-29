@@ -46,8 +46,8 @@ export default function SiteBranding({ identity }: { identity: Identity }) {
                             form.setData(data => ({ ...data, logo: file, reset_logo: reset }));
                         }} buttonClass="pm-admin-button pm-admin-button-quiet" disabled={form.processing} error={form.errors.logo}
                         acceptedTypes={['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']}
-                        maxBytes={2 * 1024 * 1024} invalidFileMessage="Choose one PNG, JPEG, WebP or SVG image up to 2 MB."
-                        hint="PNG, JPEG, WebP or SVG · Up to 2 MB · raster 32–4096 px per side. Drag and drop or choose a complete logo."
+                        maxBytes={5 * 1024 * 1024} invalidFileMessage="Choose one PNG, JPEG, WebP or SVG image up to 5 MB."
+                        hint="PNG, JPEG, WebP or SVG · Up to 5 MB · raster 32–4096 px per side. Drag and drop or choose a complete logo."
                         selectLabel="Choose logo" removeLabel="Restore default logo" undoLabel="Undo reset"/>
                 </section>
                 <section className="pm-branding-card pm-branding-footer-card">
@@ -58,8 +58,8 @@ export default function SiteBranding({ identity }: { identity: Identity }) {
                             form.setData(data => ({ ...data, footer_logo: file, reset_footer_logo: reset }));
                         }} buttonClass="pm-admin-button pm-admin-button-quiet" disabled={form.processing} error={form.errors.footer_logo}
                         acceptedTypes={['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']}
-                        maxBytes={2 * 1024 * 1024} invalidFileMessage="Choose one PNG, JPEG, WebP or SVG image up to 2 MB."
-                        hint="PNG, JPEG, WebP or SVG · Up to 2 MB · raster 32–4096 px per side. Use light artwork on a transparent background."
+                        maxBytes={5 * 1024 * 1024} invalidFileMessage="Choose one PNG, JPEG, WebP or SVG image up to 5 MB."
+                        hint="PNG, JPEG, WebP or SVG · Up to 5 MB · raster 32–4096 px per side. Use light artwork on a transparent background."
                         selectLabel="Choose footer logo" removeLabel="Use website logo" undoLabel="Undo reset"/>
                     <p className="pm-admin-hint">{identity.custom_footer_logo && !form.data.reset_footer_logo ? 'Separate footer logo configured.' : 'Uses the website logo unless separate artwork is saved.'}</p>
                 </section>
@@ -86,8 +86,8 @@ export default function SiteBranding({ identity }: { identity: Identity }) {
                             form.clearErrors(key);
                             form.setData(data => ({...data, [key]: file, [resetKey]: reset}));
                         }} buttonClass="pm-admin-button pm-admin-button-quiet" disabled={form.processing} error={form.errors[key]}
-                        maxBytes={2 * 1024 * 1024} invalidFileMessage="Choose one PNG, JPEG or WebP image up to 2 MB."
-                        hint="PNG, JPEG or WebP · Up to 2 MB · 32–4096 px per side. Recommended: 1280 × 800 px (16:10)."
+                        maxBytes={5 * 1024 * 1024} invalidFileMessage="Choose one PNG, JPEG or WebP image up to 5 MB."
+                        hint="PNG, JPEG or WebP · Up to 5 MB · 32–4096 px per side. Recommended: 1280 × 800 px (16:10)."
                         selectLabel={`${url ? 'Replace' : 'Upload'} ${label.toLowerCase()}`} removeLabel="Restore default illustration" undoLabel="Undo reset"/>
                     </section>;
                 })}

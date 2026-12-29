@@ -143,11 +143,26 @@ export interface AcsLessonVisual {
 }
 
 /** A picture AI suggested for a lesson, or one that was generated and is in the lesson text. */
+/** One finished version of a cover or lesson picture, kept so the author can go back to it. */
+export interface AcsImageVersion {
+    id: string;
+    number: number;
+    current: boolean;
+    at: string;
+    description: string;
+    /** What was asked when this version was edited from another one. */
+    change: string | null;
+    url: string;
+}
+
 export interface AcsLessonPicture {
     target: string;
     description: string;
-    status: 'suggested' | 'queued' | 'running' | 'ready' | 'failed' | 'unknown';
+    status: 'suggested' | 'queued' | 'running' | 'ready' | 'rejected' | 'failed' | 'unknown';
     previewUrl: string | null;
+    versions: AcsImageVersion[];
+    /** False when it was made before the cover now in use. */
+    matchesCover: boolean;
     usage: GenUsage | null;
     error: string | null;
 }
@@ -232,6 +247,10 @@ export interface AcsCourseCover {
     /** What the author asked the picture to show. */
     prompt: string;
     removeUrl: string;
+    versions?: AcsImageVersion[];
+    approved?: boolean;
+    /** May approve it or go back to an earlier version. */
+    canDecide?: boolean;
     canRemove: boolean;
     error: string | null;
     /** Opaque revision of the image a reviewer saw, not a storage path. */
@@ -244,6 +263,8 @@ export interface AcsCourseCover {
 
 export interface AcsDraft extends AcsDraftSummary {
     cover?: AcsCourseCover;
+    /** Why pictures AI chose are not made by themselves yet. */
+    pictureSet?: { waiting: 'cover_pending' | 'cover_unapproved' | 'cover_missing' | null };
     topic: string;
     level: AcsLevel;
     audience: string;

@@ -164,7 +164,7 @@ html[data-pm-brand="growth"] .pm-course-reference .co .btn{--line-ui:1.6;font-we
     .co-reader-inline-outline { display: none; }
     .co-reading-label { border-bottom: var(--pmw-border-width) solid var(--pmw-border); padding-bottom: .6rem; margin-bottom: .7rem; }
     .co .co-reading-label h2 { margin-bottom: .2rem; font-size: var(--pmw-type-course-h2); font-weight: var(--pmw-weight-bold); line-height: 1.25; }
-    .co-reading-heading { margin-bottom: .32rem; }
+    .co-reading-kicker { display: block; margin-bottom: .25rem; color: var(--pmw-primary); font-size: var(--pmw-type-control); font-weight: var(--pmw-weight-semibold); }
     .co-reader .pm-course-lesson-copy { max-width: 65ch; line-height: 1.78; }
     .co-reading .btn { margin-top: var(--pmw-space-3); }
     &.pm-lesson-sheet .co-outline { padding: 0; }

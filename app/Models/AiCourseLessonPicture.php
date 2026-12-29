@@ -17,6 +17,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $error_code
  * @property int|null $request_id
  * @property string|null $filename
+ * @property string|null $slot shared by every version of one picture
+ * @property string|null $change_request
+ * @property string|null $style_key
  */
 final class AiCourseLessonPicture extends Model
 {

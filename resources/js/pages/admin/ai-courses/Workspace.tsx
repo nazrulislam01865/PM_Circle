@@ -91,15 +91,15 @@ export default function Workspace({
             />
             <AcsStepBar step={step} progress={draft.progress} onSelect={select} />
             <Panel {...props} />
-            {step >= 2 && <CourseSourcesPanel sources={draft.sources} drafted={draft.lessons.some((lesson) => lesson.content !== null)} />}
+            {step >= 2 && step !== 5 && <CourseSourcesPanel sources={draft.sources} drafted={draft.lessons.some((lesson) => lesson.content !== null)} />}
             {/* The cover is made from the lesson plan, so it is offered below it, once the plan is ready. */}
-            {draft.cover && step >= 2 && draft.progress.maxStep >= 3 && (
+            {draft.cover && step >= 2 && step !== 5 && draft.progress.maxStep >= 3 && (
                 <CourseCoverPanel cover={draft.cover} title={draft.title} stage={draft.stage}
                     draftId={draft.id} step={step} canReopen={permissions.canEdit && (permissions.canReview || permissions.isAdminView)}
                     planBlocker={draft.progress.maxStep >= 3 ? null : draft.progress.reason ?? 'Finish the lesson plan first.'}
                     onPreview={setPreviewedCover} key={draft.id} />
             )}
-            <AcsActionsBar step={step} progress={draft.progress} onSelect={select} />
+            <AcsActionsBar step={step} progress={draft.progress} onSelect={select}>{step === 5 ? '' : undefined}</AcsActionsBar>
         </AcsPage>
     );
 }

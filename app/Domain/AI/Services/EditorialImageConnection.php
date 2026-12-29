@@ -90,15 +90,32 @@ final class EditorialImageConnection
         return $expected !== null && self::ratio($size) === $expected;
     }
 
-    public static function request(string $model, string $prompt, string $size = self::SIZES[0]): array
+    /** @param list<string> $images image files to edit, or to take the look from; the first one is edited when $edit is set */
+    public static function request(string $model, string $prompt, string $size = self::SIZES[0], array $images = [], bool $edit = false): array
     {
         if ($error = self::sizeError($size, $model)) throw new \InvalidArgumentException($error);
+        $attached = array_map(function (string $bytes): string {
+            $type = @getimagesizefromstring($bytes)['mime'] ?? null;
+            if (! in_array($type, ['image/webp', 'image/png', 'image/jpeg'], true)) throw new \InvalidArgumentException('Unsupported reference image.');
+
+            return "data:{$type};base64,".base64_encode($bytes);
+        }, $images);
         if (self::directIdentifier($model)) {
+            if ($attached !== []) {
+                return ['/images/edits', ['model'=>$model, 'prompt'=>$prompt, 'images'=>array_map(fn (string $url): array => ['image_url'=>$url], $attached), ...self::parameters($size)]];
+            }
             return ['/images/generations', ['model'=>$model, 'prompt'=>$prompt, ...self::parameters($size)]];
         }
         if (! self::supportsIdentifier($model)) throw new \InvalidArgumentException('Unsupported image generation model.');
         $parameters = self::parameters($size);
         unset($parameters['n']);
+        if ($attached !== []) {
+            return ['/responses', ['model'=>$model, 'store'=>false, 'parallel_tool_calls'=>false, 'max_tool_calls'=>1, 'max_output_tokens'=>4096,
+                'input'=>[['role'=>'user', 'content'=>[['type'=>'input_text', 'text'=>$prompt],
+                    ...array_map(fn (string $url): array => ['type'=>'input_image', 'image_url'=>$url, 'detail'=>'high'], $attached)]]],
+                'tools'=>[['type'=>'image_generation', 'action'=>$edit ? 'edit' : 'auto', ...$parameters]],
+                'tool_choice'=>['type'=>'image_generation']]];
+        }
         return ['/responses', ['model'=>$model, 'input'=>$prompt, 'store'=>false, 'parallel_tool_calls'=>false,
             'max_tool_calls'=>1, 'max_output_tokens'=>4096,
             'tools'=>[['type'=>'image_generation', 'action'=>'generate', ...$parameters]],

@@ -8,8 +8,8 @@ test('branding uses the existing local picker with separate upload limits and re
     assert.equal((page.match(/<ImageUploadField/g) ?? []).length, 4);
     assert.match(page, /authArtworkSlots\.map/);
     assert.doesNotMatch(page, /type="file"/);
-    assert.match(page, /maxBytes=\{2 \* 1024 \* 1024\}/);
-    assert.match(page, /acceptedTypes=\{\['image\/png'\]\} maxBytes=\{512 \* 1024\}/);
+    assert.match(page, /maxBytes=\{5 \* 1024 \* 1024\}/);
+    assert.match(page, /acceptedTypes=\{\['image\/png', 'image\/svg\+xml'\]\} maxBytes=\{512 \* 1024\}/);
     assert.match(page, /reset_logo: reset/);
     assert.match(page, /reset_favicon: reset/);
     assert.match(page, /reset_footer_logo: reset/);

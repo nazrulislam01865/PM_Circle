@@ -21,7 +21,11 @@ final class CourseCoverAsset
     /** The encoder has already normalized the image. Never accept a disk, file path or MIME type from the browser. */
     public static function bytes(AiCourseDraft $draft): ?string
     {
-        $path = (string) $draft->cover_image_path;
+        return self::bytesAt($draft, (string) $draft->cover_image_path);
+    }
+
+    public static function bytesAt(AiCourseDraft $draft, string $path): ?string
+    {
         if (! CourseCoverWorkflow::ownsPath($draft, $path)) {
             return null;
         }

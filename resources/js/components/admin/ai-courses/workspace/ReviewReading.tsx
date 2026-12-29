@@ -1,11 +1,8 @@
 import { LessonFormattedText } from '@/components/learning/LessonFormattedText';
 import type { AcsDraft, AcsLesson, AcsLessonVisual } from '@/types/ai-courses';
-import { router } from '@inertiajs/react';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { AcsButton, AcsState, AcsTag } from '../AcsPrimitives';
-import { acsUrl } from '../routes';
-import { LessonPicture, LessonPicturesOff } from './LessonPicturesPanel';
-import { stay } from './types';
+import { LessonPicture, LessonPicturesOff, pictureLabel, pictureMaking, useVisualDecision } from './LessonPicturesPanel';
 
 const labels: Record<AcsLessonVisual['kind'], string> = {
     table: 'Table', chart: 'Bar chart', flow: 'Process', stat: 'Statistic', picture: 'Picture', image: 'Picture',
@@ -15,31 +12,24 @@ const tidy = (text: string) => text.replace(/\r\n/g, '\n').split('\n').map((line
 
 /** The reading as learners will see it, with each visual framed where it stands and decided there. */
 export function ReviewReading({ draft, lesson, canDecide, canGenerate }: { draft: AcsDraft; lesson: AcsLesson; canDecide: boolean; canGenerate: boolean }) {
-    const [busy, setBusy] = useState('');
-    const [error, setError] = useState('');
+    const { busy, error, decide } = useVisualDecision(draft.id, lesson.id);
     const content = lesson.content;
     if (!content) return <p>No lesson content yet.</p>;
     const open = draft.stage !== 'approved' && draft.stage !== 'published';
     const deciding = canDecide && open && !lesson.reviewed;
     const waiting = lesson.visuals.filter((visual) => !visual.approved && visual.kind !== 'picture');
-    const decide = (action: 'approve' | 'remove', visuals: AcsLessonVisual[]) => {
-        setError('');
-        router.post(acsUrl.lessonVisuals(draft.id, lesson.id), { action, visuals: visuals.map((visual) => visual.id) }, {
-            ...stay,
-            onStart: () => setBusy(visuals.length > 1 ? 'all' : visuals[0].id),
-            onError: (errors) => setError(String(errors.visual ?? Object.values(errors)[0] ?? 'Could not save your decision.')),
-            onFinish: () => setBusy(''),
-        });
-    };
 
     const frame = (visual: AcsLessonVisual) => {
         const picture = lesson.pictures.find((item) => item.target === visual.target);
-        const making = picture?.status === 'queued' || picture?.status === 'running';
+        const making = pictureMaking(picture);
         const missing = visual.kind === 'picture';
+        // A picture AI made can be rejected and made again in the same place; anything else is taken out.
+        const out = picture && !missing ? 'reject' as const : 'remove' as const;
+        const outLabel = out === 'reject' ? 'Reject' : 'Remove';
         const label = labels[visual.kind];
         const change = picture && (
             <LessonPicture picture={picture} draftId={draft.id} lessonId={lesson.id} hideImage={!missing}
-                canGenerate={canGenerate && open && !!draft.cover?.enabled} />
+                canGenerate={canGenerate && open && !!draft.cover?.enabled} canRestore={canGenerate && open} />
         );
         return (
             <section className={`pm-acs-visual${visual.approved ? ' is-approved' : ''}`} aria-label={`${label} in ${visual.section}`}>
@@ -47,14 +37,14 @@ export function ReviewReading({ draft, lesson, canDecide, canGenerate }: { draft
                     <span className="pm-acs-visual-name">
                         <b>{label}</b>
                         <AcsTag tone={visual.approved ? 'green' : 'ink'}>
-                            {visual.approved ? 'Approved' : making ? 'Being made' : missing ? 'Not generated' : 'Check this'}
+                            {pictureLabel(picture, visual)}
                         </AcsTag>
                     </span>
                     {deciding && (
                         <span className="pm-acs-visual-tools">
-                            <AcsButton disabled={busy !== '' || picture?.status === 'running'} onClick={() => decide('remove', [visual])}
-                                aria-label={`Remove ${label.toLowerCase()} from ${visual.section}`}>
-                                Remove
+                            <AcsButton disabled={busy !== '' || picture?.status === 'running' || (making && !missing)} onClick={() => decide(out, [visual])}
+                                aria-label={`${outLabel} ${label.toLowerCase()} from ${visual.section}`}>
+                                {outLabel}
                             </AcsButton>
                             {!visual.approved && !missing && (
                                 <AcsButton variant="primary" disabled={busy !== '' || making} onClick={() => decide('approve', [visual])}
@@ -68,7 +58,7 @@ export function ReviewReading({ draft, lesson, canDecide, canGenerate }: { draft
                 {!missing && <LessonFormattedText text={visual.source} />}
                 {missing ? change : change && open && (
                     <details className="pm-acs-visual-change">
-                        <summary>Change this picture</summary>
+                        <summary>Edit, regenerate or go back</summary>
                         {change}
                     </details>
                 )}

@@ -13,6 +13,7 @@ import {
 import { acsPaths, acsUrl } from '../routes';
 import { CourseDetailsPreview } from './CourseDetailsCard';
 import { coverReady } from './cover-state';
+import { PictureSetNotice } from './ImageTools';
 import { lessonStatus, ReviewLesson, reviewable } from './ReviewLesson';
 import { stay, type WorkspaceStepProps } from './types';
 
@@ -87,6 +88,7 @@ export function StepReview({
             {draft.lessons.length > 0 && (
                 <CourseDetailsPreview details={draft.details} tags={draft.brief.tags} />
             )}
+            <PictureSetNotice draft={draft} canGenerate={permissions.canCreate && permissions.canEdit} />
             {current ? (
                 <div className="pm-acs-review">
                     <div>

@@ -276,12 +276,16 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix(ApplicationPath::ADM
         Route::put('/{draft}/brief', [$drafts, 'updateBrief'])->whereNumber('draft')->middleware($courseEdit)->name('brief.update');
         Route::post('/{draft}/cover', [AiCourseCoverController::class, 'generate'])->whereNumber('draft')->middleware($courseGenerate)->name('cover.generate');
         Route::delete('/{draft}/cover', [AiCourseCoverController::class, 'remove'])->whereNumber('draft')->middleware($courseEdit)->name('cover.remove');
+        Route::post('/{draft}/cover/decision', [AiCourseCoverController::class, 'decide'])->whereNumber('draft')->middleware($courseEdit)->name('cover.decide');
+        Route::get('/{draft}/cover/{attempt}', [AiCourseCoverController::class, 'version'])->whereNumber('draft')->whereUuid('attempt')->name('cover.version');
         Route::put('/{draft}/details', [$drafts, 'updateDetails'])->whereNumber('draft')->middleware($courseEdit)->name('details.update');
         Route::post('/{draft}/details', [$generation, 'details'])->whereNumber('draft')->middleware($courseGenerate)->name('details.generate');
         Route::get('/{draft}/cover', [AiCourseCoverController::class, 'preview'])->whereNumber('draft')->name('cover.preview');
         Route::post('/{draft}/media', [AiCourseMediaController::class, 'upload'])->whereNumber('draft')->middleware($courseEdit)->name('media.upload');
         Route::get('/{draft}/media/{filename}', [AiCourseMediaController::class, 'show'])->whereNumber('draft')->where('filename', '[A-Za-z0-9]{40}\\.(?:jpg|jpeg|png|webp)')->name('media.show');
         Route::post('/{draft}/lessons/{lesson}/picture', [AiCourseMediaController::class, 'generate'])->whereNumber(['draft', 'lesson'])->scopeBindings()->middleware($courseGenerate)->name('lessons.picture');
+        Route::post('/{draft}/lessons/{lesson}/picture/version', [AiCourseMediaController::class, 'restore'])->whereNumber(['draft', 'lesson'])->scopeBindings()->middleware($courseEdit)->name('lessons.picture.restore');
+        Route::post('/{draft}/pictures', [AiCourseMediaController::class, 'generateAll'])->whereNumber('draft')->middleware($courseGenerate)->name('pictures.generate');
         Route::post('/{draft}/outline', [$generation, 'outline'])->whereNumber('draft')->middleware($courseGenerate)->name('outline.generate');
         Route::post('/{draft}/lessons', [$lessons, 'store'])->whereNumber('draft')->middleware($courseEdit)->name('lessons.store');
         Route::put('/{draft}/lessons/{lesson}', [$lessons, 'update'])->whereNumber(['draft', 'lesson'])->scopeBindings()->middleware($courseEdit)->name('lessons.update');

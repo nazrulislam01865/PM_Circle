@@ -73,6 +73,7 @@ final class AiCoursePresenter
             'lessons' => $lessons->map(fn (AiCourseLesson $lesson): array => $this->lesson($lesson))->values()->all(),
             'qa' => $qa ? ['passing' => (bool) ($qa['passing'] ?? false), 'current' => $current, 'issues' => $qa['issues'] ?? [], 'checkedAt' => (string) ($qa['checked_at'] ?? '')] : null,
             'cover' => $this->cover($draft, $lessons),
+            'pictureSet' => ['waiting' => CourseImageStyle::waiting($draft)],
             'latestJob' => $job ? $this->job($job) : null,
             'briefComplete' => CourseBriefService::complete($draft),
             'canSubmit' => in_array($draft->stage, ['draft', 'outline', 'lessons'], true) && $blockers === [],
@@ -110,6 +111,9 @@ final class AiCoursePresenter
             'required' => CourseCoverWorkflow::required($draft),
             'version' => $version,
             'prompt' => (string) ($draft->brief['cover_prompt'] ?? ''),
+            'versions' => CourseCoverHistory::present($draft),
+            'canDecide' => StaffAccess::allows($user, 'courses.create') && CourseAccess::canEdit($user, $draft),
+            'approved' => $state === 'ready' && CourseCoverHistory::current($draft)?->approved_at !== null,
             'removeUrl' => route('admin.ai-courses.cover.remove', $draft->id, false),
             'canRemove' => CourseAccess::canEdit($user, $draft) && (CourseCoverWorkflow::required($draft) || $draft->cover_image_path !== null)
                 && in_array($draft->stage, ['draft', 'outline', 'lessons', 'in_review'], true) && ! in_array($state, ['queued', 'running', 'unknown'], true),

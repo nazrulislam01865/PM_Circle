@@ -14,6 +14,7 @@ import {
 } from '../AcsPrimitives';
 import { acsUrl } from '../routes';
 import { CourseDetailsCard } from './CourseDetailsCard';
+import { PictureSetNotice } from './ImageTools';
 import { LessonPicturesPanel } from './LessonPicturesPanel';
 import { stay, type WorkspaceStepProps } from './types';
 
@@ -111,6 +112,7 @@ export function StepGenerate({
                         )
                     }
                 />
+                <PictureSetNotice draft={draft} canGenerate={canGenerate} />
                 {draft.lessons.map((lesson) => (
                     <Fragment key={lesson.id}>
                         <AcsVersionRow as="div">
@@ -134,7 +136,7 @@ export function StepGenerate({
                                 )}
                             </AcsActions>
                         </AcsVersionRow>
-                        <LessonPicturesPanel draft={draft} lesson={lesson} canGenerate={canGenerate} />
+                        <LessonPicturesPanel draft={draft} lesson={lesson} canGenerate={canGenerate} canDecide={permissions.canReview} />
                         {permissions.canEdit && editingId === lesson.id && (
                             <AcsLessonEditor
                                 key={JSON.stringify(lesson.content)}

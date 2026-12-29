@@ -6,9 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateSiteBrandingRequest;
 use App\Models\HomePageContent;
 use App\Support\Admin\SiteBranding;
+use App\Support\Admin\SvgAsset;
+use App\Support\ErrorPages;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -29,10 +32,24 @@ final class SiteBrandingController extends Controller
         try {
             foreach (SiteBranding::ASSET_FIELDS as $field) {
                 if ($request->hasFile($field)) {
-                    $path = $request->file($field)->storePublicly('branding', 'public');
-                    if (! $path) {
-                        throw ValidationException::withMessages([$field => 'Upload failed. Please try again.']);
+                    $file = $request->file($field);
+
+                    if (SvgAsset::isSvg($file)) {
+                        $clean = SvgAsset::sanitize((string) @file_get_contents($file->getRealPath()));
+                        if ($clean === null) {
+                            throw ValidationException::withMessages([$field => 'This SVG could not be processed. Please try another file.']);
+                        }
+                        $path = 'branding/'.Str::random(40).'.svg';
+                        if (! Storage::disk('public')->put($path, $clean)) {
+                            throw ValidationException::withMessages([$field => 'Upload failed. Please try again.']);
+                        }
+                    } else {
+                        $path = $file->storePublicly('branding', 'public');
+                        if (! $path) {
+                            throw ValidationException::withMessages([$field => 'Upload failed. Please try again.']);
+                        }
                     }
+
                     $uploaded[$field] = $path;
                 }
             }
@@ -70,7 +87,7 @@ final class SiteBrandingController extends Controller
         SiteBranding::clearCache();
         // Branding is already committed; an unavailable filesystem must not undo the update.
         try {
-            \App\Support\ErrorPages::syncBranding();
+            ErrorPages::syncBranding();
         } catch (Throwable $exception) {
             report($exception);
         }

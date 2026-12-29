@@ -94,7 +94,7 @@ final class SiteBrandingTest extends TestCase
     public function test_footer_logo_rejects_unsafe_files_and_conflicting_reset(): void
     {
         $this->actingAs($this->admin())->post('/pmwayadmin/branding', [
-            'revision' => 0, 'footer_logo' => UploadedFile::fake()->createWithContent('unsafe.svg', '<svg/>'),
+            'revision' => 0, 'footer_logo' => UploadedFile::fake()->createWithContent('unsafe.svg', 'not an image'),
         ])->assertSessionHasErrors('footer_logo');
         $this->post('/pmwayadmin/branding', [
             'revision' => 0, 'footer_logo' => $this->png('footer.png'), 'reset_footer_logo' => true,
@@ -173,13 +173,34 @@ final class SiteBrandingTest extends TestCase
             ->where('branding.logo_url', '/storage/branding/old-wordmark.png'));
     }
 
-    public function test_active_content_and_invalid_favicon_are_rejected(): void
+    public function test_invalid_favicon_is_rejected(): void
     {
         $this->actingAs($this->admin())->post('/pmwayadmin/branding', [
             'revision' => 0, 'logo_mode' => 'symbol',
-            'logo' => UploadedFile::fake()->createWithContent('unsafe.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'),
             'favicon' => UploadedFile::fake()->createWithContent('bad.png', 'not an image'),
-        ])->assertSessionHasErrors(['logo', 'favicon']);
+        ])->assertSessionHasErrors('favicon');
         $this->assertSame(0, SiteBranding::load()['revision']);
+        $this->assertSame([], Storage::disk('public')->allFiles('branding'));
+    }
+
+    public function test_svg_logo_is_accepted_and_stored_sanitized(): void
+    {
+        $scripted = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><script>alert(1)</script><rect width="10" height="10" onload="alert(2)"/></svg>';
+        $this->actingAs($this->admin())->post('/pmwayadmin/branding', [
+            'revision' => 0, 'logo_mode' => 'symbol',
+            'logo' => UploadedFile::fake()->createWithContent('logo.svg', $scripted),
+        ])->assertRedirect('/pmwayadmin/branding');
+
+        $saved = SiteBranding::load();
+        $this->assertTrue($saved['custom_logo']);
+        $this->assertStringEndsWith('.svg', $saved['logo_url']);
+
+        $path = substr($saved['logo_url'], strlen('/storage/'));
+        Storage::disk('public')->assertExists($path);
+        $stored = Storage::disk('public')->get($path);
+        // Scripts and event handlers must be stripped before an SVG is served site-wide.
+        $this->assertStringContainsString('<svg', $stored);
+        $this->assertStringNotContainsStringIgnoringCase('<script', $stored);
+        $this->assertStringNotContainsStringIgnoringCase('onload', $stored);
     }
 }

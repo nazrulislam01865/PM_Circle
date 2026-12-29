@@ -7,6 +7,8 @@ use App\Models\AiCourseLesson;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 /** Lesson content, per-lesson review, submission, approval, reopen and discard (prototype saveLesson … removeDraft). */
@@ -200,9 +202,25 @@ final class CourseReviewWorkflow
     public function discard(AiCourseDraft $draft, User $user): void
     {
         DB::transaction(function () use ($draft, $user): void {
-            $draft->delete();
+            $draftId = (int) $draft->id;
+            // A published or archived course keeps its release history and learner-facing versions,
+            // so it is only soft-deleted. A working draft is removed from the database for good.
+            if ($draft->releases()->exists()) {
+                $draft->delete();
+            } else {
+                // Lessons and jobs cascade on delete; lesson pictures have no foreign key, so clear them first.
+                if (Schema::hasTable('ai_course_lesson_pictures')) {
+                    DB::table('ai_course_lesson_pictures')->where('draft_id', $draftId)->delete();
+                }
+                $draft->forceDelete();
+                // Remove the generated media and cover files this draft owned.
+                DB::afterCommit(function () use ($draftId): void {
+                    Storage::disk('local')->deleteDirectory(LessonPictures::directory($draftId));
+                    Storage::disk('local')->deleteDirectory("course-covers/drafts/{$draftId}");
+                });
+            }
             DB::table('activity_audit_events')->insert([
-                'actor_id' => $user->id, 'member_id' => $user->id, 'event' => 'ai_course_discarded', 'subject_id' => $draft->id, 'occurred_at' => now(),
+                'actor_id' => $user->id, 'member_id' => $user->id, 'event' => 'ai_course_discarded', 'subject_id' => $draftId, 'occurred_at' => now(),
             ]);
         }, 3);
     }

@@ -44,7 +44,7 @@ final class SiteBranding
 
     private static function url(?string $path, string $fallback): string
     {
-        return $path && preg_match('#^branding/[a-zA-Z0-9_-]+\.(png|jpg|jpeg|webp)$#D', $path)
+        return $path && preg_match('#^branding/[a-zA-Z0-9_-]+\.(png|jpg|jpeg|webp|svg)$#D', $path)
             ? '/storage/'.$path : $fallback;
     }
 

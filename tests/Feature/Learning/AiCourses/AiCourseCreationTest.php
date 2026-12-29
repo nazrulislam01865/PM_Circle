@@ -37,7 +37,7 @@ final class AiCourseCreationTest extends TestCase
             ->where('draft.stage', 'draft')->where('draft.stageLabel', 'Draft')->where('draft.briefComplete', true)
             ->where('draft.brief.language', 'English')->where('draft.latestJob', null)
             ->where('permissions.canCreate', true)->where('permissions.canPublish', false)->where('permissions.publishEnabled', false)
-            ->where('settings.maxLessons', 20)->where('settings.maxDrafts', 8)
+            ->where('settings.maxLessons', 20)
             ->where('connection.status', 'Not tested')
             ->has('options.topics')
             ->where('flash.status', 'Course draft created.')->where('flash.warning', null));
@@ -102,17 +102,37 @@ final class AiCourseCreationTest extends TestCase
         $this->assertSame(trim($long('Outcome', 15000)), $lesson->outcome);
     }
 
-    public function test_the_lesson_limit_follows_generation_settings_and_drafts_are_capped_at_eight(): void
+    public function test_the_lesson_limit_follows_generation_settings(): void
     {
         $admin = $this->admin();
         $this->actingAs($admin)->put('/pmwayadmin/learning/ai-courses/settings', ['max_lessons' => 5, 'max_tokens' => 24000, 'retries' => 1])->assertSessionHas('status');
         $this->post('/pmwayadmin/learning/ai-courses', $this->brief(['count' => 6]))->assertSessionHasErrors(['count']);
         $this->put('/pmwayadmin/learning/ai-courses/settings', ['max_lessons' => 1, 'max_tokens' => 24000, 'retries' => 1])->assertSessionHasErrors(['settings' => 'Choose valid generation limits.']);
-        for ($i = 0; $i < 8; $i++) {
+    }
+
+    public function test_drafts_are_not_capped_and_can_be_deleted(): void
+    {
+        $admin = $this->admin();
+        $this->actingAs($admin);
+        // No draft limit: creating many drafts in a row always succeeds.
+        for ($i = 0; $i < 12; $i++) {
             $this->post('/pmwayadmin/learning/ai-courses', $this->brief(['count' => 2]))->assertSessionHasNoErrors();
         }
-        $this->post('/pmwayadmin/learning/ai-courses', $this->brief(['count' => 2]))->assertSessionHasErrors(['draft' => 'Discard an unused draft before creating another one.']);
-        $this->assertSame(8, AiCourseDraft::query()->count());
+        $this->assertSame(12, AiCourseDraft::query()->count());
+
+        // A working draft (no published release) is removed from the database entirely,
+        // taking its lessons with it, which frees room for new ones.
+        $this->post('/pmwayadmin/learning/ai-courses', $this->brief(['mode' => 'manual', 'lessons' => [
+            ['title' => 'Lesson one', 'module' => '', 'outcome' => 'Do a thing', 'minutes' => 5],
+        ]]))->assertSessionHasNoErrors();
+        $draft = AiCourseDraft::query()->latest('id')->firstOrFail();
+        $this->assertSame(1, $draft->lessons()->count());
+
+        $this->delete("/pmwayadmin/learning/ai-courses/{$draft->id}")
+            ->assertRedirect(route('admin.ai-courses.index'))->assertSessionHas('status', 'Draft discarded.');
+        $this->assertDatabaseMissing('ai_course_drafts', ['id' => $draft->id]);
+        $this->assertDatabaseMissing('ai_course_lessons', ['draft_id' => $draft->id]);
+        $this->assertSame(12, AiCourseDraft::query()->count());
     }
 
     public function test_pages_render_with_contract_props(): void

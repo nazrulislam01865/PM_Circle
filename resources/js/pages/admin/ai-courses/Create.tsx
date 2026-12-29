@@ -611,7 +611,6 @@ function BriefForm({
 export default function Create({
     permissions,
     settings,
-    draftCount,
     options,
 }: AcsCreateProps) {
     let body;
@@ -622,13 +621,6 @@ export default function Create({
                     Ask an Admin for course creation access. Reviewers can
                     review existing drafts.
                 </p>
-                <AcsLink href={acsPaths.index}>Back to Course Setup</AcsLink>
-            </AcsCard>
-        );
-    } else if (draftCount >= settings.maxDrafts) {
-        body = (
-            <AcsCard title="Draft limit reached">
-                <p>Discard an unused draft before creating another one.</p>
                 <AcsLink href={acsPaths.index}>Back to Course Setup</AcsLink>
             </AcsCard>
         );

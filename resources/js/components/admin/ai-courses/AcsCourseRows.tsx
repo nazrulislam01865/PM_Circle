@@ -28,11 +28,11 @@ const visit = (href: string) => router.visit(applicationUrl(href));
  * Delete for one All Courses row. A course with enrolled people keeps the button, but it only explains
  * that the course must be archived in the Course library instead.
  */
-function AcsDeleteCourse({ title, courseId, draftId, enrolled }: { title: string; courseId: number | null; draftId?: number; enrolled: number }) {
+function AcsDeleteCourse({ title, courseId, draftId, enrolled }: { title: string; courseId: number; draftId?: number; enrolled: number }) {
     const { can } = useAdminAccess();
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
-    if (!can('courses.delete') || (courseId === null && draftId === undefined)) return null;
+    if (!can('courses.delete')) return null;
     const close = () => setOpen(false);
     const name = title || 'Untitled course';
     const removeDraft = () =>
@@ -45,21 +45,16 @@ function AcsDeleteCourse({ title, courseId, draftId, enrolled }: { title: string
         <>
             <AcsButton className={enrolled ? 'is-unavailable' : undefined} aria-disabled={enrolled > 0 || undefined} disabled={busy}
                 title={enrolled ? 'People are enrolled. Archive this course instead.' : undefined} aria-label={`Delete ${name}`} onClick={() => setOpen(true)}>
-                Delete
+                Delete course
             </AcsButton>
             {open && enrolled > 0 && (
                 <CourseInUseDialog title={name} enrolled={enrolled} actionLabel="Go to Course library" onClose={close}
                     onAction={() => visit(`/admin/learning/courses?search=${encodeURIComponent(title.slice(0, 120))}`)} />
             )}
-            {open && !enrolled && courseId !== null && (
+            {open && !enrolled && (
                 <DeleteContentDialog open kind="course" endpoint={`/admin/learning/courses/${courseId}`} onClose={close}
                     description={`${name} will be removed from the Course library${draftId === undefined ? '' : ', together with its AI draft,'} and unavailable to learners.`}
                     onDeleted={() => (draftId === undefined ? router.reload() : removeDraft())} />
-            )}
-            {courseId === null && (
-                <AcsConfirmDialog open={open} title="Delete this draft?" confirmLabel="Delete draft" busy={busy} onConfirm={removeDraft} onClose={close}>
-                    <p>{name} and its lesson drafts will be deleted. This cannot be undone.</p>
-                </AcsConfirmDialog>
             )}
         </>
     );
@@ -75,6 +70,12 @@ export function AcsDraftRow({
     permissions: AcsPermissions;
     deletable?: boolean;
 }) {
+    const [discarding, setDiscarding] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const canDiscard = permissions.isAdminView && permissions.canEdit;
+    const { can } = useAdminAccess();
+    // On All Courses a published draft is removed together with its library course.
+    const deletesCourse = deletable && draft.courseId !== null && can('courses.delete');
     const done = draft.stage === 'approved' || draft.stage === 'published';
     const action =
         draft.stage === 'in_review'
@@ -135,14 +136,49 @@ export function AcsDraftRow({
                         Analytics
                     </AcsButton>
                 )}
-                {deletable && <AcsDeleteCourse title={draft.title} courseId={draft.courseId} draftId={draft.id} enrolled={draft.enrolledCount} />}
+                {deletesCourse ? (
+                    <AcsDeleteCourse title={draft.title} courseId={draft.courseId!} draftId={draft.id} enrolled={draft.enrolledCount} />
+                ) : canDiscard && (
+                    <AcsButton disabled={busy} onClick={() => setDiscarding(true)}>
+                        Delete draft
+                    </AcsButton>
+                )}
             </AcsActions>
+            <AcsConfirmDialog
+                open={discarding}
+                title="Delete this draft?"
+                confirmLabel="Delete draft"
+                busy={busy}
+                onConfirm={() =>
+                    router.delete(acsUrl.destroy(draft.id), {
+                        preserveScroll: true,
+                        onStart: () => setBusy(true),
+                        onFinish: () => {
+                            setBusy(false);
+                            setDiscarding(false);
+                        },
+                    })
+                }
+                onClose={() => setDiscarding(false)}
+            >
+                <p>
+                    The draft and its lessons are permanently deleted and
+                    cannot be recovered. Any version already published to the
+                    catalogue stays available to learners.
+                </p>
+            </AcsConfirmDialog>
         </article>
     );
 }
 
 /** Inventory row for a Course library course made outside AI authoring. */
-export function AcsLibraryRow({ course }: { course: AcsBuiltInCourse }) {
+export function AcsLibraryRow({
+    course,
+    permissions,
+}: {
+    course: AcsBuiltInCourse;
+    permissions: AcsPermissions;
+}) {
     return (
         <article className="pm-acs-card pm-acs-course-row">
             <div>
@@ -180,7 +216,9 @@ export function AcsLibraryRow({ course }: { course: AcsBuiltInCourse }) {
                         Analytics
                     </AcsButton>
                 )}
-                <AcsDeleteCourse title={course.title} courseId={course.id} enrolled={course.enrolledCount} />
+                {permissions.isAdminView && (
+                    <AcsDeleteCourse title={course.title} courseId={course.id} enrolled={course.enrolledCount} />
+                )}
             </AcsActions>
         </article>
     );

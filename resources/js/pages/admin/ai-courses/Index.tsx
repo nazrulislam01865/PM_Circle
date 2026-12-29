@@ -39,14 +39,12 @@ export default function Index({
     drafts,
     builtIn,
     archived,
-    draftCount,
-    settings,
 }: AcsIndexProps) {
     const current = filters.some((item) => item.value === filter)
         ? filter
         : 'all';
     const [stage, setStage] = useState(current);
-    const canCreate = permissions.canCreate && draftCount < settings.maxDrafts;
+    const canCreate = permissions.canCreate;
     const apply = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         router.get(
@@ -106,7 +104,11 @@ export default function Index({
                 />
             ))}
             {builtIn.map((course) => (
-                <AcsLibraryRow key={`library-${course.id}`} course={course} />
+                <AcsLibraryRow
+                    key={`library-${course.id}`}
+                    course={course}
+                    permissions={permissions}
+                />
             ))}
             {!drafts.length && !builtIn.length && current !== 'archived' && (
                 <AcsNotice>No courses match this filter.</AcsNotice>

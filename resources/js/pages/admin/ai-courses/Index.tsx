@@ -102,6 +102,7 @@ export default function Index({
                     key={`ai-${draft.id}`}
                     draft={draft}
                     permissions={permissions}
+                    deletable
                 />
             ))}
             {builtIn.map((course) => (

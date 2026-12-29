@@ -333,7 +333,6 @@ function MetaField({ fieldKey, meta, value, onChange, error, masterOptions }: {
                     maxLength={meta.maxlength}
                     rows={meta.maxlength && meta.maxlength > 2000 ? 8 : 4}
                 />
-                {meta.maxlength && <div className="pm-insights-charlimit">{String(value ?? '').length} / {meta.maxlength}</div>}
             </FieldWrap>
         );
     }

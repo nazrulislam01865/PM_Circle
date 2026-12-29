@@ -211,11 +211,12 @@ final class GrowthWorkspace
         $days = DB::table('member_growth_habits')->where('user_id', $id)->whereBetween('day', [$start->toDateString(), $end->subDay()->toDateString()])->get(['day', 'habit']);
         $checked = $days->where('day', $today->toDateString())->pluck('habit')->values()->all();
         $week = [];
-        $challengeByDay = $a['challenge'] ? DB::table('scenarios')->whereIn('status', ['published', 'closed'])->where('published_at', '<=', now())->whereBetween('daily_slot', [$start->toDateString(), $end->subDay()->toDateString()])->orderByDesc('published_at')->orderByDesc('id')->get(['daily_slot', 'slug'])->unique('daily_slot')->keyBy('daily_slot') : collect();
+        $challengeByDay = $a['challenge'] ? DB::table('scenarios')->whereIn('status', ['published', 'closed'])->where('published_at', '<=', now())->whereBetween('daily_slot', [$start->toDateString(), $end->subDay()->toDateString()])->orderByDesc('published_at')->orderByDesc('id')->get(['daily_slot', 'slug', 'status', 'expires_at'])->unique('daily_slot')->keyBy('daily_slot') : collect();
         for ($d = $start; $d->lt($end); $d = $d->addDay()) {
             $date = $d->toDateString();
             $s = $challengeByDay->get($date);
-            $week[] = ['day' => $d->format('D'), 'date' => $date, 'number' => $d->day, 'today' => $date === $calendarToday->toDateString(), 'done' => $days->contains('day', $date), 'href' => $s ? '/dashboard/daily-challenge/'.rawurlencode($s->slug) : null];
+            $week[] = ['day' => $d->format('D'), 'date' => $date, 'number' => $d->day, 'today' => $date === $calendarToday->toDateString(), 'done' => $days->contains('day', $date), 'href' => $s ? '/dashboard/daily-challenge/'.rawurlencode($s->slug) : null,
+                'closed' => $s !== null && ($s->status === 'closed' || ($s->expires_at !== null && CarbonImmutable::parse($s->expires_at, 'UTC')->isPast()))];
         }
         $todayChallenge = $challengeByDay->get($calendarToday->toDateString());
         $latest = $a['news'] ? $this->issues()->orderByDesc('published_at')->orderByDesc('id')->value('slug') : null;

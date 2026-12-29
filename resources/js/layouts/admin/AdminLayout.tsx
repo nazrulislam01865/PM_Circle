@@ -3,7 +3,7 @@ import { applicationUrl } from '@/lib/application-url';
 import { NotificationCenterProvider } from '@/components/notifications/NotificationCenter';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { Head, Link, usePage } from '@inertiajs/react';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Database, ExternalLink, Flag, House, LayoutDashboard, LogOut, Menu, PanelTop, ClipboardCheck, Gift, Route, Image, Settings2, CalendarDays, X, BookOpen, Heart, MessageSquareMore, Search, Award, History, Newspaper, ToggleRight } from 'lucide-react';
 import { aiManagementGroupFor, aiManagementGroups, aiSettingsLinks, aiWorkspaceLinks, canSeeRequestAllowances, requestAllowanceDestination } from '@/components/admin/ai/workspace-navigation';
 import { Brand } from '@/components/pm/Brand';
@@ -37,8 +37,8 @@ type Props = {
     insightsMode?: boolean;
 };
 
-// Admin pages own their layout instance. Keep only navigation UI state across
-// Inertia page remounts, independently of the document scroll position.
+// Keep navigation UI state when the frame is rebuilt, such as after visiting a public page,
+// independently of the document scroll position.
 const adminDrawerMedia = '(max-width: 58rem)';
 
 const adminSidebarState = {
@@ -96,7 +96,51 @@ function useStackableTables(root: HTMLElement | null) {
     return () => { changes.disconnect(); sizes?.disconnect(); };
 }
 
-export function AdminLayout({ title, subtitle, children, active, selectedHomeSection, onSelectHomeSection, homepageVisibility, selectedCatalogCategory, selectedDailySection, selectedDailyTab, selectedPmpSection, onSelectPmpSection, pmpVisibility, headingAction, breadcrumb, dashboardHeader, topbarAction, insightsMode = false }: Props) {
+type FrameProps = Omit<Props, 'title' | 'subtitle' | 'headingAction' | 'topbarAction'>;
+const AdminFrameContext = createContext<((frame: Omit<FrameProps, 'children'>) => void) | null>(null);
+
+/**
+ * The sidebar and top bar, kept mounted by Inertia while the page inside changes, so opening
+ * another tab or page replaces only the content. Each page describes itself through AdminLayout.
+ */
+export function AdminShell({ children }: { children?: ReactNode }) {
+    const [frame, setFrame] = useState<Omit<FrameProps, 'children'>>({ active: '' });
+    return <AdminFrameContext.Provider value={setFrame}><AdminFrame {...frame}>{children}</AdminFrame></AdminFrameContext.Provider>;
+}
+
+/** One admin page: tells the frame what to highlight and draws the heading and content. */
+export function AdminLayout({ title, subtitle, headingAction, topbarAction, children, ...frame }: Props) {
+    const setFrame = useContext(AdminFrameContext);
+    // Runs after every render, because pages pass their current handlers and counts.
+    useLayoutEffect(() => setFrame?.(frame));
+    const { access } = useAdminAccess();
+    const { active, breadcrumb, selectedHomeSection, selectedCatalogCategory, selectedPmpSection } = frame;
+    const aiGroup = adminAiGroup(frame);
+    const sectionLabel = homepageSections.find(section => section.key === selectedHomeSection)?.name;
+    const catalogLabel = selectedCatalogCategory === 'admin_role' && breadcrumb?.at(-1) === 'Roles' ? undefined : [...dropdownGroups, ...navigationGroups].find(group => group.key === selectedCatalogCategory)?.label;
+    const pmpLabel = active === '/admin/exam-simulator/pmp' ? pmpPublicSections.find(section => section.key === selectedPmpSection)?.title : undefined;
+    const page = <>
+        <Head title={`${title} · PMwaypoint Admin`} />
+        <CourseReturnLink />
+        <div className="pm-admin-breadcrumb-row">
+        <div className="pm-admin-breadcrumb">{breadcrumb ? breadcrumb.map((item, index) => <span key={item}>{index > 0 && <span aria-hidden="true"> / </span>}{index === breadcrumb.length - 1 ? <strong>{item}</strong> : item}</span>) : <><span>PMwaypoint</span><span aria-hidden="true">/</span><span>Administration</span><span aria-hidden="true">/</span><strong>{title}</strong></>}
+            {(sectionLabel || catalogLabel || pmpLabel) && <><span aria-hidden="true">/</span><span>{sectionLabel || catalogLabel || pmpLabel}</span></>}
+        </div>
+            {access?.unrestricted !== false && aiGroup && active !== aiGroup.href && <Link href={applicationUrl(aiGroup.href)} className="pm-ai-management-back">Back to {aiGroup.title}</Link>}
+            {topbarAction}
+        </div>
+        <div className="pm-admin-page-heading"><div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>{headingAction}</div>
+        {children}
+    </>;
+    return setFrame ? page : <AdminFrame {...frame}>{page}</AdminFrame>;
+}
+
+function adminAiGroup({ active, selectedDailySection, selectedDailyTab }: Pick<Props, 'active' | 'selectedDailySection' | 'selectedDailyTab'>) {
+    const isDaily = active.startsWith('/admin/ai/daily-challenge/workspace');
+    return aiManagementGroupFor(active === '/admin/ai/course-assistant-settings' ? '' : active, isDaily && selectedDailySection === "setup" && selectedDailyTab === "ai");
+}
+
+function AdminFrame({ children, active, selectedHomeSection, onSelectHomeSection, homepageVisibility, selectedCatalogCategory, selectedDailySection, selectedDailyTab, selectedPmpSection, onSelectPmpSection, pmpVisibility, dashboardHeader, insightsMode = false }: FrameProps) {
     const { auth } = usePage<{ auth?: { user?: { name?: string } | null } }>().props;
     const { access, can } = useAdminAccess();
     const delegated = access?.unrestricted === false;
@@ -159,7 +203,7 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
     const isPmp = active === '/admin/exam-simulator/pmp';
     const isPmpBank = active === '/admin/exam-simulator/pmp/questions';
     const isCourseAi = active === '/admin/ai/course-assistant-settings';
-    const aiGroup = aiManagementGroupFor(isCourseAi ? '' : active, isDaily && selectedDailySection === "setup" && selectedDailyTab === "ai");
+    const aiGroup = adminAiGroup({ active, selectedDailySection, selectedDailyTab });
     const isAiWorkspace = !!aiGroup;
     const [workspaceOpen, setWorkspaceOpen] = useState(() => isAiWorkspace || adminSidebarState.groups.workspace);
     const isCatalogSettings = active === '/admin/learning/courses/catalog-settings';
@@ -261,9 +305,6 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
         if (isPmp) setPmpOpen(true);
         if (isSettings) setSettingsOpen(true);
     }, [active, isDaily, isAiWorkspace, isHomepage, isMaster, isNavigation, isPmp, isAchievements, isLearning, isSettings]);
-    const sectionLabel = homepageSections.find(section => section.key === selectedHomeSection)?.name;
-    const catalogLabel = selectedCatalogCategory === 'admin_role' && breadcrumb?.at(-1) === 'Roles' ? undefined : [...dropdownGroups, ...navigationGroups].find(group => group.key === selectedCatalogCategory)?.label;
-    const pmpLabel = isPmp ? pmpPublicSections.find(section => section.key === selectedPmpSection)?.title : undefined;
 
     function adminGroup(icon: ReactNode, label: string, base: string, opened: boolean, toggle: () => void, groups: readonly { key: string; label: string }[]) {
         const activeGroup = active === base || (base === '/admin/master-data' && active === '/admin/master-data/roles') || (base === '/admin/navigation' && active === '/admin/footer');
@@ -305,7 +346,6 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
     }
 
     return <div className={`pm-admin${insightsMode ? ' pm-admin--insights' : ''}`}>
-        <Head title={`${title} · PMwaypoint Admin`} />
         {mobileOpen && <div className="pm-admin-drawer-backdrop" aria-hidden="true" onClick={() => setMobileOpen(false)}/>}
         <aside ref={sidebarRef} role={mobileOpen ? 'dialog' : undefined} aria-modal={mobileOpen || undefined} className={`pm-admin-sidebar${mobileOpen ? ' is-mobile-open' : ''}`} aria-label="Admin sidebar" onScroll={rememberSidebarPosition} onClickCapture={rememberSidebarPosition}>
             <div className="pm-admin-brand"><Brand/><span className="pm-admin-brand-label">ADMINISTRATION</span></div>
@@ -525,15 +565,6 @@ export function AdminLayout({ title, subtitle, children, active, selectedHomeSec
                     </div>
                 </div>}/>
             <main className="pm-admin-content" id="admin-main" ref={useStackableTables}>
-                <CourseReturnLink />
-                <div className="pm-admin-breadcrumb-row">
-                <div className="pm-admin-breadcrumb">{breadcrumb ? breadcrumb.map((item, index) => <span key={item}>{index > 0 && <span aria-hidden="true"> / </span>}{index === breadcrumb.length - 1 ? <strong>{item}</strong> : item}</span>) : <><span>PMwaypoint</span><span aria-hidden="true">/</span><span>Administration</span><span aria-hidden="true">/</span><strong>{title}</strong></>}
-                    {(sectionLabel || catalogLabel || pmpLabel) && <><span aria-hidden="true">/</span><span>{sectionLabel || catalogLabel || pmpLabel}</span></>}
-                </div>
-                    {!delegated && aiGroup && active !== aiGroup.href && <Link href={applicationUrl(aiGroup.href)} className="pm-ai-management-back">Back to {aiGroup.title}</Link>}
-                    {topbarAction}
-                </div>
-                <div className="pm-admin-page-heading"><div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>{headingAction}</div>
                 {children}
             </main>
         </div>

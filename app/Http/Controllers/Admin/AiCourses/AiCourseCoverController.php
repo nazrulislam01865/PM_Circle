@@ -17,7 +17,7 @@ final class AiCourseCoverController extends Controller
     {
         // Route permissions require course creation; the workflow also checks edit access to this draft.
         $data = $request->validate(['regenerate' => ['sometimes', 'boolean'], 'cover_version' => ['nullable', 'string', 'size:64'],
-            'prompt' => ['sometimes', 'nullable', 'string', 'max:'.CourseCoverPrompt::DIRECTION_LENGTH]], ['prompt.max' => 'Keep the cover description within 600 characters.']);
+            'prompt' => ['sometimes', 'nullable', 'string', 'max:'.CourseCoverPrompt::DIRECTION_LENGTH]], ['prompt.max' => 'Keep the cover description within 4,000 characters.']);
         $covers->queue($draft, $request->user(), $request->boolean('regenerate'), $data['cover_version'] ?? null,
             array_key_exists('prompt', $data) ? (string) $data['prompt'] : null);
 

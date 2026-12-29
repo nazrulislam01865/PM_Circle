@@ -54,6 +54,8 @@ final class SaveNewsletterSettingsRequest extends FormRequest
         sort($data['weekdays']);
         sort($data['dates']);
         sort($data['times']);
+        $data['image_rules'] ??= null;
+        $data['image_instructions'] = trim((string) ($data['image_instructions'] ?? ''));
 
         return $data;
     }

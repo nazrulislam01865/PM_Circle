@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { destinationLayout, normalizedPath, renderLayout, skeletons } from './skeletonLayout';
 
 const DELAY = 250;
-const TABS = '.tabs, .co-nav, .side-nav, .co-outline, .pm-member-settings-tabs';
+const TABS = '.tabs, .co-nav, .side-nav, .co-outline, .pm-member-settings-tabs, .pm-workspace-tabs, .pm-dc-tabs, .pm-insights-tabs, .pm-course-content-tabs, .pm-acs-stepbar';
 const MAIN = '#admin-main, #main-content, .pm-page-shell > main, .pm-auth-main, .pm-exam-taking .pm-exam-take-body, main';
 const STICKY_HEADERS = '.pm-member-compact-header, .pm-admin-topbar, .pm-v2-offer-bar, .pm-v2-header, .pm-site-header, .pm-exam-examhead';
 

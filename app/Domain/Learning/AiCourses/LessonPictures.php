@@ -2,6 +2,7 @@
 
 namespace App\Domain\Learning\AiCourses;
 
+use App\Domain\AI\Services\GenerationUsage;
 use App\Domain\Learning\AiCourses\Jobs\GenerateLessonPicture;
 use App\Models\AiCourseDraft;
 use App\Models\AiCourseLesson;
@@ -47,29 +48,29 @@ final class LessonPictures
         $text = implode("\n", array_column($lesson->content['blocks'] ?? [], 'text'));
         preg_match_all(CourseRichFigures::PICTURE, $text, $found);
         $rows = self::available() ? AiCourseLessonPicture::query()->where('lesson_id', $lesson->id)->orderByDesc('id')->limit(50)->get() : new Collection;
-        $tokens = DB::table('ai_requests')->whereIn('id', $rows->pluck('request_id')->filter()->all())->get(['id', 'input_tokens', 'output_tokens'])->keyBy('id');
+        $usage = GenerationUsage::forRequests($rows->pluck('request_id'));
         $out = [];
         foreach (array_unique($found[1]) as $target) {
-            $out[] = self::entry($lesson, $target, $target, null, $rows->firstWhere('target', $target), $tokens);
+            $out[] = self::entry($lesson, $target, $target, null, $rows->firstWhere('target', $target), $usage);
         }
         foreach ($rows->where('status', 'ready') as $row) {
             if ($row->filename !== null && str_contains($text, $row->filename)) {
-                $out[] = self::entry($lesson, $row->filename, $row->description, $row, $rows->firstWhere('target', $row->filename) ?? $row, $tokens);
+                $out[] = self::entry($lesson, $row->filename, $row->description, $row, $rows->firstWhere('target', $row->filename) ?? $row, $usage);
             }
         }
 
         return $out;
     }
 
-    private static function entry(AiCourseLesson $lesson, string $target, string $description, ?AiCourseLessonPicture $saved, ?AiCourseLessonPicture $last, Collection $tokens): array
+    private static function entry(AiCourseLesson $lesson, string $target, string $description, ?AiCourseLessonPicture $saved, ?AiCourseLessonPicture $last, array $usage): array
     {
         $status = $last === null ? 'suggested' : self::state($last);
-        $usage = $saved?->request_id ? $tokens->get($saved->request_id) : null;
 
         return [
             'target' => $target, 'description' => $last !== null && $status !== 'ready' ? $last->description : $description, 'status' => $status,
             'previewUrl' => $saved ? self::url((int) $lesson->draft_id, (string) $saved->filename) : null,
-            'tokens' => $usage ? (int) $usage->input_tokens + (int) $usage->output_tokens : null,
+            // The request being made now, otherwise the one behind the picture on screen.
+            'usage' => $usage[in_array($status, ['queued', 'running'], true) ? $last->request_id : ($saved->request_id ?? $last?->request_id)] ?? null,
             'error' => match ($status) {
                 'failed' => self::failure((string) $last->error_code),
                 'unknown' => 'The image provider did not confirm the result. Check the AI request before asking for another picture.',

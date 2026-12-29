@@ -75,7 +75,7 @@ export function ChallengeWeek({ title, todayLabel, days, href, personal = true }
         </header>
         {month
             ? <WeekCalendar title="" todayLabel={todayLabel} reload="week" personal={personal}
-                days={days.map((day) => ({ date: day.date, number: day.number, today: day.today, done: Boolean(day.completed), href: day.slug ? applicationUrl(href(day.slug)) : null }))}/>
+                days={days.map((day) => ({ date: day.date, number: day.number, today: day.today, done: Boolean(day.completed), closed: day.closed, href: day.slug ? applicationUrl(href(day.slug)) : null }))}/>
             : <>
                 <ol className="gc-week-days">
                     {shown.map((day) => {

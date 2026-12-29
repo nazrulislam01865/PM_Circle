@@ -7,7 +7,7 @@ use App\Models\AiCourseDraft;
 /** Same bounded, stable course facts for rendering and revision checks. No member or credential data. */
 final class CourseCoverPrompt
 {
-    public const DIRECTION_LENGTH = 600;
+    public const DIRECTION_LENGTH = 4000;
 
     private static function text(mixed $value, int $limit): string
     {

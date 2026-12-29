@@ -182,6 +182,9 @@
 /* Summary card */
 .nl-summary { display: grid; gap: var(--s4); padding: var(--s5); }
 .nl-setup-side { display: grid; gap: var(--s5); min-width: 0; }
+/* The image step uses the full width, so its preview sits beside the settings; the summary moves below. */
+.nl-setup.is-wide { grid-template-columns: minmax(0, 1fr); }
+.nl-setup.is-wide .nl-setup-side { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); align-items: start; }
 .nl-readiness ul { display: grid; gap: var(--s3); }
 .nl-readiness li { display: flex; gap: var(--s2); align-items: flex-start; }
 .nl-readiness li > i { flex-shrink: 0; width: .5rem; height: .5rem; margin-top: .4rem; border-radius: var(--radius-pill); background: var(--pm-guide-green); }

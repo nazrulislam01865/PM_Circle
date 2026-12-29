@@ -201,6 +201,7 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix(ApplicationPath::ADM
         Route::post('/ai/test', 'testAi')->middleware('throttle:5,1,newsletter-ai-test')->name('ai.test');
         Route::post('/ai/activate', 'activateAi')->middleware('throttle:10,1,newsletter-ai-activate')->name('ai.activate');
         Route::put('/settings', 'update')->middleware('throttle:60,1,newsletter-settings-update')->name('settings.update');
+        Route::post('/image-preview', \App\Http\Controllers\Admin\AI\ImageRulesPreviewController::class)->middleware('throttle:10,1,newsletter-image-preview')->name('image-preview');
         Route::post('/automation', 'automate')->middleware('throttle:10,1,newsletter-automation')->name('automation');
         Route::post('/simulate', 'simulate')->middleware('throttle:20,1,newsletter-simulate')->name('simulate');
         Route::post('/drafts', 'draft')->middleware('throttle:6,1,newsletter-drafts-store')->name('drafts.store');
@@ -836,6 +837,7 @@ Route::middleware(['auth', 'pm.admin', 'verified', 'throttle:60,1'])
         $workspaceDaily = WorkspaceController::class;
         Route::get('/daily-challenge/workspace', [$workspaceDaily, 'index'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace');
         Route::put('/daily-challenge/workspace/settings', [$workspaceDaily, 'settings'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.settings');
+        Route::post('/daily-challenge/workspace/image-preview', \App\Http\Controllers\Admin\AI\ImageRulesPreviewController::class)->withoutMiddleware('throttle:60,1')->middleware('throttle:10,1,daily-image-preview')->name('daily-challenge.workspace.image-preview');
         Route::post('/daily-challenge/workspace/drafts', [$workspaceDaily, 'create'])->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-generation')->name('daily-challenge.workspace.create');
         Route::get('/daily-challenge/workspace/drafts/{draft}', [$workspaceDaily, 'show'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.show');
         Route::get('/daily-challenge/workspace/drafts/{draft}/cover-preview', [$workspaceDaily, 'coverPreview'])->whereNumber('draft')->withoutMiddleware('throttle:60,1')->middleware('throttle:admin-daily-workspace')->name('daily-challenge.workspace.cover-preview');

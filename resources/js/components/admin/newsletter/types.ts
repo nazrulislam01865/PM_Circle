@@ -1,3 +1,5 @@
+import type { GenUsage } from '@/components/admin/ai/GenerationUsage';
+import type { ImageRules } from '@/components/admin/ai/ImageRulesEditor';
 import type { ConnectionDisplay } from '@/components/admin/ai/ConnectionControls';
 
 export type Toggle = { name: string; active: boolean };
@@ -33,6 +35,8 @@ export type NewsletterSettings = {
     hero: boolean;
     hero_style: 'varied' | 'monochrome' | 'minimal' | 'abstract';
     cover_fallback: boolean;
+    image_rules: ImageRules | null;
+    image_instructions: string;
     max_retries: number;
     monthly_cap: number;
     setup_complete: boolean;
@@ -113,6 +117,7 @@ export type Run = {
     stages: Stage[];
     message: string | null;
     tokens: number;
+    usage: GenUsage | null;
     slot_at: string | null;
     created_at: string;
     issue_id: number | null;
@@ -172,6 +177,7 @@ export type Issue = {
     cover_status: string;
     cover: string | null;
     cover_message: string | null;
+    cover_usage: GenUsage | null;
     reject_reason: string | null;
     revision: number;
     publication_at: string | null;

@@ -9,7 +9,7 @@ const controller = read('app/Http/Controllers/Learning/DemoCourseController.php'
 const request = read('app/Http/Requests/Admin/SaveLearningCourseRequest.php');
 const mapper = read('app/Services/Learning/CourseWorkbookMapper.php');
 test('course metadata is independently editable and rendered without empty sections', () => {
-    for (const [field, label] of [['audience','Who it’s for'], ['language','Course language'], ['source_attribution','Reference'], ['course_note','Course note']]) {
+    for (const [field, label] of [['audience','Who it’s for'], ['language','Course language'], ['course_note','Course note']]) {
         assert.ok(editor.includes(`${label} (optional)`));
         assert.ok(editor.includes(`setPresentation('${field}'`));
         assert.ok(editor.includes(`fieldError('presentation.${field}')`));
@@ -17,6 +17,9 @@ test('course metadata is independently editable and rendered without empty secti
         assert.ok(detail.includes(`['${label}', course.presentation?.${field}]`));
         assert.ok(mapper.includes(`'${field}'=>`));
     }
+    // References are listed with the course resources.
+    assert.ok(editor.includes('Reference (optional)') && request.includes("'presentation.source_attribution' => ['nullable', 'string', 'max:"));
+    assert.match(detail, /<h3>Sources<\/h3><LinkedReferences text=\{sources\}/);
     assert.match(detail, /filter\(\(\[, value\]\) => value\?\.trim\(\)\)/);
     assert.match(request, /'summary' => \['required', 'string', 'max:5000'\]/);
 });

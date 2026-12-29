@@ -194,16 +194,6 @@
     .pm-pmp-history-table .pm-pmp-details-row, .pm-pmp-history-table .pm-pmp-details-row > td { display: block; width: 100%; min-width: 0; padding: 0; height: auto; }
     .pm-pmp-history-table .pm-pmp-status { max-width: 100%; white-space: normal; }
     .pm-pmp-history-details > div { min-width: 0; }
-    /* Cue card controls share a single compact grid; the card remains readable
-       without forcing a square aspect ratio on small phones. */
-    .pm-lesson-between:has(.pm-lesson-cue-pagination) { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--s2); }
-    .pm-lesson-between:has(.pm-lesson-cue-pagination) > p { margin: 0; }
-    .pm-lesson-cue-pagination.pm-course-workspace-actions { display: grid; grid-template-columns: minmax(0,1fr) auto auto auto; gap: var(--s1); align-items: center; width: 100%; }
-    .pm-lesson-cue-pagination > span { font-size: var(--text-xs); min-width: 0; }
-    .pm-lesson-cue-pagination .pm-guide-button { width: var(--control-touch); min-width: var(--control-touch); height: var(--control-touch); padding: 0; justify-content: center; }
-    .pm-lesson-cue-rotor { aspect-ratio: auto; min-height: 12rem; }
-    .pm-lesson-cue-side { gap: var(--s3); }
-    .pm-lesson-cue-answer.pm-course-workspace-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
     .pm-lesson-mobile-bar { padding: var(--s1); gap: var(--s1); }
     .pm-lesson-mobile-bar .pm-guide-button { min-height: var(--control-touch); gap: var(--s1); padding: var(--s1); font-size: var(--text-xs); line-height: var(--line-xs); white-space: normal; }
     /* Prevent intrinsic flex/grid widths and long content from widening the
@@ -213,8 +203,6 @@
     :is(.pm-app,.pm-dashboard,.pm-home-v2-shell) :is(.pm-member-public-content,.pm-container,.pm-v2-container,.pm-dash-body) :is(img,video,iframe) { max-width: 100%; }
 }
 @media (max-width: 23.5rem) {
-    .pm-lesson-cue-pagination.pm-course-workspace-actions { grid-template-columns: minmax(0,1fr) auto auto auto; }
-    .pm-lesson-cue-pagination > span:first-child { overflow-wrap: anywhere; }
     .pm-profile-section-jump > .pm-compact-progress { font-size: var(--text-xs); }
 }
 

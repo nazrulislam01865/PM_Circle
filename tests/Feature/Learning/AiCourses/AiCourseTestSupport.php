@@ -24,7 +24,7 @@ trait AiCourseTestSupport
         $this->withoutVite();
         $this->withoutMiddleware(ThrottleRequests::class);
         config(['pm-ai.enabled' => true, 'pm-ai.editorial_enabled' => true, 'pm-ai.api_key' => 'test-key', 'pm-ai.allowed_models' => ['gpt-5-nano'],
-            'pm-ai.global_daily_budget_usd' => 50, 'pm-ai.global_monthly_budget_usd' => 500, 'pm-ai.editorial_budget_usd' => 50,
+            'pm-ai.global_daily_budget_usd' => 50, 'pm-ai.global_monthly_budget_usd' => 500, 'pm-ai.editorial_budget_usd' => 50, 'pm-ai.course_source_search' => false,
             'pmwaypoint.ai_courses_publish' => false]);
         DB::table('ai_features')->whereIn('code', ['course_outline', 'course_lesson_draft'])->update(['enabled' => $enabled, 'model' => 'gpt-5-nano']);
         DB::table('ai_model_prices')->insert(['model' => 'gpt-5-nano', 'input_usd_per_m' => 1, 'cached_input_usd_per_m' => 0.1, 'output_usd_per_m' => 4, 'effective_from' => now()->subDay(), 'created_at' => now(), 'updated_at' => now()]);

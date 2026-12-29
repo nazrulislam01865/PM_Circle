@@ -102,7 +102,7 @@ export function CourseDetailHero({ course, isMember, saved, saving, onSave, save
 
 /** A course with no goals, notes or longer description gets no empty box. */
 export const hasOverview = (course: DemoCourseDetailData) => !!(course.objectives?.length || course.presentation?.tags?.length || course.topicTags?.length
-    || [course.presentation?.audience, course.presentation?.language, course.presentation?.source_attribution, course.presentation?.course_note].some(value => value?.trim())
+    || [course.presentation?.audience, course.presentation?.language, course.presentation?.course_note].some(value => value?.trim())
     || (course.overview || course.summary).trim() !== course.summary.trim());
 
 export function CourseDetailOverview({ course }: { course: DemoCourseDetailData }) {
@@ -116,9 +116,8 @@ export function CourseDetailOverview({ course }: { course: DemoCourseDetailData 
         {([
             ['Who it’s for', course.presentation?.audience],
             ['Course language', course.presentation?.language],
-            ['Reference', course.presentation?.source_attribution],
             ['Course note', course.presentation?.course_note],
-        ] as const).filter(([, value]) => value?.trim()).map(([label, value]) => <div className="pm-course-detail-information" key={label}><h3>{label === 'Who it’s for' ? (copy?.audience_title ?? label) : label}</h3>{label === 'Reference' ? <LinkedReferences text={value ?? ''}/> : <p className="pm-course-detail-full-description">{label === 'Course language' ? courseLanguageLabel(value ?? '') : value}</p>}</div>)}
+        ] as const).filter(([, value]) => value?.trim()).map(([label, value]) => <div className="pm-course-detail-information" key={label}><h3>{label === 'Who it’s for' ? (copy?.audience_title ?? label) : label}</h3><p className="pm-course-detail-full-description">{label === 'Course language' ? courseLanguageLabel(value ?? '') : value}</p></div>)}
         {skills.length > 0 && <><h3>Topics</h3><ul className="co-skills">{skills.map(skill => <li key={skill}>{skill}</li>)}</ul></>}
     </DetailSection>;
 }
@@ -213,10 +212,16 @@ export function CourseDetailPracticePanel({ course, practice, canRead, lessonRoo
     </DetailSection>;
 }
 
+/** Files need access; the sources a course was written from are shown to everyone. */
+export const hasResources = (course: DemoCourseDetailData, resources: CourseResourceData[], canRead: boolean) =>
+    !!course.presentation?.source_attribution?.trim() || (canRead && resources.length > 0);
+
 export function CourseDetailResourcesPanel({ course, resources, canRead }: { course: DemoCourseDetailData; resources: CourseResourceData[]; canRead: boolean }) {
-    if (!canRead || !resources.length) return null;
+    if (!hasResources(course, resources, canRead)) return null;
+    const sources = course.presentation?.source_attribution?.trim();
     return <DetailSection id="resources" title="Resources">
-        <CourseResourceList courseSlug={course.slug} resources={resources} canRead={canRead}/>
+        {sources && <div className="pm-course-detail-information"><h3>Sources</h3><LinkedReferences text={sources}/></div>}
+        {canRead && resources.length > 0 && <CourseResourceList courseSlug={course.slug} resources={resources} canRead={canRead}/>}
     </DetailSection>;
 }
 

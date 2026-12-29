@@ -46,7 +46,7 @@ export function BriefSummary({
             {brief.references.length ? (
                 <LinkedReferences text={brief.references} />
             ) : (
-                <p>None provided. Do not invent citations or statistics.</p>
+                <p>None provided. AI searches for sources before it writes.</p>
             )}
             <p className="pm-acs-small">
                 The AI generator drafts the course around your outcomes and work

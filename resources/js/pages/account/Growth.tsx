@@ -29,6 +29,7 @@ type WeekDay = {
   number: number;
   today: boolean;
   done: boolean;
+  closed?: boolean;
   href: string | null;
 };
 type Workspace = {
@@ -258,7 +259,7 @@ function Overview({ w, completion }: { w: Workspace; completion: number | null }
           </div>
           <div className="card">
             <WeekCalendar title="Your calendar" todayLabel="Today" reload="workspace"
-              days={(w.week ?? []).map((day) => ({ date: day.date, number: day.number, today: day.today, done: day.done, href: day.href ? applicationUrl(day.href) : null }))} />
+              days={(w.week ?? []).map((day) => ({ date: day.date, number: day.number, today: day.today, done: day.done, closed: day.closed, href: day.href ? applicationUrl(day.href) : null }))} />
           </div>
         </div>
         <aside className="sidebar stack">

@@ -976,6 +976,7 @@
     "Crop and upload": "text, ProfileImageCropDialog",
     "Crosses out an answer option you want to eliminate, so you can focus on more likely options.": "p, ExamToolGuide",
     "Cue card removed.": "text, ReadingLibrary",
+    "Cue card {0}: {1}": "aria-label, LessonStudyCards",
     "Cue cards": "text, LessonStudyCards",
     "Current": "span, PmpExamNavigator",
     "Current AI allowance": "aria-label, PlanUsage",
@@ -2111,6 +2112,7 @@
     "Next Question": "text, InterviewFeedback",
     "Next action": "small, PmpWorkspacePanels",
     "Next advertisement": "aria-label, Index",
+    "Next cue card": "aria-label, LessonStudyCards",
     "Next cue card set": "aria-label, LessonStudyCards",
     "Next exam simulator": "aria-label, HomePathway",
     "Next filtered question": "aria-label, PmpExamReviewView",
@@ -2593,6 +2595,7 @@
     "Practice | {0}": "title, CoursePractice",
     "Practice · Question {0} of {1}": "strong, Practice",
     "Practise at your own pace": "message, MemberHeaderSlider",
+    "Practised": "label, LessonStudyCards",
     "Prefer another route?": "h3, StartingPointResult",
     "Prefer not to say": "text, discover-pm",
     "Prefer typing?": "p, ResumeAssistant",
@@ -2633,6 +2636,7 @@
     "Previous": "button, PmpExamTakingView",
     "Previous Marked": "button, PmpExamTakingView",
     "Previous advertisement": "aria-label, Index",
+    "Previous cue card": "aria-label, LessonStudyCards",
     "Previous cue card set": "aria-label, LessonStudyCards",
     "Previous exam simulator": "aria-label, HomePathway",
     "Previous expiry: {0}": "message, PlanUsage",
@@ -4614,6 +4618,7 @@
     "{0} of {1} lessons complete": "span, CourseWorkspace",
     "{0} of {1} lessons completed": "p, CoursePrototype",
     "{0} of {1} modules complete": "small, ModuleChecklist",
+    "{0} of {1} practised": "span, LessonStudyCards",
     "{0} of {1} questions already used": "span, PmpStartExamDialog",
     "{0} of {1} questions answered. Unanswered objective questions count as incorrect. Open-ended answers are for self-review. Your answers cannot be changed after submission.": "DialogDescription, CoursePractice",
     "{0} of {1} questions checked": "message, LessonStudyCards",
@@ -4727,5 +4732,6 @@
     "✓ Mobile verified": "strong, RegisterStepComplete",
     "📋 10 questions": "span, SkillsCheck",
     "📋 18 practice activities": "span, StartingPointResult",
-    "📖 6 modules": "span, StartingPointResult"
+    "📖 6 modules": "span, StartingPointResult",
+    "Sources": "text, CourseDetail"
 }

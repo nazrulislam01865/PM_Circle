@@ -25,6 +25,6 @@ test('profile, cue cards and member CTAs share the existing responsive styleshee
     assert.match(jump, /className="pm-profile-mobile-jump"/);
     assert.match(jump, /if \(item\) jump\(item.id\)/);
     assert.match(css, /\.pm-hero-cover-action > span \{ display: none; \}/);
-    for (const selector of ['.pm-ach-card','.pm-if-upload-zone','.pm-pmp-study-date','.pm-resume-add','.pm-activity-clear','.pm-lesson-cue-pagination']) assert.ok(css.includes(selector));
+    for (const selector of ['.pm-ach-card','.pm-if-upload-zone','.pm-pmp-study-date','.pm-resume-add','.pm-activity-clear']) assert.ok(css.includes(selector));
     assert.match(css, /flex-wrap: wrap; gap: var\(--s1\) var\(--s2\); overflow: visible/);
 });

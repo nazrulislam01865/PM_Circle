@@ -1,0 +1,33 @@
+/* Progress, tokens and cost of anything AI generates in the admin area. */
+.pm-gen-progress {
+    display: grid;
+    gap: var(--s2);
+    width: 100%;
+    min-width: 0;
+    padding: var(--s3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--ink);
+    text-align: left;
+}
+.pm-gen-progress > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s1) var(--s3); }
+.pm-gen-progress > div span { font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.pm-gen-progress progress { appearance: none; display: block; width: 100%; height: .5rem; border: 0; border-radius: 1rem; background: var(--border); overflow: hidden; }
+.pm-gen-progress progress::-webkit-progress-bar { background: var(--border); }
+.pm-gen-progress progress::-webkit-progress-value { border-radius: 1rem; background: var(--primary); transition: width .9s linear; }
+.pm-gen-progress progress::-moz-progress-bar { border-radius: 1rem; background: var(--primary); }
+.pm-gen-usage { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); margin: 0; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.pm-gen-usage small { flex-basis: 100%; font-size: inherit; color: color-mix(in srgb, var(--ink) 68%, var(--surface)); }
+@media (prefers-reduced-motion: reduce) { .pm-gen-progress progress::-webkit-progress-value { transition: none; } }
+
+/* Delete stays visible for a course with learners; choosing it explains why it is not possible. */
+.pm-course-actions-menu [data-slot="dropdown-menu-item"].is-unavailable, .pm-acs .pm-acs-btn.is-unavailable { opacity: .55; }
+
+/* Sources of an AI course. */
+html ol.pm-acs-sources { display: grid; gap: var(--s3); margin: var(--s3) 0 !important; padding: 0 !important; list-style: none; counter-reset: source; }
+.pm-acs-sources li { counter-increment: source; position: relative; display: grid; gap: var(--s1); justify-items: start; min-width: 0; padding: var(--s3) var(--s3) var(--s3) 3rem; border: 1px solid var(--border); border-radius: var(--radius-control); }
+.pm-acs-sources li::before { content: counter(source); position: absolute; left: var(--s3); top: var(--s3); font-weight: var(--semibold); font-variant-numeric: tabular-nums; }
+.pm-acs-sources div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); min-width: 0; overflow-wrap: anywhere; }
+html .pm-acs-sources a { color: var(--primary); font-weight: var(--semibold); text-decoration: underline; text-underline-offset: 3px; }
+.pm-acs-sources p { margin: 0; font-size: var(--text-sm); }

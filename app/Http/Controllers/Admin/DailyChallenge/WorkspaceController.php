@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin\DailyChallenge;
 
+use App\Domain\AI\Services\GenerationUsage;
+use App\Domain\AI\Services\ImageRules;
 use App\Domain\AI\Services\AiAdminAccess;
 use App\Domain\AI\Services\AiEditorialService;
 use App\Domain\AI\Services\AiFeatureRouting;
@@ -65,12 +67,13 @@ final class WorkspaceController extends Controller
             $props['frequencyOptions'] = $master['daily_challenge_frequency'];
             $props['weekdayOptions'] = $master['daily_challenge_weekday'];
         }
-        if ($section === 'setup' && $tab === 'ai') $props['coverConnection'] = app(\App\Domain\AI\Services\EditorialImageConnection::class)->status();
+        if ($section === 'setup' && $tab === 'content') $props['coverSize'] = app(\App\Domain\AI\Services\EditorialImageConnection::class)->configuration()['size'] ?? null;
+        if ($section === 'setup' && in_array($tab, ['ai', 'content'], true)) $props['coverConnection'] = app(\App\Domain\AI\Services\EditorialImageConnection::class)->status();
         if ($section === 'challenges') {
             $localNow = now('Asia/Dhaka');
             $next = null;
             if ($settings->enabled) {
-                for ($day = 0; $day < 8; $day++) {
+                for ($day = 0; $day < 400; $day++) {
                     $candidate = Carbon::parse($localNow->copy()->addDays($day)->toDateString().' '.$props['settings']['generate_time'], 'Asia/Dhaka');
                     if (WorkspaceRules::eligibleDay($settings, $candidate->toDateString()) && $candidate->isFuture()) { $next = $candidate; break; }
                 }
@@ -156,7 +159,9 @@ final class WorkspaceController extends Controller
                 $attempts = DB::table('ai_requests')->where('feature_code','scenario_generate')->where('subject_type','editorial_draft')
                     ->whereIn('subject_id', $props['drafts']->getCollection()->pluck('id'))->orderBy('id')
                     ->get(['id','subject_id','status','model','error_code','generation_diagnostics','created_at','completed_at'])->groupBy('subject_id');
-                $props['drafts']->through(function ($draft) use ($attempts) {
+                $usage = GenerationUsage::forSubjects(['editorial_draft', 'daily_challenge_image'], $props['drafts']->getCollection()->pluck('id'));
+                $props['drafts']->through(function ($draft) use ($attempts, $usage) {
+                    $draft['usage'] = $usage[$draft['id']] ?? null;
                     $draft['attempt_history'] = $attempts->get($draft['id'], collect())->values()->all();
                     return $draft;
                 });
@@ -168,11 +173,13 @@ final class WorkspaceController extends Controller
                     return preg_match('/-(\d+)$/D', $row->slug, $match) ? (int) $match[1] : null;
                 })->filter()->unique();
                 $drafts = $ids->isEmpty() ? collect() : $this->drafts()->where('status', 'published')->whereIn('id', $ids)->get(['id','feature','status','payload_encrypted','cover_status','cover_error_code'])->keyBy('id');
-                return $page->through(function ($row) use ($drafts) {
+                $usage = GenerationUsage::forSubjects(['editorial_draft', 'daily_challenge_image'], $drafts->keys());
+                return $page->through(function ($row) use ($drafts, $usage) {
                     $row->cover_ready = (bool) $row->cover_image_path;
                     $draft = preg_match('/-(\d+)$/D', $row->slug, $match) ? $drafts->get((int) $match[1]) : null;
                     $verified = $draft && DailyChallengeCoverWorkflow::targetMatches($draft, $row);
                     $row->cover_draft_id = $verified ? $draft->id : null;
+                    $row->usage = $verified ? ($usage[$draft->id] ?? null) : null;
                     $row->cover_status = $row->cover_ready ? 'ready' : ($verified ? $draft->cover_status : null);
                     $row->cover_error_code = $verified ? $draft->cover_error_code : null;
                     unset($row->cover_image_path);
@@ -250,13 +257,14 @@ final class WorkspaceController extends Controller
     public function settings(Request $request, AiAdminAccess $access, DailyChallengeSettings $policy)
     {
         $access->authorize($request->user(), 'ai.manage_editorial');
-        $tab = $request->validate(['tab'=>['required',Rule::in(['schedule','content','template','assessment','ai','review'])]])['tab'];
+        $tab = $request->validate(['tab'=>['required',Rule::in(['schedule','content','template','assessment','ai','review','image'])]])['tab'];
         $rules = match ($tab) {
-            'schedule' => ['enabled'=>'required|boolean','auto_publish'=>'required|boolean','frequency'=>['required', Rule::in(['daily','weekdays','weekly']), Rule::exists('master_data_options', 'value')->where('category', 'daily_challenge_frequency')->where('is_active', true)], 'weekly_day'=>['exclude_unless:frequency,weekly','required',Rule::in(['1','2','3','4','5','6','7']),Rule::exists('master_data_options','value')->where('category','daily_challenge_weekday')->where('is_active',true)],'generate_time'=>'required|date_format:H:i','publish_time'=>'required|date_format:H:i|after:generate_time','expiry_hours'=>'required|integer|between:1,168'],
+            'schedule' => ['enabled'=>'required|boolean','auto_publish'=>'required|boolean','frequency'=>['required', Rule::in(['daily','weekdays','weekly','custom','dates']), Rule::when(in_array($request->input('frequency'), ['daily','weekdays','weekly'], true), [Rule::exists('master_data_options', 'value')->where('category', 'daily_challenge_frequency')->where('is_active', true)])], 'start_date'=>['sometimes','nullable','date_format:Y-m-d'], 'publish_days'=>['exclude_unless:frequency,custom','required','array','min:1'], 'publish_days.*'=>['integer','between:1,7','distinct'], 'publish_dates'=>['exclude_unless:frequency,dates','required','array','min:1','max:60'], 'publish_dates.*'=>['date_format:Y-m-d','distinct'], 'weekly_day'=>['exclude_unless:frequency,weekly','required',Rule::in(['1','2','3','4','5','6','7']),Rule::exists('master_data_options','value')->where('category','daily_challenge_weekday')->where('is_active',true)],'generate_time'=>'required|date_format:H:i','publish_time'=>'required|date_format:H:i|after:generate_time','expiry_hours'=>'required|integer|between:1,168'],
             'content' => ['keywords'=>'sometimes|nullable|string|max:6000','topics'=>'required_without:keywords|nullable|string|max:6000','cooldown'=>'required|integer|between:0,30','similarity'=>'required|integer|between:50,100','beginner'=>'required|integer|between:0,100','intermediate'=>'required|integer|between:0,100','advanced'=>'required|integer|between:0,100','tone'=>'required|string|max:6000','guidance'=>'required|string|max:6000'],
             'template' => array_fill_keys(['tags','title','situation','question','takeaway','facts','tag_instruction'], 'required|string|max:6000') + ['criteria'=>'sometimes|required|string|max:6000'],
             'assessment' => ['criteria'=>'required|string|max:6000','fixed_rubric'=>'present|array|max:5','fixed_rubric.*'=>'required|array:key,description,max_points','fixed_rubric.*.key'=>'required|string|distinct|max:60|regex:/^[a-z][a-z0-9_]*$/','fixed_rubric.*.description'=>'required|string|max:500','fixed_rubric.*.max_points'=>'required|integer|between:1,10'],
-            'ai' => ['cover_enabled'=>'sometimes|boolean','cover_prompt'=>'sometimes|nullable|string|max:1000','timeout'=>'required|integer|between:8,45','retries'=>'required|integer|between:0,5','fallback'=>'required|in:hold,backup','notify'=>'required|in:Editorial team,Disabled','auto_review'=>'sometimes|boolean','max_reviews_per_user_daily'=>'sometimes|integer|between:1,50'],
+            'ai' => ['cover_enabled'=>'sometimes|boolean','cover_prompt'=>'sometimes|nullable|string|max:4000','timeout'=>'required|integer|between:8,45','retries'=>'required|integer|between:0,5','fallback'=>'required|in:hold,backup','notify'=>'required|in:Editorial team,Disabled','auto_review'=>'sometimes|boolean','max_reviews_per_user_daily'=>'sometimes|integer|between:1,50'],
+            'image' => ['cover_enabled'=>'required|boolean','cover_prompt'=>'nullable|string|max:4000'] + ImageRules::validation('image_rules'),
             'review' => ['auto_review'=>'required|boolean','max_reviews_per_user_daily'=>'required|integer|between:1,50'],
         };
         $data = $request->validate($rules);
@@ -298,9 +306,14 @@ final class WorkspaceController extends Controller
         if ($tab === 'schedule' && $data['enabled'] && ! $policy->isReady()) throw ValidationException::withMessages(['enabled'=>'Configure the Daily Challenge AI connection before enabling automation.']);
         DB::transaction(function () use ($tab,$data,$access,$request) {
             $before = DB::table('daily_challenge_settings')->where('id',1)->lockForUpdate()->firstOrFail();
-            $values = $tab === 'schedule' ? array_diff_key($data, ['weekly_day'=>true]) : [];
-            if ($tab === 'schedule' && isset($data['weekly_day'])) {
-                $values['workspace_rules'] = json_encode(array_replace(WorkspaceRules::get($before), ['weekly_day'=>(string) $data['weekly_day']]), JSON_THROW_ON_ERROR);
+            $days = array_intersect_key($data, array_flip(['weekly_day','publish_days','publish_dates','start_date']));
+            $values = $tab === 'schedule' ? array_diff_key($data, $days) : [];
+            if ($tab === 'schedule' && $days) {
+                if (isset($days['weekly_day'])) $days['weekly_day'] = (string) $days['weekly_day'];
+                if (isset($days['publish_days'])) { $days['publish_days'] = array_map('intval', $days['publish_days']); sort($days['publish_days']); }
+                if (isset($days['publish_dates'])) sort($days['publish_dates']);
+                if (array_key_exists('start_date', $days)) $days['start_date'] = (string) $days['start_date'];
+                $values['workspace_rules'] = json_encode(array_replace(WorkspaceRules::get($before), $days), JSON_THROW_ON_ERROR);
             }
             if ($tab === 'review') {
                 $values = $data;

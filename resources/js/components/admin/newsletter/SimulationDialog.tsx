@@ -1,3 +1,4 @@
+import { GenerationProgress, GenerationUsage } from '@/components/admin/ai/GenerationUsage';
 import { router } from '@inertiajs/react';
 import { Check, LoaderCircle, Zap } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -213,6 +214,14 @@ export function SimulationDialog({
                             and is not published until someone approves it.
                         </p>
                     )}
+                    {busy === 'draft' && (
+                        <GenerationProgress
+                            title="Generating the draft"
+                            queued={!draft || draft.status === 'queued'}
+                            usage={draft?.usage}
+                            typical={60}
+                        />
+                    )}
                     {rows.length > 0 && (
                         <>
                             <ol>
@@ -257,6 +266,9 @@ export function SimulationDialog({
                             You can close this window; the draft continues.
                             Tokens are added when each AI step finishes.
                         </p>
+                    )}
+                    {busy !== 'draft' && draft && (
+                        <GenerationUsage usage={draft.usage} />
                     )}
                     {draft?.status === 'completed' &&
                         (draft.issue_id ? (

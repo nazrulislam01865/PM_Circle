@@ -49,6 +49,18 @@ final class CommentMentionNotificationTest extends TestCase
         $this->actingAs($other)->getJson('/notifications/feed')->assertOk()->assertJsonCount(0, 'items');
     }
 
+    public function test_replying_to_a_staff_members_comment_keeps_the_prefilled_mention(): void
+    {
+        Queue::fake();
+        $actor = $this->member('Author');
+        $staff = User::factory()->create(['name' => 'Staff Person', 'is_admin' => true]);
+        $post = Post::create(['author_id' => $actor->id, 'body' => 'Discussion', 'visibility' => 'public', 'status' => 'published']);
+        $root = $post->comments()->create(['author_id' => $staff->id, 'body' => 'Root']);
+
+        $this->actingAs($actor)->postJson('/posts/'.$post->id.'/comments', ['body' => '@Staff Person thanks', 'parent_id' => $root->id, 'reply_to_id' => $root->id,
+            'mentions' => [['id' => $staff->id, 'start' => 0]]])->assertCreated()->assertJsonPath('comment.mentions.0.id', $staff->id);
+    }
+
     public function test_nested_reply_mentions_actual_target_without_follow_and_rejects_unrelated_targets(): void
     {
         Queue::fake();

@@ -10,7 +10,7 @@ final class WorkspaceRules
     public static function defaults(): array
     {
         return [
-            'topics' => '', 'keywords' => '', 'weekly_day' => '1',
+            'topics' => '', 'keywords' => '', 'weekly_day' => '1', 'publish_days' => [], 'publish_dates' => [], 'start_date' => '', 'image_rules' => null,
             'cover_enabled' => (bool) config('pm-ai.daily_cover_enabled'), 'cover_prompt' => '', 'cooldown' => 7, 'similarity' => 80,
             'beginner' => 30, 'intermediate' => 50, 'advanced' => 20,
             'tone' => 'Use simple, natural English for professionals in Bangladesh. Use short sentences, familiar words and realistic local situations.',
@@ -134,10 +134,14 @@ final class WorkspaceRules
     public static function eligibleDay(object $settings, string $date): bool
     {
         $day = Carbon::parse($date, 'Asia/Dhaka');
+        $start = (string) self::get($settings)['start_date'];
+        if ($start !== '' && $day->toDateString() < $start) return false;
         return match ($settings->frequency ?? 'daily') {
             'daily' => true,
             'weekdays' => ! $day->isWeekend(),
             'weekly' => (string) $day->isoWeekday() === (string) self::get($settings)['weekly_day'],
+            'custom' => in_array($day->isoWeekday(), array_map('intval', self::get($settings)['publish_days']), true),
+            'dates' => in_array($day->toDateString(), self::get($settings)['publish_dates'], true),
             default => false,
         };
     }

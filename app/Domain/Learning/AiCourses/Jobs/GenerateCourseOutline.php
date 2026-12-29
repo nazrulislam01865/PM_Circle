@@ -16,11 +16,12 @@ final class GenerateCourseOutline implements ShouldQueue
 
     public int $timeout = 170;
 
-    public function __construct(public readonly int $jobId) {}
+    /** @param  bool  $sourced  the web search for sources already ran in a previous queue run of this job */
+    public function __construct(public readonly int $jobId, public readonly bool $sourced = false) {}
 
     public function handle(CourseGenerationService $generation): void
     {
-        $generation->runOutline($this->jobId);
+        $generation->runOutline($this->jobId, $this->sourced);
     }
 
     public function failed(?Throwable $failure): void

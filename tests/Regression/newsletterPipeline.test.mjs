@@ -113,7 +113,7 @@ test('every newsletter admin route has a permission and its own rate limit', () 
         (match) => match[1],
     );
     const access = read('config/admin-access.php');
-    assert.equal(names.length, 24);
+    assert.equal(names.length, 25);
     for (const name of names)
         assert.ok(
             access.includes(`'admin.newsletter.${name}'`),

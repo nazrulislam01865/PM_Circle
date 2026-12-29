@@ -6,6 +6,7 @@ import { BookOpen, CheckCircle2, Clock3, Eye, EyeOff, Pencil, Plus, Search, Uplo
 import { useState, type FormEvent } from 'react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { DeleteContentDialog } from '@/components/pm/DeleteContentDialog';
+import { CourseInUseDialog } from '@/components/admin/learning/CourseInUseDialog';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 import { AdminLayout } from '@/layouts/admin/AdminLayout';
 
@@ -37,6 +38,7 @@ export default function LearningCourses({ courses, filters, stats, canArchive }:
     const [status, setStatus] = useState(filters.status);
     const [changing, setChanging] = useState<number | null>(null);
     const [deleting, setDeleting] = useState<CourseRow | null>(null);
+    const [inUse, setInUse] = useState<CourseRow | null>(null);
     const [actionError, setActionError] = useState('');
     const { flash } = usePage<{ flash?: { status?: string } }>().props;
     const applyFilters = (event: FormEvent<HTMLFormElement>) => {
@@ -106,7 +108,7 @@ export default function LearningCourses({ courses, filters, stats, canArchive }:
                                 {publish && <DropdownMenuItem disabled={!course.isPublished && (course.category === null || course.accessTier === null)} onSelect={() => toggle(course)}>{course.isPublished ? <EyeOff/> : <Eye/>}{course.isPublished ? 'Unpublish' : course.category === null || course.accessTier === null ? 'Publish (set category and access first)' : 'Publish'}</DropdownMenuItem>}
                                 {remove && <><DropdownMenuSeparator/>
                                 {canArchive && (course.isArchived || course.enrolledCount > 0) && <DropdownMenuItem onSelect={() => archive(course)}>{course.isArchived ? <ArchiveRestore/> : <Archive/>}{course.isArchived ? 'Restore course' : 'Archive course'}</DropdownMenuItem>}
-                                {course.enrolledCount === 0 && <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(course)}><Trash2/> Delete course</DropdownMenuItem>}</>}
+                                <DropdownMenuItem variant="destructive" className={course.enrolledCount ? 'is-unavailable' : undefined} aria-disabled={course.enrolledCount > 0 || undefined} onSelect={() => course.enrolledCount ? setInUse(course) : setDeleting(course)}><Trash2/> Delete course</DropdownMenuItem></>}
                             </DropdownMenuContent>
                         </DropdownMenu></td>
                     </tr>)}</tbody>
@@ -118,6 +120,8 @@ export default function LearningCourses({ courses, filters, stats, canArchive }:
                 <LinkedPagination links={courses.links} label="Course table pages"/>
             </div>
         </section>
+        {inUse && <CourseInUseDialog title={inUse.title} enrolled={inUse.enrolledCount} archived={inUse.isArchived} inLibrary actionLabel="Archive course"
+            onAction={canArchive ? () => { archive(inUse); setInUse(null); } : undefined} onClose={() => setInUse(null)}/>}
         {deleting && <DeleteContentDialog open kind="course" endpoint={`/admin/learning/courses/${deleting.id}`}
             description={`${deleting.title} will be removed from the course library and unavailable to learners. Existing learner records and certificates will be retained.`}
             onClose={() => setDeleting(null)} onDeleted={() => router.get(applicationUrl('/admin/learning/courses'), filters, {preserveScroll: true, preserveState: true})}/>}

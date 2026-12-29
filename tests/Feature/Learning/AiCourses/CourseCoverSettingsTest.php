@@ -92,7 +92,7 @@ final class CourseCoverSettingsTest extends TestCase
         $this->assertSame(2, $calls, 'A repeated delivery never pays twice.');
         $this->assertStringContainsString($row->filename, $lesson->refresh()->content['blocks'][0]['text']);
         $shown = \App\Domain\Learning\AiCourses\LessonPictures::forLesson($lesson)[0];
-        $this->assertSame(['ready', 125], [$shown['status'], $shown['tokens']]);
+        $this->assertSame(['ready', 125], [$shown['status'], $shown['usage']['inputTokens'] + $shown['usage']['outputTokens']]);
         // A failed replacement keeps the current picture and explains why.
         $this->post(route('admin.ai-courses.lessons.picture', [$draft->id, $lesson->id], false), ['target' => $row->filename, 'description' => 'Another plan'])->assertSessionHasNoErrors();
         $run((int) \App\Models\AiCourseLessonPicture::query()->max('id'));

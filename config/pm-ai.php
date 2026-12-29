@@ -51,6 +51,8 @@ return [
     'newsletter_write_timeout_seconds' => min(50, max(20, (int) env('PM_AI_NEWSLETTER_WRITE_TIMEOUT_SECONDS', 50))),
     // One AI course outline or lesson draft per queued job. The job timeout (170 s) covers this plus both safety checks.
     // Largest course brief plus outline sent in one AI course call (characters of JSON context).
+    // Without author references, one web search finds the sources a course is written from (one extra paid request).
+    'course_source_search' => (bool) env('PM_AI_COURSE_SOURCE_SEARCH', true),
     'course_authoring_max_input_chars' => max(20000, (int) env('PM_AI_COURSE_AUTHORING_MAX_INPUT_CHARS', 300000)),
     'course_authoring_timeout_seconds' => min(60, max(20, (int) env('PM_AI_COURSE_AUTHORING_TIMEOUT_SECONDS', 50))),
     'timeout_seconds' => min(45, max(8, (int) env('PM_AI_TIMEOUT_SECONDS', 25))),

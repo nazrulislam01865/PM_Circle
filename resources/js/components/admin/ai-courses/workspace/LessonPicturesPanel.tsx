@@ -1,9 +1,10 @@
+import { GenerationProgress, GenerationUsage } from '@/components/admin/ai/GenerationUsage';
 import { applicationUrl } from '@/lib/application-url';
 import type { AcsDraft, AcsLesson, AcsLessonPicture } from '@/types/ai-courses';
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
 import { AcsTextarea } from '../AcsField';
-import { AcsActions, AcsButton, AcsLink, AcsSpinner, AcsState } from '../AcsPrimitives';
+import { AcsActions, AcsButton, AcsLink, AcsState } from '../AcsPrimitives';
 import { acsUrl } from '../routes';
 import { stay } from './types';
 
@@ -60,8 +61,8 @@ export function LessonPicture({ picture, draftId, lessonId, canGenerate, hideIma
             <div className="pm-acs-stack">
                 <AcsTextarea label="What the picture shows" name={`picture-${picture.target}`} maxLength={300} value={description}
                     disabled={busy || pending} onChange={(event) => setDescription(event.target.value)} />
-                {picture.tokens !== null && <p className="pm-acs-small">{`${picture.tokens.toLocaleString()} tokens used for this picture`}</p>}
-                {pending && <p role="status"><AcsSpinner>{picture.status === 'queued' ? 'Picture queued…' : 'Generating picture…'}</AcsSpinner></p>}
+                {!pending && <GenerationUsage usage={picture.usage} />}
+                {pending && <GenerationProgress title={picture.status === 'queued' ? 'Picture queued' : 'Generating picture'} queued={picture.status === 'queued'} usage={picture.usage} />}
                 {(error || picture.error) && <AcsState tone="warning" role="alert">{error || picture.error}</AcsState>}
                 {!pending && picture.status !== 'unknown' && (
                     <AcsActions>

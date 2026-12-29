@@ -36,7 +36,7 @@ final class CourseGenerationService
     /** Tokens for the course page text: description, tags, Q&A, module summaries and note. */
     public const DETAILS_ESTIMATE = 1200;
 
-    public function __construct(private readonly CourseAi $ai, private readonly CourseBriefService $briefs) {}
+    public function __construct(private readonly CourseAi $ai, private readonly CourseBriefService $briefs, private readonly CourseSources $sources) {}
 
     public static function outlineEstimate(int $count): int
     {
@@ -133,15 +133,22 @@ final class CourseGenerationService
         }, 3);
     }
 
-    public function runOutline(int $jobId): void
+    public function runOutline(int $jobId, bool $sourced = false): void
     {
-        $job = $this->claim($jobId);
+        $job = $sourced ? $this->resume($jobId, 'outline') : $this->claim($jobId);
         if (! $job) {
             return;
         }
         $draft = $job->draft;
         if ($draft->lessons()->exists()) {
             $this->finish($job, 'failed', 'OUTLINE_EXISTS');
+
+            return;
+        }
+        // The search gets a queue run of its own, so one run never makes two long provider calls.
+        if (! $sourced && CourseSources::needed($draft)) {
+            $this->sources->find($draft, $job->id);
+            GenerateCourseOutline::dispatch($job->id, true);
 
             return;
         }
@@ -200,6 +207,13 @@ final class CourseGenerationService
         if ($job->step === 'details') {
             $failure = $this->runDetails($job, $draft);
             $failure === null ? $this->finish($job, 'completed') : $this->finish($job, self::failureStatus($failure), mb_substr($failure->safeCode, 0, 64));
+
+            return;
+        }
+        // A lesson plan written by the author has no outline job, and an earlier search may have failed.
+        if (! $continuation && CourseSources::needed($draft)) {
+            $this->sources->find($draft, $job->id);
+            DraftCourseLessons::dispatch($job->id, true);
 
             return;
         }
@@ -382,10 +396,10 @@ final class CourseGenerationService
     }
 
     /** Continue a running lesson job. Returns null when the job was stopped, finished or its draft discarded. */
-    private function resume(int $jobId): ?AiCourseJob
+    private function resume(int $jobId, string $step = 'lessons'): ?AiCourseJob
     {
         $job = AiCourseJob::query()->whereKey($jobId)->first();
-        if (! $job || $job->status !== 'running' || $job->step !== 'lessons' || ! $job->draft || $job->draft->trashed()) {
+        if (! $job || $job->status !== 'running' || $job->step !== $step || ! $job->draft || $job->draft->trashed()) {
             return null;
         }
         $job->forceFill(['updated_at' => now()])->save();
@@ -451,7 +465,8 @@ final class CourseGenerationService
             'title' => $draft->title, 'topic' => $draft->topic, 'audience' => $draft->audience, 'level' => $draft->level,
             'description' => $draft->blurb, 'language' => $brief['language'] ?? 'English', 'learning_outcomes' => $brief['goals'] ?? [],
             'prerequisites' => $brief['prerequisites'] ?? '', 'work_context' => $brief['context'] ?? '', 'teaching_style' => $brief['tone'] ?? '',
-            'visual_direction' => $brief['visual'] ?? '', 'reference_notes' => $brief['references'] ?? [], 'suggested_tags' => $brief['tags'] ?? [], 'must_cover_or_avoid' => $brief['constraints'] ?? '',
+            'visual_direction' => $brief['visual'] ?? '', 'reference_notes' => $brief['references'] ?? [],
+            ...(($findings = CourseSources::findings($draft)) ? ['source_findings' => $findings] : []), 'suggested_tags' => $brief['tags'] ?? [], 'must_cover_or_avoid' => $brief['constraints'] ?? '',
         ];
     }
 

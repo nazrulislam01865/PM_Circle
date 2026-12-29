@@ -25,7 +25,7 @@ const steps = [
     'Mode & caps',
     'Topics & freshness',
     'Dedupe & fallbacks',
-    'Quality & tokens',
+    'Quality & images',
 ];
 
 export default function NewsletterSetup(props: Props) {
@@ -100,7 +100,7 @@ export default function NewsletterSetup(props: Props) {
                 </p>
             }
         >
-            <div className="nl-setup">
+            <div className={`nl-setup${step === 4 ? ' is-wide' : ''}`}>
                 <section
                     ref={card}
                     tabIndex={-1}

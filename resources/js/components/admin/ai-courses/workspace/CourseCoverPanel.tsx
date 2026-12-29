@@ -1,10 +1,11 @@
+import { GenerationProgress, GenerationUsage, money } from '@/components/admin/ai/GenerationUsage';
 import { applicationUrl } from '@/lib/application-url';
 import type { AcsCourseCover, AcsStage } from '@/types/ai-courses';
 import { router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import { AcsConfirmDialog } from '../AcsConfirmDialog';
 import { AcsTextarea } from '../AcsField';
-import { AcsActions, AcsButton, AcsCard, AcsLink, AcsSpinner, AcsState } from '../AcsPrimitives';
+import { AcsActions, AcsButton, AcsCard, AcsLink, AcsState } from '../AcsPrimitives';
 import { acsPaths } from '../routes';
 import { coverAction, coverPending, coverReady } from './cover-state';
 import { stay } from './types';
@@ -87,7 +88,7 @@ export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen
             )}
             <div aria-live="polite">
                 {coverPending(cover) ? (
-                    <p><AcsSpinner>{cover.status === 'queued' ? 'Cover queued' : 'Generating cover'}…</AcsSpinner></p>
+                    <GenerationProgress title={cover.status === 'queued' ? 'Cover queued' : 'Generating cover'} queued={cover.status === 'queued'} usage={cover.spend} />
                 ) : cover.status === 'unknown' ? (
                     <AcsState tone="warning">The image provider did not confirm the result. Check AI activity before making another request; no retry was sent.</AcsState>
                 ) : cover.status === 'failed' ? (
@@ -100,13 +101,14 @@ export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen
                     <p>{cover.required ? 'Your automatic cover is made when the lesson plan is ready.' : 'No cover yet. Generate one, or publish without a cover.'}</p>
                 )}
             </div>
+            {!coverPending(cover) && <GenerationUsage usage={cover.spend} />}
             {!!cover.usage?.length && (
                 <div className="pm-acs-small pm-acs-cover-usage">
-                    <strong>Tokens per image generation</strong>
+                    <strong>Tokens and cost per image</strong>
                     <ul>{cover.usage.map((row, index) => (
                         <li key={row.id}>
-                            <span>{`#${cover.usage!.length - index}`} · {new Date(row.at).toLocaleString()}{!row.completed && ' · not completed'}</span>
-                            <span>{`${(row.inputTokens + row.outputTokens).toLocaleString()} tokens`}<small>{` (input ${row.inputTokens.toLocaleString()} · output ${row.outputTokens.toLocaleString()})`}</small></span>
+                            <span>{`#${cover.usage!.length - index}`} · {new Date(row.at).toLocaleString()}{!row.completed && (coverPending(cover) && index === 0 ? ' · in progress' : ' · not completed')}</span>
+                            <span>{`${(row.inputTokens + row.outputTokens).toLocaleString()} tokens · ${money(row.cost)}`}<small>{` (input ${row.inputTokens.toLocaleString()} · output ${row.outputTokens.toLocaleString()})`}</small></span>
                         </li>
                     ))}</ul>
                 </div>
@@ -122,13 +124,13 @@ export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen
             {requestError && <AcsState tone="warning" role="alert">{requestError}</AcsState>}
             {offered && (
                 <div className="pm-acs-form pm-acs-stack">
-                    <AcsTextarea label="Describe the cover you want (optional)" name="coverPrompt" maxLength={600} value={prompt} disabled={busy}
+                    <AcsTextarea label="Describe the cover you want (optional)" name="coverPrompt" maxLength={4000} value={prompt} disabled={busy}
                         placeholder="E.g. A small team around a warehouse map, flat illustration, calm blue tones"
                         onChange={(event) => {
                             setPrompt(event.target.value);
                             try { window.sessionStorage.setItem(promptKey, event.target.value); } catch { /* not remembered */ }
                         }} />
-                    <p className="pm-acs-small">{prompt.length}/600. Type a description and click Generate from prompt, or click Auto generate to let AI choose.</p>
+                    <p className="pm-acs-small">Type a description and click Generate from prompt, or click Auto generate to let AI choose.</p>
                 </div>
             )}
             {offered && blocked && (

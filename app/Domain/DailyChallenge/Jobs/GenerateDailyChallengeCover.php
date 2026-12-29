@@ -5,6 +5,7 @@ namespace App\Domain\DailyChallenge\Jobs;
 use App\Domain\AI\Services\AiDirectUsage;
 use App\Domain\AI\Services\AiRuntimeSettings;
 use App\Domain\AI\Services\EditorialImageConnection;
+use App\Domain\AI\Services\ImageRules;
 use App\Domain\AI\Services\EditorialCoverFingerprint;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\DailyChallenge\Services\DailyChallengeSettings;
@@ -119,7 +120,9 @@ final class GenerateDailyChallengeCover implements ShouldQueue, ShouldBeUnique
             if ($trend) {
                 $coverPrompt = CareerTrendCoverPrompt::build($data, app(CareerTrendCoverPrompt::class)->recent($this->draftId), $this->draftId, (string) ($data['article_meta']['coverStyle'] ?? $rules['cover_prompt'] ?? ''));
             } else {
-                $coverPrompt = DailyChallengeCoverPrompt::build($data, app(DailyChallengeCoverPrompt::class)->recent($this->draftId), $this->draftId, (string) ($rules['cover_prompt'] ?? ''));
+                $imageRules = $rules['image_rules'] ?? null;
+                $coverPrompt = DailyChallengeCoverPrompt::build($data, app(DailyChallengeCoverPrompt::class)->recent($this->draftId), $this->draftId, $imageRules ? ImageRules::style($imageRules, $this->draftId) : (string) ($rules['cover_prompt'] ?? ''));
+                if ($imageRules) $coverPrompt['prompt'] .= ImageRules::prompt($imageRules, $this->draftId, (string) ($rules['cover_prompt'] ?? ''));
             }
             $prompt = $coverPrompt['prompt']."\nRequired canvas: ".$size.' pixels; exact aspect ratio '.EditorialImageConnection::ratio($size).'. Compose for this full frame; never crop, stretch, pad or add borders to simulate another ratio. These dimensions override conflicting style guidance.';
             $coverDirection = $coverPrompt['direction'];

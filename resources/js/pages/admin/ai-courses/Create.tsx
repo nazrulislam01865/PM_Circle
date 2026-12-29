@@ -407,7 +407,8 @@ function BriefForm({
                 />
                 <p className="pm-acs-small">
                     Web addresses you add here become clickable references for
-                    learners. Each lesson includes formatted reading, key
+                    learners. Leave the box empty and AI searches the web for
+                    sources, writes from them and lists them for you. Each lesson includes formatted reading, key
                     takeaways, an example, practice, cue cards and questions
                     with explained answers.
                 </p>

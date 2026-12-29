@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin\AI;
 
+use App\Domain\Learning\AiCourses\CourseAi;
+use App\Domain\AI\Services\GenerationUsage;
 use App\Domain\AI\Services\AiAdminAccess;
 use App\Domain\AI\Services\AiFeatureCatalog;
 use App\Domain\AI\Services\AiFeatureRouting;
@@ -87,6 +89,7 @@ final class FeatureSettingsController extends Controller
             'canBudget' => $access->allows($request->user(), 'ai.manage_quotas'),
             // AI course generation (course_outline + course_lesson_draft), configured here rather than in AI Setup.
             'courseGeneration' => $this->canConfigureCourseGeneration($request, $access) ? $courseAi->props() : null,
+            'testUsage' => ['image' => GenerationUsage::latest(CourseCoverSettings::TEST_SUBJECT), 'text' => GenerationUsage::latest(CourseAi::TEST_SUBJECT)],
         ]);
     }
 

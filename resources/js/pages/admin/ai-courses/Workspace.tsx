@@ -6,6 +6,7 @@ import {
 } from '@/components/admin/ai-courses/AcsWorkspaceChrome';
 import { acsPaths } from '@/components/admin/ai-courses/routes';
 import { CourseCoverPanel } from '@/components/admin/ai-courses/workspace/CourseCoverPanel';
+import { CourseSourcesPanel } from '@/components/admin/ai-courses/workspace/CourseSourcesPanel';
 import { picturePending } from '@/components/admin/ai-courses/workspace/LessonPicturesPanel';
 import { coverPending } from '@/components/admin/ai-courses/workspace/cover-state';
 import { StepBrief } from '@/components/admin/ai-courses/workspace/StepBrief';
@@ -90,6 +91,7 @@ export default function Workspace({
             />
             <AcsStepBar step={step} progress={draft.progress} onSelect={select} />
             <Panel {...props} />
+            {step >= 2 && <CourseSourcesPanel sources={draft.sources} drafted={draft.lessons.some((lesson) => lesson.content !== null)} />}
             {/* The cover is made from the lesson plan, so it is offered below it, once the plan is ready. */}
             {draft.cover && step >= 2 && draft.progress.maxStep >= 3 && (
                 <CourseCoverPanel cover={draft.cover} title={draft.title} stage={draft.stage}

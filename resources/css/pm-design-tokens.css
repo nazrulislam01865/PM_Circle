@@ -223,7 +223,7 @@
     --pm-browse-course-access-lines: 2;
 
     /* Lesson cue-card roles from the approved study prototype. Opt-in only. */
-    --pm-lesson-cue-ratio: 3 / 4;
+    --pm-lesson-cue-height: 18rem;
     --pm-lesson-cue-perspective: 60rem;
     --pm-lesson-cue-flip-duration: 450ms;
     --pm-lesson-cue-countdown-duration: 5s;

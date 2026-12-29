@@ -1,3 +1,5 @@
+import type { GenUsage } from '@/components/admin/ai/GenerationUsage';
+
 /** Admin AI course authoring. Shapes are the binding backend/frontend contract. */
 export type AcsStage =
     | 'draft'
@@ -39,6 +41,13 @@ export interface AcsBrief {
     constraints: string;
     visual: string;
     tags: string[];
+}
+
+/** `lessons` are the positions of the lessons that name this source. */
+export interface AcsCourseSources {
+    origin: 'ai' | 'author' | 'none';
+    status: 'found' | 'none' | 'failed' | 'unavailable' | null;
+    items: { title: string; url: string; summary: string; lessons: number[] }[];
 }
 
 /** Course page text for the course library. `missing` lists the fields that are still blank. */
@@ -139,7 +148,7 @@ export interface AcsLessonPicture {
     description: string;
     status: 'suggested' | 'queued' | 'running' | 'ready' | 'failed' | 'unknown';
     previewUrl: string | null;
-    tokens: number | null;
+    usage: GenUsage | null;
     error: string | null;
 }
 
@@ -159,6 +168,7 @@ export interface AcsJob {
     attempts: number;
     estimateTokens: number;
     actualTokens: number;
+    usage?: GenUsage | null;
     canRetry: boolean;
     createdAt: string;
     /** Why a finished job did not complete; null while queued, running or completed. */
@@ -202,6 +212,9 @@ export interface AcsDraftSummary {
     step: number;
     hasRelease: boolean;
     rollup: AcsRollup | null;
+    /** Course library course made from this draft; null when there is none or it was deleted. */
+    courseId: number | null;
+    enrolledCount: number;
     latestJobIssue: boolean;
     updatedAt: string;
     /** Contract change: analytics link for the latest release; null when never published. */
@@ -224,7 +237,9 @@ export interface AcsCourseCover {
     /** Opaque revision of the image a reviewer saw, not a storage path. */
     version: string | null;
     /** Tokens of each image request for this course, newest first. */
-    usage?: { id: number; completed: boolean; inputTokens: number; outputTokens: number; at: string }[];
+    usage?: { id: number; completed: boolean; inputTokens: number; outputTokens: number; cost: number; at: string }[];
+    /** All image requests of this cover together. */
+    spend?: GenUsage | null;
 }
 
 export interface AcsDraft extends AcsDraftSummary {
@@ -234,6 +249,7 @@ export interface AcsDraft extends AcsDraftSummary {
     audience: string;
     blurb: string;
     brief: AcsBrief;
+    sources: AcsCourseSources;
     details: AcsCourseDetails;
     lessons: AcsLesson[];
     qa: AcsQa | null;
@@ -347,6 +363,7 @@ export interface AcsBuiltInCourse {
     level: string;
     minutes: number;
     rollup: AcsRollup;
+    enrolledCount: number;
     /** Null while the course is unpublished. */
     learnerHref: string | null;
     analyticsHref: string | null;

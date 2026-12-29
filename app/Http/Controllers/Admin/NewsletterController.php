@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\AI\Services\GenerationUsage;
 use App\Domain\AI\Services\AiAdminAccess;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\Newsletter\Jobs\GenerateNewsletterCover;
@@ -310,11 +311,12 @@ final class NewsletterController extends Controller
             })
             ->when($filters['q'] ?? null, fn ($query, $q) => $query->where(fn ($inner) => $inner->whereRaw("LOWER(COALESCE(i.title, '')) LIKE ? ESCAPE '\\'", [$like($q)])->orWhereRaw("LOWER(COALESCE(r.brief, '')) LIKE ? ESCAPE '\\'", [$like($q)])))
             ->orderByDesc('r.id')->paginate(20, ['r.*', 'i.id as issue_id', 'i.title as issue_title']);
+        $usage = GenerationUsage::forSubjects(['newsletter_run'], collect($runs->items())->pluck('id'));
         $settings = $this->settings->get();
         $memory = $dedupe->memory([...$settings, 'share_memory' => true], 'auto')->pluck('id');
 
         return Inertia::render('admin/NewsletterLogs', [...$this->studio(), 'filters' => (object) array_filter($filters, static fn ($value) => $value !== null),
-            'runs' => ['data' => array_map($this->runData(...), $runs->items()), 'total' => $runs->total(), 'page' => $runs->currentPage(), 'pages' => $runs->lastPage()],
+            'runs' => ['data' => array_map(fn (object $run): array => $this->runData($run, $usage), $runs->items()), 'total' => $runs->total(), 'page' => $runs->currentPage(), 'pages' => $runs->lastPage()],
             'memory' => DB::table('newsletter_issues')->whereIn('id', $memory)->when($filters['topic'] ?? null, fn ($query, $topic) => $query->whereRaw("LOWER(title || ' ' || category) LIKE ? ESCAPE '\\'", [$like($topic)]))
                 ->orderByDesc('id')->get(['id', 'title', 'entity_slug', 'category', 'mode', 'status', 'published_at', 'created_at']),
             'feeds' => DB::table('newsletter_feeds as f')->leftJoin('newsletter_sources as s', 's.feed_id', '=', 'f.id')->groupBy('f.id', 'f.label', 'f.url', 'f.last_checked_at', 'f.last_error')->orderBy('f.label')->selectRaw('f.id, f.label, f.url, f.last_checked_at, f.last_error, count(s.id) as headlines')->get(),
@@ -413,6 +415,7 @@ final class NewsletterController extends Controller
             'reference_options' => \App\Domain\Newsletter\Services\NewsletterReferences::options(), 'tags' => json_decode($issue->tags ?? '[]', true) ?: [], 'review_reasons' => json_decode($issue->review_reasons ?? '[]', true) ?: [],
             'html' => $html, 'contents' => NewsletterPresentation::contents($html), 'presentation' => NewsletterPresentation::view($issue->presentation, $issue->body_markdown), 'badge' => self::badge($row, $this->settings->get()['confidence']), 'cover_status' => $issue->cover_progress,
             'cover' => self::coverUrl($issue, '/admin/newsletter/issues/'.$issue->id.'/cover?v='.crc32((string) $issue->cover_path), growth: true), 'cover_message' => NewsletterMessages::describe($issue->cover_error) ?: null,
+            'cover_usage' => GenerationUsage::forSubjects(['newsletter_image'], [$issue->id])[$issue->id] ?? null,
         ];
     }
 
@@ -426,8 +429,9 @@ final class NewsletterController extends Controller
         };
     }
 
-    private function runData(object $run): array
+    private function runData(object $run, ?array $usage = null): array
     {
+        $usage ??= GenerationUsage::forSubjects(['newsletter_run'], [$run->id]);
         $brief = json_decode($run->brief ?? '[]', true) ?: [];
         $stages = json_decode($run->stages ?? '[]', true) ?: [];
         if ($run->status !== 'running') {
@@ -436,7 +440,7 @@ final class NewsletterController extends Controller
         }
 
         return ['id' => $run->id, 'kind' => $run->kind, 'status' => $run->status, 'outcome' => $run->outcome, 'topic' => $brief['topic'] ?? null, 'scenario' => $brief['scenario'] ?? null, 'stages' => $stages,
-            'message' => NewsletterMessages::describe($run->error_code) ?: null, 'tokens' => $run->scan_tokens + $run->write_tokens, 'slot_at' => $run->slot_at, 'created_at' => $run->created_at,
+            'message' => NewsletterMessages::describe($run->error_code) ?: null, 'tokens' => $run->scan_tokens + $run->write_tokens, 'usage' => $usage[$run->id] ?? null, 'slot_at' => $run->slot_at, 'created_at' => $run->created_at,
             'issue_id' => $run->issue_id ?? DB::table('newsletter_issues')->where('run_id', $run->id)->value('id'), 'issue_title' => $run->issue_title ?? null];
     }
 }

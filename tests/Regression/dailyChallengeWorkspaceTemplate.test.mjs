@@ -49,6 +49,6 @@ test('content and template settings permit 6000 characters without changing list
     for (const item of ['keyword', 'topic', 'tag']) {
         assert.ok(controller.includes(`mb_strlen($${item}) > 80`));
     }
-    assert.match(controller, /'cover_prompt'=>'sometimes\|nullable\|string\|max:1000'/);
+    assert.match(controller, /'cover_prompt'=>'sometimes\|nullable\|string\|max:4000'/);
     assert.doesNotMatch(page, /maxLength=/);
 });

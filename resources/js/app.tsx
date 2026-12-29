@@ -9,9 +9,11 @@ import { NavigationSkeleton } from '@/components/loading/NavigationSkeleton';
 import { ensureFullPageStyles } from '@/lib/homepageStyles';
 import { prepareMemberPublicLayout, prepareMemberSiteHeader } from '@/layouts/pm/memberPublicLayoutLoader';
 import { revealActiveTabSoon } from '@/lib/reveal-active-tab';
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 
 const appName = 'PMwaypoint';
+// Loaded with the first admin page, so visitors never download it.
+let adminShell: ComponentType<{ children?: ReactNode }> | null = null;
 const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx');
 
 // Apply the saved appearance before any page mounts.
@@ -46,6 +48,7 @@ void createInertiaApp({
         const [module] = await Promise.all([
             load(),
             guestHome ? Promise.resolve() : ensureFullPageStyles(),
+            name.startsWith('admin/') ? import('@/layouts/admin/AdminLayout').then(layout => { adminShell = layout.AdminShell; }) : Promise.resolve(),
             memberShell ? prepareMemberPublicLayout() : Promise.resolve(),
             !page || (auth?.user && !auth.user.is_admin) ? prepareMemberSiteHeader() : Promise.resolve(),
         ]);
@@ -54,6 +57,8 @@ void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {
+            case name.startsWith('admin/'):
+                return adminShell;
             case name === 'welcome':
             case name.startsWith('public/'):
             case name.startsWith('community/'):

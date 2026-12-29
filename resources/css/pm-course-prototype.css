@@ -302,7 +302,6 @@ html[data-pm-brand="growth"] .pm-course-reference .co .co-access-actions > .btn 
 .pm-course-reference .co-staff-return { margin-bottom: 20px; }
 .pm-course-reference .co-preview-bar p { margin: 2px 0 0; color: var(--pmw-muted); font-size: var(--pmw-type-control); }
 @media (max-width: 560px) { .pm-course-reference .co-preview-bar > .btn { width: 100%; justify-content: center; } }
-.pm-course-reference .co-reader .pm-lesson-cue-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
 
 /* Plan chips and order, directly above the course grid. */
 .co-browse-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px}

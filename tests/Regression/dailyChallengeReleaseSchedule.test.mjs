@@ -10,7 +10,9 @@ test('weekly options come from master data and are validated server side', () =>
     assert.match(controller, /'weekly_day'=>\['exclude_unless:frequency,weekly','required'/);
     assert.match(controller, /Rule::exists\('master_data_options','value'\)->where\('category','daily_challenge_weekday'\)/);
     assert.match(rules, /'weekly' => \(string\) \$day->isoWeekday\(\)/);
-    assert.match(page, /options=\{weekdayOptions\}/);
+    // The screen now offers several publishing days at once, or specific dates.
+    assert.match(page, /publish_days/);
+    assert.match(rules, /'custom' =>.*publish_days/);
 });
 test('explicit release keeps slot and cooldown guards under the settings lock', () => {
     const assign = controller.split('public function assign(')[1];

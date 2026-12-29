@@ -1,7 +1,8 @@
+import { GenerationProgress, GenerationUsage, type GenUsage } from '@/components/admin/ai/GenerationUsage';
 import { RequestAllowanceShortcut } from '@/components/admin/ai/RequestAllowanceShortcut';
 import { useAdminAccess } from '@/lib/admin-access';
 import { applicationUrl } from '@/lib/application-url';
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState, useCallback, useRef, type FormEvent } from 'react';
 import { WorkspaceConnectionPicker } from '@/components/admin/ai/WorkspaceConnectionPicker';
 import {
@@ -44,6 +45,13 @@ type Props = {
     gatewayEnabled: boolean;
     courseGeneration?: AcsCourseGeneration | null;
 };
+
+/** Progress of a running connection test, then what the latest one used. */
+function TestUsage({ kind, testing }: { kind: 'image' | 'text'; testing: boolean }) {
+    const { testUsage } = usePage<{ testUsage?: Record<'image' | 'text', GenUsage | null> }>().props;
+    if (testing) return <GenerationProgress title={kind === 'image' ? 'Generating test image' : 'Generating test sample'}/>;
+    return testUsage?.[kind] ? <div><p className="pm-admin-hint">Latest test</p><GenerationUsage usage={testUsage[kind]}/></div> : null;
+}
 
 /** Course covers have an independent image route; the text and editorial connections are never reassigned. */
 function CourseCoverConnection({ settings }: { settings: AcsCourseCoverSettings }) {
@@ -101,6 +109,7 @@ function CourseCoverConnection({ settings }: { settings: AcsCourseCoverSettings 
                 : <AdminChoice id="course-cover-size" label="Image dimensions (width × height)" value={form.data.cover_size} options={settings.sizes.map(value => ({value, label: value.replace('x',' × ')}))} onChange={v => edit('cover_size', v)} disabled={editingDisabled}/>}
             <Field label="Visual style guidance (optional)" id="course-cover-guidance"><textarea id="course-cover-guidance" rows={2} maxLength={1000} value={form.data.cover_guidance} disabled={editingDisabled} onChange={e => form.setData('cover_guidance', e.target.value)} placeholder="For example: an editorial illustration with a restrained colour palette"/></Field>
             <p className="pm-admin-hint">Testing requests one sample image from the selected provider and uses the editorial AI budget. It does not change Daily Challenge, Newsroom, or course text connections.</p>
+            <TestUsage kind="image" testing={testing}/>
             <div className="pm-career-settings-actions"><button type="button" className="pm-admin-button" onClick={test} disabled={editingDisabled || !canTest}>{testing ? 'Testing image connection…' : 'Test image connection'}</button>
                 <button type="submit" className="pm-admin-button pm-admin-button-primary" disabled={busy || !form.isDirty || (form.data.cover_enabled && !verified)}>{form.processing ? 'Saving…' : 'Save cover settings'}</button></div>
             <p className="pm-admin-hint" aria-live="polite">{verified ? 'The selected image connection has passed its test.' : form.data.cover_enabled ? 'Test the selected credential, model and dimensions before enabling this connection.' : ''}</p>
@@ -315,6 +324,7 @@ function CourseGenerationSettings({
                         onChange={stage => { setDiagnosticStage(stage); setTestError(''); }}
                     />
                     <p className="pm-admin-hint">Testing sends one budgeted sample for the selected operation, without changing a course. It does not enable generation.</p>
+                    <TestUsage kind="text" testing={testing}/>
                     <div className="pm-course-ai-connection-footer">
                         <div className="pm-ai-connection-links">
                             <Link href={applicationUrl(settings.aiSetupHref)}>

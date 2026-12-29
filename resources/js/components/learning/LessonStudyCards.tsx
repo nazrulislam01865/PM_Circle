@@ -1,6 +1,6 @@
 import { applicationUrl } from '@/lib/application-url';
-import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, RotateCcw } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { ArrowLeft, ArrowRight, Check, Lightbulb, MessageCircleQuestion, RotateCcw } from 'lucide-react';
 import { Link } from '@inertiajs/react';
 import { CourseWorkspacePanel } from './CourseWorkspace';
 import { QuestionScenario } from './QuestionScenario';
@@ -13,12 +13,28 @@ export function isCueDue(state?: {dueAt: string | null}) { return Boolean(state?
 
 type CueResult = 'tried' | 'again' | 'got-it';
 
-/** Two permanent faces: only the inner rotor moves, never the surrounding grid. */
-function CueCard({ card, disabled, onTried, onResult }: {
+/** Lettered choices written into a question ("A. …") become separate rows instead of one run-on line. */
+function CueText({ text }: { text: string }) {
+    const lines = text.split(/\n+/).map(line => line.trim()).filter(Boolean);
+    const choice = (line: string) => /^[A-F][.)]\s+\S/.test(line);
+    const [lead, ...rest] = lines;
+    return <span className="pm-lesson-cue-text">
+        <span className="pm-lesson-cue-lead">{lead}</span>
+        {rest.map((line, index) => choice(line)
+            ? <span key={index} className="pm-lesson-cue-choice"><b>{line[0]}</b><span>{line.slice(2).trim()}</span></span>
+            : <span key={index} className="pm-lesson-cue-note">{line}</span>)}
+    </span>;
+}
+
+/** Two permanent faces: only the inner rotor moves, never the surrounding deck. */
+function CueCard({ card, status, focus, disabled, onTried, onResult }: {
     card: Cue;
+    status: { key: string; label: string };
+    /** Keyboard users stay on the card when the deck moves to the next one. */
+    focus: boolean;
     disabled: boolean;
     onTried: () => Promise<boolean>;
-    onResult: (result: 'again' | 'got-it') => Promise<boolean>;
+    onResult: (result: 'again' | 'got-it', keyboard: boolean) => Promise<boolean>;
 }) {
     const [flipped, setFlipped] = useState(false);
     const [expired, setExpired] = useState(false);
@@ -27,6 +43,7 @@ function CueCard({ card, disabled, onTried, onResult }: {
     const [saving, setSaving] = useState(false);
     const face = useRef<HTMLButtonElement>(null);
     const close = () => { setFlipped(false); setExpired(false); };
+    useEffect(() => { if (focus) face.current?.focus({ preventScroll: true }); }, [focus]);
 
     // The visual countdown keeps running while reading. At zero, only the
     // automatic return is deferred while a mouse or keyboard is on the card.
@@ -48,7 +65,7 @@ function CueCard({ card, disabled, onTried, onResult }: {
         if (disabled || saving) return;
         setSaving(true);
         try {
-            if (await onResult(result)) {
+            if (await onResult(result, keyboard)) {
                 if (keyboard) face.current?.focus();
                 close();
             } else {
@@ -69,13 +86,13 @@ function CueCard({ card, disabled, onTried, onResult }: {
             disabled={disabled && !flipped} onClick={flip}>
             <span className="pm-lesson-cue-rotor">
                 <span className="pm-lesson-cue-side pm-lesson-cue-front" aria-hidden={flipped}>
-                    <span className="pm-lesson-cue-label">Question</span>
-                    <strong className="pm-lesson-cue-text">{card.question}</strong>
+                    <span className="pm-lesson-cue-top"><span className="pm-lesson-cue-label"><MessageCircleQuestion aria-hidden="true"/>Question</span><span className={`pm-lesson-cue-status is-${status.key}`}>{status.label}</span></span>
+                    <CueText text={card.question}/>
                     <span className="pm-lesson-cue-flip"><RotateCcw aria-hidden="true"/>Flip for answer</span>
                 </span>
                 <span className="pm-lesson-cue-side pm-lesson-cue-back" aria-hidden={!flipped}>
-                    <span className="pm-lesson-cue-label">Answer</span>
-                    <span className="pm-lesson-cue-text">{card.answer}</span>
+                    <span className="pm-lesson-cue-top"><span className="pm-lesson-cue-label"><Lightbulb aria-hidden="true"/>Answer</span></span>
+                    <CueText text={card.answer}/>
                     <span className="pm-lesson-cue-back-footer">
                         <span className="pm-lesson-cue-countdown" aria-hidden="true">{flipped && <span onAnimationEnd={() => setExpired(true)}/>}</span>
                         <span className="pm-lesson-cue-flip"><RotateCcw aria-hidden="true"/>Flip to question</span>
@@ -83,22 +100,51 @@ function CueCard({ card, disabled, onTried, onResult }: {
                 </span>
             </span>
         </button>
-        {flipped && <div className="pm-lesson-cue-answer pm-course-workspace-actions">
+        <div className="pm-lesson-cue-actions">{flipped && <div className="pm-lesson-cue-answer pm-course-workspace-actions">
             <button className="pm-guide-button is-outline" type="button" disabled={disabled || saving} onClick={() => void record('again')}>Review again</button>
             <button className="pm-guide-button is-outline" type="button" disabled={disabled || saving} onClick={() => void record('got-it')}>Got it</button>
-        </div>}
+        </div>}</div>
     </article>;
 }
 
+/** Unseen copy of one card. All of them share the deck's space, so moving or flipping never changes its size. */
+function CueSizer({ card }: { card: Cue }) {
+    return <div className="pm-lesson-cue-sizer" aria-hidden="true">
+        {[card.question, card.answer].map((text, side) => <div className="pm-lesson-cue-side" key={side}>
+            <span className="pm-lesson-cue-top"><span className="pm-lesson-cue-status">{side ? 'Answer' : 'Question'}</span></span>
+            <CueText text={text}/>
+            <span className="pm-lesson-cue-back-footer">{side === 1 && <span className="pm-lesson-cue-countdown"/>}<span className="pm-lesson-cue-flip">Flip</span></span>
+        </div>)}
+        <div className="pm-lesson-cue-actions"/>
+    </div>;
+}
+
+/** A study deck: one card at a time, with a mark per card that shows what is left. */
 export function CueCards({cards,state,reviewing,stopReview,disabled,onRecord,error}: {cards:Cue[];state:CueState;reviewing:boolean;stopReview:()=>void;disabled:boolean;onRecord:(key:string,result:CueResult)=>Promise<boolean>;error?:string}) {
-    const [set,setSet]=useState(0);
+    const [index,setIndex]=useState(0);
+    const [focus,setFocus]=useState(false);
     const displayed=reviewing?cards.filter(card=>isCueDue(state[card.key])):cards;
-    const totalSets=Math.max(1,Math.ceil(displayed.length/3));
-    const current=Math.min(set,totalSets-1);
-    const tried=cards.filter(card=>state[card.key]).length;
-    return <CourseWorkspacePanel className="pm-lesson-section" ><h2 id="lesson-cues">{reviewing?'Review due':'Cue cards'}</h2>
-        <div className="pm-lesson-between"><p className="pm-learn-v3-meta">Think of your answer, then flip the card.</p><div className="pm-course-workspace-actions pm-lesson-cue-pagination"><span className="pm-learn-v3-meta">{tried} tried · {cards.length-tried} left</span><button type="button" className="pm-guide-button is-outline" aria-label="Previous cue card set" disabled={current===0} onClick={()=>setSet(current-1)}><ArrowLeft size={16}/></button><span className="pm-learn-v3-meta">{current+1} / {totalSets}</span><button type="button" className="pm-guide-button is-outline" aria-label="Next cue card set" disabled={current>=totalSets-1} onClick={()=>setSet(current+1)}><ArrowRight size={16}/></button></div></div>
-        {displayed.length?<div className="pm-lesson-cue-grid">{displayed.slice(current*3,current*3+3).map(card=><CueCard key={card.key} card={card} disabled={disabled} onTried={()=>state[card.key]?Promise.resolve(true):onRecord(card.key,'tried')} onResult={result=>onRecord(card.key,result)}/>)}</div>:<p className="pm-learn-v3-meta">{reviewing?'No cards are due for review.':'No cue cards have been published for this lesson.'}</p>}
+    const current=Math.max(0,Math.min(index,displayed.length-1));
+    const card=displayed[current];
+    const tried=cards.filter(item=>state[item.key]).length;
+    const status=(item:Cue)=>!state[item.key]?{key:'new',label:'New'}:isCueDue(state[item.key])?{key:'due',label:'Review due'}:{key:'tried',label:'Practised'};
+    const go=(next:number)=>{setFocus(false);setIndex(next);};
+    const record=async(item:Cue,result:CueResult,keyboard:boolean)=>{
+        const saved=await onRecord(item.key,result);
+        // During a review the answered card leaves the deck, so the next one takes its place.
+        if(saved&&!reviewing&&current<displayed.length-1){setFocus(keyboard);setIndex(current+1);}
+        return saved;
+    };
+    return <CourseWorkspacePanel className="pm-lesson-section" >
+        <div className="pm-lesson-between pm-lesson-cue-head"><div><h2 id="lesson-cues">{reviewing?'Review due':'Cue cards'}</h2><p className="pm-learn-v3-meta">Think of your answer, then flip the card.</p></div>{cards.length>0&&<span className="pm-lesson-cue-count">{tried} of {cards.length} practised</span>}</div>
+        {card?<div className="pm-lesson-cue-deck" style={{'--cue-behind':Math.min(2,displayed.length-1-current),'--cue-cards':displayed.length} as CSSProperties}>
+            <div className="pm-lesson-cue-stage">{displayed.map(item=><CueSizer key={item.key} card={item}/>)}<CueCard key={card.key} card={card} status={status(card)} focus={focus} disabled={disabled} onTried={()=>state[card.key]?Promise.resolve(true):onRecord(card.key,'tried')} onResult={(result,keyboard)=>record(card,result,keyboard)}/></div>
+            {displayed.length>1&&<div className="pm-lesson-cue-pagination">
+                <button type="button" className="pm-guide-button is-outline" aria-label="Previous cue card" disabled={current===0} onClick={()=>go(current-1)}><ArrowLeft size={18} aria-hidden="true"/></button>
+                <div className="pm-lesson-cue-marks">{displayed.map((item,i)=><button type="button" key={item.key} className={`is-${status(item).key}`} aria-label={`Cue card ${i+1}: ${status(item).label}`} aria-current={i===current?'step':undefined} onClick={()=>go(i)}/>)}</div>
+                <button type="button" className="pm-guide-button is-outline" aria-label="Next cue card" disabled={current>=displayed.length-1} onClick={()=>go(current+1)}><ArrowRight size={18} aria-hidden="true"/></button>
+            </div>}
+        </div>:<p className="pm-learn-v3-meta">{reviewing?'No cards are due for review.':'No cue cards have been published for this lesson.'}</p>}
         {reviewing&&<button type="button" className="pm-guide-button is-outline pm-lesson-fit" onClick={stopReview}>All cue cards</button>}{error&&<p className="pm-course-lesson-error" role="alert">{error}</p>}
     </CourseWorkspacePanel>;
 }

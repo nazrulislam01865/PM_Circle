@@ -1,4 +1,8 @@
 import {
+    ImageRulesEditor,
+    defaultImageRules,
+} from '@/components/admin/ai/ImageRulesEditor';
+import {
     AddItem,
     ChipGroup,
     ChoiceCards,
@@ -450,34 +454,27 @@ export function QualityStep({
                         onChange={(hero) => update({ hero })}
                     />
                 </div>
-                <ChoiceCards
-                    label="Hero image style"
-                    value={settings.hero_style}
+                <div className="pm-image-rules-host">
+                <ImageRulesEditor
+                    id="newsletter-image"
                     disabled={!settings.hero}
-                    onChange={(hero_style) => update({ hero_style })}
-                    options={[
-                        {
-                            value: 'varied',
-                            title: 'Varied (recommended)',
-                            detail: 'Rotates the styles below so covers differ',
-                        },
-                        {
-                            value: 'monochrome',
-                            title: 'Editorial monochrome + cyan',
-                            detail: 'Executive BBC/CNN mood',
-                        },
-                        {
-                            value: 'minimal',
-                            title: 'Minimal architectural',
-                            detail: 'Clean geometric structure',
-                        },
-                        {
-                            value: 'abstract',
-                            title: 'Abstract systems & data',
-                            detail: 'Modern tech telemetry',
-                        },
-                    ]}
+                    value={
+                        settings.image_rules ??
+                        // Settings saved before this editor existed keep their chosen style.
+                        defaultImageRules(
+                            settings.hero_style === 'varied'
+                                ? ['monochrome', 'minimal', 'abstract']
+                                : [settings.hero_style],
+                        )
+                    }
+                    onChange={(image_rules) => update({ image_rules })}
+                    instructions={settings.image_instructions ?? ''}
+                    onInstructions={(image_instructions) =>
+                        update({ image_instructions })
+                    }
+                    previewPath="/admin/newsletter/image-preview"
                 />
+                </div>
                 <div className="nl-box nl-row">
                     <h4>
                         Auto fallback cover on API timeout (never halts publish)

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\AiCourses;
 
+use Illuminate\Support\Facades\DB;
 use App\Domain\Learning\AiCourses\AiCourseOptions;
 use App\Domain\Learning\AiCourses\AiCoursePresenter;
 use App\Domain\Learning\AiCourses\CourseAccess;
@@ -75,6 +76,7 @@ final class AiCoursePagesController extends Controller
             });
         // Every Course library course that is not an AI course (those already appear as AI rows above).
         $user = $request->user();
+        $enrolled = DB::table('learning_demo_course_enrollments')->selectRaw('course_slug, COUNT(*) AS total')->groupBy('course_slug')->pluck('total', 'course_slug');
         $builtIn = in_array($filter, ['all', 'draft', 'published'], true)
             ? LearningCourse::query()->whereNotIn('id', CourseAnalyticsQuery::moduleCourseIds())
                 ->when($filter !== 'all', fn ($query) => $query->where('is_published', $filter === 'published'))
@@ -85,6 +87,7 @@ final class AiCoursePagesController extends Controller
                     'accessTier' => (string) $course->access_tier,
                     'level' => (string) $course->level, 'minutes' => (int) $course->minutes,
                     'rollup' => $this->analytics->rollup($course),
+                    'enrolledCount' => (int) ($enrolled[$course->slug] ?? 0),
                     'learnerHref' => $course->is_published ? route('learning.courses.show', $course->slug, false) : null,
                     'analyticsHref' => $course->is_published ? route('admin.ai-courses.analytics', ['course' => 'course:'.$course->id], false) : null,
                     'editHref' => $this->canEditLibraryCourse($user, $course) ? route('admin.learning-courses.edit', $course->id, false) : null,

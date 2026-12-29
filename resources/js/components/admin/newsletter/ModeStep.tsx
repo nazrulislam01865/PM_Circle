@@ -1,3 +1,4 @@
+import { GenerationProgress, GenerationUsage } from '@/components/admin/ai/GenerationUsage';
 import { router } from '@inertiajs/react';
 import { X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -368,6 +369,16 @@ function ManualDraft({ flush }: { flush: () => Promise<boolean> }) {
                     </button>
                 )}
             </div>
+            {busy ? (
+                <GenerationProgress
+                    title="Generating the draft"
+                    queued={!run || run.status === 'queued'}
+                    usage={run?.usage}
+                    typical={60}
+                />
+            ) : (
+                run && <GenerationUsage usage={run.usage} />
+            )}
             {message && (
                 <p className="nl-note" role="status">
                     {message}{' '}

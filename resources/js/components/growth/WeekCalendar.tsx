@@ -2,7 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-export type CalendarDay = { date: string; number: number; today: boolean; done: boolean; href: string | null };
+export type CalendarDay = { date: string; number: number; today: boolean; done: boolean; closed?: boolean; href: string | null };
 
 /** The server builds days in this time zone, the one Daily Challenges are published in. */
 const ZONE = 'Asia/Dhaka';
@@ -61,17 +61,17 @@ export function WeekCalendar({ title, todayLabel, days, reload, personal = true 
             {shown.map((day) => {
                 const body = <>
                     <span>{day.number}</span>
-                    {day.done ? <i className="is-done" role="img" aria-label="Completed"/> : day.href ? <i/> : null}
+                    {day.done ? <i className="is-done" role="img" aria-label="Completed"/> : day.href ? <i className={day.closed ? 'is-closed' : undefined}/> : null}
                 </>;
                 const shared = {
                     className: `pm-calendar-day${day.today ? ' is-today' : ''}${today && day.date > today ? ' is-future' : ''}`,
                     'aria-current': day.today ? ('date' as const) : undefined,
                 };
                 return day.href
-                    ? <Link key={day.date} href={day.href} aria-label={`${fullDay(day.date)} challenge`} {...shared}>{body}</Link>
+                    ? <Link key={day.date} href={day.href} aria-label={`${fullDay(day.date)}: ${day.done ? 'Completed' : day.closed ? 'Closed' : 'Available'}`} {...shared}>{body}</Link>
                     : <span key={day.date} {...shared}>{body}</span>;
             })}
         </div>
-        <p className="pm-calendar-key"><span><i/>Challenge</span>{personal && <span><i className="is-done"/>Completed</span>}</p>
+        <p className="pm-calendar-key">{personal && <span><i className="is-done"/>Completed</span>}<span><i/>Available</span><span><i className="is-closed"/>Closed</span></p>
     </div>;
 }

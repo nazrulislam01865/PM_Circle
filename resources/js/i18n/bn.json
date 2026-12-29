@@ -6137,5 +6137,11 @@
     "(opens in a new tab)": "(নতুন ট্যাবে খোলে)",
     "Expand all": "সব খুলুন",
     "Collapse all": "সব বন্ধ করুন",
-    "Found a problem in this course? Tell us and our team will look into it.": "এই কোর্সে কোনো সমস্যা পেয়েছেন? আমাদের জানান, আমাদের দল দেখবে।"
+    "Found a problem in this course? Tell us and our team will look into it.": "এই কোর্সে কোনো সমস্যা পেয়েছেন? আমাদের জানান, আমাদের দল দেখবে।",
+    "Cue card {0}: {1}": "কিউ কার্ড {0}: {1}",
+    "Next cue card": "পরের কিউ কার্ড",
+    "Previous cue card": "আগের কিউ কার্ড",
+    "Practised": "অনুশীলন করা হয়েছে",
+    "{0} of {1} practised": "{1}টির মধ্যে {0}টি অনুশীলন করা হয়েছে",
+    "Sources": "সূত্রসমূহ"
 }

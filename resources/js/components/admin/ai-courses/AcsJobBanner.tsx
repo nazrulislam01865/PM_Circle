@@ -7,6 +7,7 @@ import {
     AcsSpinner,
     AcsState,
 } from './AcsPrimitives';
+import { GenerationUsage } from '@/components/admin/ai/GenerationUsage';
 import { jobProgress } from './acsJobProgress';
 
 /** Live progress of the queued or running job. The page reloads the job every few seconds. */
@@ -35,6 +36,7 @@ function JobProgress({ job }: { job: AcsJob }) {
                 {percent}%
             </progress>
             <p>{detail}</p>
+            <GenerationUsage usage={job.usage} active />
             <p className="pm-acs-small">
                 You can leave this page. Generation continues in the background.
             </p>
@@ -92,6 +94,7 @@ export function AcsJobBanner({
                     )}
                 </AcsState>
             )}
+            {!active && <GenerationUsage usage={job.usage} />}
             <details className="pm-acs-jobinfo">
                 <summary>Job details</summary>
                 <p className="pm-acs-small">

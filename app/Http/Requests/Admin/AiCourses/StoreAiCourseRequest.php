@@ -57,7 +57,7 @@ final class StoreAiCourseRequest extends AiCourseFormRequest
         return match (true) {
             $field === 'goals' => ['goals', 'Enter at least one learning outcome, one per line.'],
             str_starts_with($field, 'tags') => ['tags', 'Use up to 12 tags of 80 characters each.'],
-            $field === 'cover_prompt' => ['cover_prompt', 'Keep the cover description within 600 characters.'],
+            $field === 'cover_prompt' => ['cover_prompt', 'Keep the cover description within 4,000 characters.'],
             in_array($field, ['count', 'minutes', 'lessons'], true) => ['count', 'Stay within the lesson limit and set 1–120 minutes per lesson.'],
             str_starts_with($field, 'lessons.') => ['lessons', 'Every manual lesson needs a title, outcome and duration.'],
             default => ['course', 'Complete the course information and select a valid planning mode.'],

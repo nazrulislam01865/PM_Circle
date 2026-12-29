@@ -1,3 +1,4 @@
+import { GenerationProgress, GenerationUsage } from '@/components/admin/ai/GenerationUsage';
 import { router } from '@inertiajs/react';
 import { Check, RotateCw } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -137,7 +138,12 @@ export function ReviewEditor({
                 const next = (
                     await api<{ issue: Issue }>(`/issues/${issue.id}`)
                 ).issue;
-                if (['queued', 'running'].includes(next.cover_status)) return;
+                if (['queued', 'running'].includes(next.cover_status))
+                    return setIssue((current) => ({
+                        ...current,
+                        cover_status: next.cover_status,
+                        cover_usage: next.cover_usage,
+                    }));
                 clearInterval(timer);
                 if (!same(contentOf(next), contentOf(base.current)))
                     return setConflict(
@@ -441,6 +447,15 @@ export function ReviewEditor({
                             </span>
                         )}
                     </div>
+                    {coverBusy ? (
+                        <GenerationProgress
+                            title="Creating the hero visual"
+                            queued={issue.cover_status === 'queued'}
+                            usage={issue.cover_usage}
+                        />
+                    ) : (
+                        <GenerationUsage usage={issue.cover_usage} />
+                    )}
                     {fallbackTest && (
                         <div className="nl-note is-warning" role="status">
                             <strong>Fallback test</strong>{' '}

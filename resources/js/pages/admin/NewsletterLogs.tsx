@@ -1,3 +1,4 @@
+import { money } from '@/components/admin/ai/GenerationUsage';
 import { Link, router } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import { NewsletterStudio } from '@/components/admin/newsletter/NewsletterStudio';
@@ -268,7 +269,7 @@ export default function NewsletterLogs({
                                         {run.kind === 'simulation'
                                             ? 'No tokens used'
                                             : run.tokens
-                                              ? `${run.tokens.toLocaleString()} metered tokens`
+                                              ? `${run.tokens.toLocaleString()} metered tokens${run.usage ? ` · ${money(run.usage.cost)}` : ''}`
                                               : 'No tokens'}
                                     </span>
                                     <span>

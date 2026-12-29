@@ -29,7 +29,7 @@ const tabs = [
     {
         key: 'preview',
         label: 'Newsroom',
-        href: '/newsroom',
+        href: '/admin/newsletter/preview',
     },
     { key: 'logs', label: 'Memory & Logs', href: '/admin/newsletter/logs' },
 ] as const;
@@ -124,7 +124,7 @@ export function NewsletterStudio({
         if (busy) return;
         setBusy(true);
         try {
-            if (await flush()) router.visit(applicationUrl(href));
+            if (await flush()) router.visit(applicationUrl(href), { preserveScroll: true });
         } finally {
             setBusy(false);
         }
@@ -149,6 +149,7 @@ export function NewsletterStudio({
                                     key={item.key}
                                     className="pm-workspace-tab"
                                     href={applicationUrl(item.href)}
+                                    preserveScroll
                                     onClick={(event) => void changeTab(event, item.href)}
                                     aria-current={
                                         item.key === tab ? 'page' : undefined

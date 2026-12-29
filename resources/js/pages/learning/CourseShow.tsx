@@ -10,7 +10,7 @@ import {
 } from '@/components/learning/CourseDetail';
 import { isPmp } from '@/components/learning/courseDetailLabels';
 import type { CatalogSettings } from '@/components/learning/catalogSettings';
-import { CourseDetailCopy, hasOverview } from '@/components/learning/CourseDetail';
+import { CourseDetailCopy, hasOverview, hasResources } from '@/components/learning/CourseDetail';
 import { CourseArt, CourseLink, CourseNav, CourseSurface, durationLabel } from '@/components/learning/CoursePrototype';
 import type { CoursePracticeSettings, CourseResourceData, DemoCourseDetailData, CourseReview, OwnCourseReview, CourseCertificate } from '@/types/learning';
 import { demoCourseHref } from '@/types/learning';
@@ -118,7 +118,7 @@ export default function CourseShow({ staffReturn, catalogSettings, course, isMem
         ...(hasPractice ? [['practice', 'Practice']] : []),
         ['reviews', 'Reviews'],
         ...(course.presentation?.faq?.length ? [['questions', 'Q&A']] : []),
-        ...(canRead && resources.length ? [['resources', 'Resources']] : []),
+        ...(hasResources(course, resources, canRead) ? [['resources', 'Resources']] : []),
         ['provider', 'Provider'],
     ];
     return <CourseDetailCopy.Provider value={catalogSettings}><CourseSurface><Head title={course.title+' | PMwaypoint'}/><StaffReturnBar href={staffReturn}/><CourseNav root={root} active={fromMyLearning ? 'learning' : undefined}/>
@@ -141,7 +141,7 @@ export default function CourseShow({ staffReturn, catalogSettings, course, isMem
             <section className="card co-panel"><h2>{catalogSettings?.feedback_title ?? 'Course feedback'}</h2><CourseEngagementActions {...{course,isMember,saved,saving:busy,onSave:toggleSave,recommended,recommendCount,recommendationBusy:busy,onRecommend:toggleRecommendation,recommendGuestHref:isMember||isAdmin?undefined:isAuthenticated?'/join/step/2':'/login'}} hideSave hideRating/>{recommendError&&<p role="alert">{recommendError}</p>}
                 {!isAdmin&&<div className="co-report"><p>Found a problem in this course? Tell us and our team will look into it.</p><CourseLink to={isMember?'/help-center/contact?'+new URLSearchParams({topic:'Courses & learning',subject:`Course issue: ${course.title}`.slice(0,100)}):'/help-center'} kind="btn outline"><Flag size={16} aria-hidden="true"/> Report an issue</CourseLink></div>}</section>
         </aside>
-        <div className="stack co-course-main"><CourseDetailOverview course={course}/><CourseDetailCurriculum course={course} canRead={canRead} preview={isMember} previewAll={isAdmin} lessonRoot={root}/>{hasPractice&&<CourseDetailPracticePanel {...{course,practice,canRead,lessonRoot:root}}/>}<CourseDetailExtraPanel active="reviews" {...{course,practice,reviews,ratingDistribution,hasMoreReviews,writtenReviewCount,ownReview,canRead}} signedIn={isAuthenticated}/><CourseDetailExtraPanel active="questions" {...{course,practice}}/>{canRead&&resources.length>0&&<CourseDetailResourcesPanel {...{course,resources,canRead}}/>}<CourseProviderCard course={course}/></div>
+        <div className="stack co-course-main"><CourseDetailOverview course={course}/><CourseDetailCurriculum course={course} canRead={canRead} preview={isMember} previewAll={isAdmin} lessonRoot={root}/>{hasPractice&&<CourseDetailPracticePanel {...{course,practice,canRead,lessonRoot:root}}/>}<CourseDetailExtraPanel active="reviews" {...{course,practice,reviews,ratingDistribution,hasMoreReviews,writtenReviewCount,ownReview,canRead}} signedIn={isAuthenticated}/><CourseDetailExtraPanel active="questions" {...{course,practice}}/><CourseDetailResourcesPanel {...{course,resources,canRead}}/><CourseProviderCard course={course}/></div>
         </div>
     </CourseSurface></CourseDetailCopy.Provider>;
 }

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Learning\AiCourses;
 
+use App\Domain\AI\Services\GenerationUsage;
 use App\Domain\AI\Services\AiAdminAccess;
 use App\Models\AiCourseDraft;
 use App\Models\AiCourseJob;
@@ -39,6 +40,9 @@ final class AiCoursePresenter
             'id' => $draft->id, 'title' => $draft->title, 'stage' => $draft->stage, 'stageLabel' => AiCourseOptions::stageLabel($draft->stage),
             'tier' => $draft->tier, 'lessonCount' => $lessons->count(), 'reviewedCount' => $lessons->whereNotNull('reviewed_at')->count(),
             'step' => $draft->step ?: 1, 'hasRelease' => $hasRelease, 'rollup' => $course ? $this->analytics->rollup($course) : null,
+            // The Course library course made from this draft; deleting it is not possible while people are enrolled.
+            'courseId' => $course && ! $course->trashed() ? $course->id : null,
+            'enrolledCount' => $course && ! $course->trashed() ? DB::table('learning_demo_course_enrollments')->where('course_slug', $course->slug)->count() : 0,
             'latestJobIssue' => $job !== null && $job->status !== 'completed' && ! in_array($job->status, ['queued', 'running'], true),
             'updatedAt' => $draft->updated_at?->toIso8601String() ?? '',
             'analyticsHref' => $hasRelease ? route('admin.ai-courses.analytics', ['course' => 'release:'.$latestRelease], false) : null,
@@ -64,6 +68,7 @@ final class AiCoursePresenter
                 'references' => $brief['references'] ?? [], 'constraints' => $brief['constraints'] ?? '', 'visual' => $brief['visual'] ?? AiCourseOptions::VISUALS[0],
                 'tags' => CourseDetails::tags($brief['tags'] ?? []),
             ],
+            'sources' => CourseSources::present($draft, $lessons),
             'details' => $this->details($draft, $lessons),
             'lessons' => $lessons->map(fn (AiCourseLesson $lesson): array => $this->lesson($lesson))->values()->all(),
             'qa' => $qa ? ['passing' => (bool) ($qa['passing'] ?? false), 'current' => $current, 'issues' => $qa['issues'] ?? [], 'checkedAt' => (string) ($qa['checked_at'] ?? '')] : null,
@@ -115,10 +120,11 @@ final class AiCoursePresenter
             'setupHref' => $user && StaffAccess::allows($user, 'courses.manage') && StaffAccess::allows($user, 'ai_workspace.manage')
                 && app(AiAdminAccess::class)->allows($user, 'ai.manage_features') ? route('admin.ai.course-assistant-settings.index', [], false).'#course-cover' : null,
             'usage' => \Illuminate\Support\Facades\DB::table('ai_requests')->where('subject_type', 'course_image')->where('subject_id', $draft->id)
-                ->orderByDesc('id')->limit(20)->get(['id', 'status', 'input_tokens', 'output_tokens', 'created_at'])
+                ->orderByDesc('id')->limit(20)->get(['id', 'status', 'input_tokens', 'output_tokens', 'cost_usd', 'created_at'])
                 ->map(fn (object $row): array => ['id' => (int) $row->id, 'completed' => $row->status === 'completed',
-                    'inputTokens' => (int) $row->input_tokens, 'outputTokens' => (int) $row->output_tokens,
+                    'inputTokens' => (int) $row->input_tokens, 'outputTokens' => (int) $row->output_tokens, 'cost' => (float) $row->cost_usd,
                     'at' => \Illuminate\Support\Carbon::parse($row->created_at)->toIso8601String()])->all(),
+            'spend' => GenerationUsage::forSubjects(['course_image'], [$draft->id])[$draft->id] ?? null,
             'error' => match ($state) {
                 'stale' => 'The cover no longer matches this course or its saved file is missing. Generate a fresh cover.',
                 'unknown' => 'The provider outcome is unconfirmed. Check the AI request before requesting another image.',
@@ -202,6 +208,7 @@ final class AiCoursePresenter
             'name' => $lessonTitle ?? match ($job->step) { 'outline' => 'Outline', 'details' => 'Course page details', default => 'Lesson drafts' },
             'status' => $job->status, 'statusLabel' => AiCourseJob::STATUSES[$job->status] ?? $job->status,
             'attempts' => $job->attempts, 'estimateTokens' => $job->estimate_tokens, 'actualTokens' => $job->actual_tokens,
+            'usage' => GenerationUsage::forSubjects(['ai_course_job'], [$job->id])[$job->id] ?? null,
             'canRetry' => CourseGenerationService::canRetry($job), 'createdAt' => $job->created_at?->toIso8601String() ?? '',
             'reason' => self::jobReason($job),
             'progress' => self::progress($job),

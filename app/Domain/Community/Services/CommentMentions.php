@@ -39,7 +39,8 @@ final class CommentMentions
         $ids = array_unique(array_column($requested, 'id'));
         $members = self::followedMembers($actor)->whereIn('id', $ids)->pluck('name', 'id');
         if ($replyAuthor && in_array($replyAuthor, array_map('intval', $ids), true) && ! $members->has($replyAuthor)) {
-            $name = User::query()->whereKey($replyAuthor)->where('status', 'active')->where('is_admin', false)->value('name');
+            // Staff are not offered as suggestions, but replying to their comment addresses them by name.
+            $name = User::query()->whereKey($replyAuthor)->where('status', 'active')->value('name');
             if ($name !== null) $members->put($replyAuthor, $name);
         }
         usort($requested, fn ($a, $b) => (int) $a['start'] <=> (int) $b['start']);

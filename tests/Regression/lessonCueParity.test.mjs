@@ -11,7 +11,7 @@ test('cue card has permanent front and back faces and a stable rotating inner gr
     assert.match(cards, /pm-lesson-cue-side pm-lesson-cue-back/);
     assert.match(css, /\.pm-lesson-cue\.is-flipped \.pm-lesson-cue-rotor \{ transform:rotateY\(180deg\)/);
     assert.match(css, /backface-visibility:hidden/);
-    assert.match(css, /aspect-ratio:var\(--pm-lesson-cue-ratio\)/);
+    assert.match(css, /min-height:var\(--pm-lesson-cue-height\)/);
     assert.match(css, /prefers-reduced-motion:reduce[^\n]*transition:none/);
 });
 test('five-second countdown is continuous and only auto-closes after expiry without focus or hover', () => {
@@ -23,10 +23,10 @@ test('five-second countdown is continuous and only auto-closes after expiry with
     assert.doesNotMatch(cards, /setInterval/);
 });
 test('review actions are outside the face, preserve errors, and reuse centralized outlined controls', () => {
-    assert.match(cards, /<\/button>\s*\{flipped && <div className="pm-lesson-cue-answer pm-course-workspace-actions">/);
+    assert.match(cards, /<\/button>\s*<div className="pm-lesson-cue-actions">\{flipped && <div className="pm-lesson-cue-answer pm-course-workspace-actions">/);
     assert.match(cards, /is-outline[^\n]*Review again/);
     assert.match(cards, /is-outline[^\n]*Got it/);
-    assert.match(cards, /if \(await onResult\(result\)\)/);
+    assert.match(cards, /if \(await onResult\(result, keyboard\)\)/);
     assert.match(page, /catch\(e\)[^\n]*return false/);
 });
 test('guest preview is removed from both desktop and mobile without changing server authorization', () => {

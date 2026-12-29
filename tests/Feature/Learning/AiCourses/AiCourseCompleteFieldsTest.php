@@ -50,7 +50,7 @@ final class AiCourseCompleteFieldsTest extends TestCase
         $lessons = ['mode' => 'manual', 'lessons' => [['title' => 'Plan', 'module' => 'Core', 'outcome' => 'Plan a sprint', 'minutes' => 5]]];
         $this->assertSame('missing', $this->createDraft($admin, $lessons)->cover_status);
         $draft = $this->createDraft($admin, $lessons);
-        $this->post(self::BASE.$draft->id.'/cover', ['prompt' => str_repeat('a', 601)])->assertSessionHasErrors('prompt');
+        $this->post(self::BASE.$draft->id.'/cover', ['prompt' => str_repeat('a', 4001)])->assertSessionHasErrors('prompt');
         $this->post(self::BASE.$draft->id.'/cover', ['prompt' => 'A calm harbour'])->assertSessionHasNoErrors();
         $this->assertSame(['queued', 'A calm harbour', true], [$draft->refresh()->cover_status, $draft->brief['cover_prompt'], $draft->cover_required]);
         $this->delete(self::BASE.$draft->id.'/cover')->assertSessionHasErrors('cover');

@@ -19,11 +19,6 @@ final class CourseBriefService
         $settings = AiCourseSettings::current();
 
         return DB::transaction(function () use ($user, $data, $settings): AiCourseDraft {
-            // Serialise creation so concurrent requests cannot pass the draft limit together.
-            AiCourseSettings::query()->whereKey($settings->id)->lockForUpdate()->first();
-            if (AiCourseDraft::query()->count() >= AiCourseOptions::MAX_DRAFTS) {
-                throw ValidationException::withMessages(['draft' => 'Discard an unused draft before creating another one.']);
-            }
             $language = (string) $data['language'];
             $manual = $data['mode'] === 'manual';
             $entries = $manual ? array_map(fn (array $row): array => [

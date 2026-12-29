@@ -7,6 +7,7 @@ import type {
     AcsPermissions,
     AcsRelease,
 } from '@/types/ai-courses';
+import { DeleteContentDialog } from '@/components/pm/DeleteContentDialog';
 import { AcsConfirmDialog } from './AcsConfirmDialog';
 import { AcsRollupLine } from './AcsData';
 import {
@@ -29,6 +30,9 @@ export function AcsDraftRow({
     draft: AcsDraftSummary;
     permissions: AcsPermissions;
 }) {
+    const [discarding, setDiscarding] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const canDiscard = permissions.isAdminView && permissions.canEdit;
     const done = draft.stage === 'approved' || draft.stage === 'published';
     const action =
         draft.stage === 'in_review'
@@ -89,13 +93,54 @@ export function AcsDraftRow({
                         Analytics
                     </AcsButton>
                 )}
+                {canDiscard && (
+                    <AcsButton
+                        disabled={busy}
+                        onClick={() => setDiscarding(true)}
+                    >
+                        Delete draft
+                    </AcsButton>
+                )}
             </AcsActions>
+            <AcsConfirmDialog
+                open={discarding}
+                title="Delete this draft?"
+                confirmLabel="Delete draft"
+                busy={busy}
+                onConfirm={() =>
+                    router.delete(acsUrl.destroy(draft.id), {
+                        preserveScroll: true,
+                        onStart: () => setBusy(true),
+                        onFinish: () => {
+                            setBusy(false);
+                            setDiscarding(false);
+                        },
+                    })
+                }
+                onClose={() => setDiscarding(false)}
+            >
+                <p>
+                    The draft and its lessons are permanently deleted and
+                    cannot be recovered. Any version already published to the
+                    catalogue stays available to learners.
+                </p>
+            </AcsConfirmDialog>
         </article>
     );
 }
 
 /** Inventory row for a Course library course made outside AI authoring. */
-export function AcsLibraryRow({ course }: { course: AcsBuiltInCourse }) {
+export function AcsLibraryRow({
+    course,
+    permissions,
+}: {
+    course: AcsBuiltInCourse;
+    permissions: AcsPermissions;
+}) {
+    const [deleting, setDeleting] = useState(false);
+    // Deletion is blocked by the server once learners are enrolled (archive instead),
+    // so the option is only offered for admins on a course with no enrolments.
+    const canDelete = permissions.isAdminView && course.rollup.enrolled === 0;
     return (
         <article className="pm-acs-card pm-acs-course-row">
             <div>
@@ -133,7 +178,21 @@ export function AcsLibraryRow({ course }: { course: AcsBuiltInCourse }) {
                         Analytics
                     </AcsButton>
                 )}
+                {canDelete && (
+                    <AcsButton onClick={() => setDeleting(true)}>
+                        Delete course
+                    </AcsButton>
+                )}
             </AcsActions>
+            {canDelete && (
+                <DeleteContentDialog
+                    open={deleting}
+                    kind="course"
+                    endpoint={`/admin/learning/courses/${course.id}`}
+                    onClose={() => setDeleting(false)}
+                    onDeleted={() => router.reload()}
+                />
+            )}
         </article>
     );
 }

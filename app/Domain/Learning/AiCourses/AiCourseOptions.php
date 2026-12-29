@@ -7,8 +7,6 @@ use App\Support\Admin\CourseMasterData;
 /** Fixed choices and labels shared by the AI course authoring screens (prototype copy, verbatim). */
 final class AiCourseOptions
 {
-    public const MAX_DRAFTS = 8;
-
     public const MAX_RELEASES = 12;
 
     public const STAGES = ['draft' => 'Draft', 'outline' => 'Outline', 'lessons' => 'Lessons', 'in_review' => 'In review', 'approved' => 'Approved', 'published' => 'Published'];

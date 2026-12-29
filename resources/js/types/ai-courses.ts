@@ -268,8 +268,6 @@ export interface AcsSettings {
     maxLessons: number;
     maxTokens: number;
     retries: number;
-    /** 8 */
-    maxDrafts: number;
     /** 12 */
     maxReleases: number;
 }

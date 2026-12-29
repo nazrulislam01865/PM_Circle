@@ -23,7 +23,7 @@ final class AiCoursePresenter
     {
         $settings = AiCourseSettings::current();
 
-        return ['maxLessons' => $settings->max_lessons, 'maxTokens' => $settings->max_tokens, 'retries' => $settings->retries, 'maxDrafts' => AiCourseOptions::MAX_DRAFTS, 'maxReleases' => AiCourseOptions::MAX_RELEASES];
+        return ['maxLessons' => $settings->max_lessons, 'maxTokens' => $settings->max_tokens, 'retries' => $settings->retries, 'maxReleases' => AiCourseOptions::MAX_RELEASES];
     }
 
     /** @return array<string, mixed> */

@@ -176,41 +176,67 @@ export function GrowthResponseForm({
     );
 }
 
+const icon = {
+    good: <><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></>,
+    improve: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.5" /></>,
+    next: <path d="M9 18h6M10 22h4M8 16c0-2-3-3-3-7a7 7 0 0 1 14 0c0 4-3 5-3 7" />,
+};
+
+/** A short rubric description is the criterion's name; a long one is scoring guidance, so the key names it. */
+function criterionName(c: Criterion, index: number): string {
+    const description = c.description?.trim() ?? '';
+    if (description && description.length <= 60) return description.replace(/\.$/, '');
+    const words = (c.key ?? '').replace(/_+/g, ' ').trim();
+    return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'Criterion ' + (index + 1);
+}
+
 export function GrowthAssessment({ answer }: { answer: OwnAnswer }) {
+    const titleId = useId();
     const f = answer.ai_feedback;
     const status = answer.ai_review_status;
-    const max =
-        f?.criteria?.length && f.criteria.every((c) => typeof c.max_points === 'number')
-            ? f.criteria.reduce((sum, c) => sum + (c.max_points ?? 0), 0)
-            : null;
     if (status !== 'queued' && status !== 'failed' && answer.ai_score == null && !f) return null;
-    const renderGroup = (title: string, items: (string | undefined)[]) => {
-        const text = items.filter(Boolean);
-        return text.length > 0 ? (
-            <section className="gc-note">
-                <h4>{title}</h4>
-                {text.map((s, i) => (
-                    <p key={i}>{s}</p>
-                ))}
-            </section>
-        ) : null;
-    };
+    const criteria = f?.criteria ?? [];
+    // Every daily challenge is scored out of 10; a saved rubric with its own maximums wins.
+    const max =
+        criteria.length && criteria.every((c) => typeof c.max_points === 'number')
+            ? criteria.reduce((sum, c) => sum + (c.max_points ?? 0), 0)
+            : 10;
+    const share = (points: number, of: number) => (of > 0 ? Math.min(100, Math.max(0, (points / of) * 100)) : 0);
+    const overall = [
+        { kind: 'good' as const, title: 'What worked well', items: f?.strengths ?? [f?.strength] },
+        { kind: 'improve' as const, title: 'Room to improve', items: f?.gaps ?? [f?.consider] },
+        { kind: 'next' as const, title: 'Try next', items: f?.next_actions ?? [f?.next_step] },
+    ]
+        .map((row) => ({ ...row, items: row.items.filter(Boolean) }))
+        .filter((row) => row.items.length > 0);
     return (
-        <div className="card">
-            <div className="between">
+        <section className="gc-eval" aria-labelledby={titleId}>
+            <header className="gc-eval-header">
                 <div>
-                    <h3>AI-assisted evaluation</h3>
-                    <p className="small">Private feedback, for learning only.</p>
+                    <div className="gc-eval-title">
+                        <svg aria-hidden="true" viewBox="0 0 24 24">
+                            <path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2L12 2zM20 2v4M18 4h4" />
+                        </svg>
+                        <h3 id={titleId}>AI-assisted evaluation</h3>
+                    </div>
+                    <p className="gc-eval-subtitle">Private feedback, for your learning and growth.</p>
                 </div>
                 {answer.ai_score != null && (
-                    <div className="meter">
-                        <span>
-                            {answer.ai_score}
-                            {max ? <small>/{max}</small> : <small> pts</small>}
-                        </span>
+                    <div className="gc-eval-ring">
+                        <svg aria-hidden="true" viewBox="0 0 100 100">
+                            <circle className="gc-eval-track" cx="50" cy="50" r="44" />
+                            {answer.ai_score > 0 && (
+                                <circle className="gc-eval-fill" cx="50" cy="50" r="44" pathLength="100"
+                                    strokeDasharray={`${share(answer.ai_score, max)} 100`} />
+                            )}
+                        </svg>
+                        <div>
+                            <p className="gc-eval-score">{answer.ai_score}<small>/{max}</small></p>
+                            <p className="gc-eval-score-label">Your score</p>
+                        </div>
                     </div>
                 )}
-            </div>
+            </header>
             {status === 'queued' && (
                 <div className="notice gc-review-pending">
                     <AiChatMessage role="assistant" typing />
@@ -220,47 +246,54 @@ export function GrowthAssessment({ answer }: { answer: OwnAnswer }) {
             {status === 'failed' && (
                 <p className="notice">Evaluation is unavailable. Your response was saved.</p>
             )}
-            {(f?.criteria ?? []).map((c, i) => (
-                <div key={c.key ?? i} className="gc-criterion">
-                    <div className="between">
-                        <span>{c.description ?? 'Criterion ' + (i + 1)}</span>
-                        <b>
-                            {c.points}
-                            {c.max_points != null ? '/' + c.max_points : ''}
-                        </b>
-                    </div>
-                    {c.max_points != null && c.max_points > 0 && (
-                        <progress
-                            aria-label={c.description ?? 'Criterion'}
-                            max={c.max_points}
-                            value={c.points}
-                        />
-                    )}
-                    {(c.evidence ||
-                        c.positive ||
-                        c.improvement ||
-                        c.suggested_answer ||
-                        c.rational_alternative) && (
-                        <details>
-                            <summary>View assessment</summary>
-                            {renderGroup('What you said', [c.evidence])}
-                            {renderGroup('What worked well', [c.positive])}
-                            {renderGroup('Room to improve', [c.improvement])}
-                            {renderGroup('How you could answer', [c.suggested_answer])}
-                            {renderGroup('When your approach could work', [c.rational_alternative])}
-                        </details>
-                    )}
+            {criteria.length > 0 && (
+                <div className="gc-eval-criteria">
+                    {criteria.map((c, i) => {
+                        const name = criterionName(c, i);
+                        const comment = [c.positive, c.improvement].filter(Boolean).join(' ') || c.evidence;
+                        return (
+                            <article key={c.key ?? i}>
+                                <div className="gc-eval-label">
+                                    <h4>{name}</h4>
+                                    <span>
+                                        {c.points}
+                                        {c.max_points != null ? '/' + c.max_points : ''}
+                                    </span>
+                                </div>
+                                {c.max_points != null && c.max_points > 0 && (
+                                    <div className="gc-eval-bar" role="progressbar" aria-label={name}
+                                        aria-valuenow={c.points} aria-valuemin={0} aria-valuemax={c.max_points}>
+                                        <span style={{ width: share(c.points, c.max_points) + '%' }} />
+                                    </div>
+                                )}
+                                {comment && <p>{comment}</p>}
+                            </article>
+                        );
+                    })}
                 </div>
-            ))}
-            {f && (
-                <>
-                    <div className="line" />
-                    {renderGroup('What worked well', f.strengths ?? [f.strength])}
-                    {renderGroup('Room to improve', f.gaps ?? [f.consider])}
-                    {renderGroup('Try next', f.next_actions ?? [f.next_step])}
-                    {f.disclaimer && <p className="small">{f.disclaimer}</p>}
-                </>
             )}
-        </div>
+            {overall.length > 0 && (
+                <div className="gc-eval-overall">
+                    <h4>Overall feedback</h4>
+                    {overall.map((row) => (
+                        <div key={row.kind} className="gc-eval-feedback">
+                            <span className={'gc-eval-icon gc-eval-' + row.kind}>
+                                <svg aria-hidden="true" viewBox="0 0 24 24">{icon[row.kind]}</svg>
+                            </span>
+                            <div>
+                                <h5>{row.title}</h5>
+                                {row.items.map((text, i) => <p key={i}>{text}</p>)}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
+            {f && (
+                <p className="gc-eval-notice">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
+                    AI-generated educational feedback, not an official certification assessment.
+                </p>
+            )}
+        </section>
     );
 }

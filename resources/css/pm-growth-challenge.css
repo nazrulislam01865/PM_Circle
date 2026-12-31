@@ -49,19 +49,8 @@
     overflow-wrap: anywhere;
     margin: 12px 0;
 }
-.growth-ui .gc-reader .gc-criterion,
-.growth-ui .gc-reader .gc-note,
 .growth-ui .gc-thread {
     margin-top: 14px;
-}
-.growth-ui .gc-reader progress {
-    display: block;
-    width: 100%;
-    height: 8px;
-    accent-color: currentColor;
-}
-.growth-ui .gc-reader summary {
-    cursor: pointer;
 }
 .growth-ui .gc-reader .gc-wall {
     margin-top: 16px;
@@ -277,4 +266,57 @@ html[data-pm-brand] .growth-ui .gc-page .gc-hero-copy h2 { margin: 0; font-size:
     html[data-pm-brand] .growth-ui .gc-page .gc-hero-copy h2 { font-size: 1.375rem; }
     .growth-ui .gc-page .gc-hero-actions { flex-direction: column; align-self: stretch; }
     .growth-ui .gc-page .gc-hero-actions .btn { justify-content: center; text-align: center; }
+}
+
+/* AI assessment of a challenge response */
+.growth-ui .gc-reader .gc-eval { background: #fff; border: 1px solid #e9e5ee; border-radius: 20px; padding: 32px 38px; margin-block: 16px; box-shadow: 0 6px 25px rgb(44 31 84 / 6%); color: #221c31; font-family: Inter, "Segoe UI", Arial, sans-serif; line-height: 1.55; overflow-wrap: anywhere; }
+.growth-ui .gc-reader .gc-eval :is(h3, h4, h5, p) { margin: 0; font-family: Inter, "Segoe UI", Arial, sans-serif; color: #221c31; }
+.growth-ui .gc-reader .gc-eval svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.growth-ui .gc-reader .gc-eval-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-bottom: 26px; border-bottom: 1px solid #e9e5ee; margin-bottom: 22px; }
+.growth-ui .gc-reader .gc-eval-title { display: flex; align-items: center; gap: 9px; }
+.growth-ui .gc-reader .gc-eval-title svg { width: 23px; height: 23px; flex-shrink: 0; color: #6544c6; }
+.growth-ui .gc-reader .gc-eval h3 { font-size: clamp(1.25rem, 3vw, 1.55rem) !important; line-height: 1.2; font-weight: 650; letter-spacing: -.035em; }
+.growth-ui .gc-reader .gc-eval .gc-eval-subtitle { font-size: 14px; color: #656171; margin-top: 7px; }
+.growth-ui .gc-reader .gc-eval-ring { position: relative; width: 92px; height: 92px; display: grid; place-items: center; flex: 0 0 auto; text-align: center; }
+.growth-ui .gc-reader .gc-eval .gc-eval-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); stroke-width: 7; }
+.growth-ui .gc-reader .gc-eval-track { stroke: #eee9f6; }
+.growth-ui .gc-reader .gc-eval-fill { stroke: #138b78; }
+.growth-ui .gc-reader .gc-eval .gc-eval-score { font-size: 30px; font-weight: 750; line-height: 1.2; letter-spacing: -.04em; color: #6544c6; }
+.growth-ui .gc-reader .gc-eval-score small { font-size: 15px; font-weight: 500; letter-spacing: 0; color: #656171; }
+.growth-ui .gc-reader .gc-eval .gc-eval-score-label { font-size: 11px; line-height: 1.2; color: #656171; margin-top: 3px; }
+.growth-ui .gc-reader .gc-eval-criteria { display: grid; gap: 22px; }
+.growth-ui .gc-reader .gc-eval-label { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.growth-ui .gc-reader .gc-eval-label h4 { font-size: 1rem !important; font-weight: 650; line-height: 1.4; }
+.growth-ui .gc-reader .gc-eval-label span { white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+.growth-ui .gc-reader .gc-eval-bar { height: 6px; border-radius: 99px; background: #eeeaf3; overflow: hidden; margin: 8px 0 9px; }
+.growth-ui .gc-reader .gc-eval-bar span { display: block; height: 100%; border-radius: 99px; background: #138b78; }
+.growth-ui .gc-reader .gc-eval-criteria p { font-size: 15px; color: #656171; }
+.growth-ui .gc-reader .gc-eval-overall { display: grid; gap: 16px; margin-top: 26px; border: 1px solid #e9e5ee; border-radius: 14px; background: #faf9fc; padding: 20px 22px; }
+.growth-ui .gc-reader .gc-eval-overall h4 { font-size: 1.12rem !important; font-weight: 650; letter-spacing: -.02em; }
+.growth-ui .gc-reader .gc-eval-feedback { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; align-items: start; }
+.growth-ui .gc-reader .gc-eval-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; }
+.growth-ui .gc-reader .gc-eval-icon svg { width: 19px; height: 19px; }
+.growth-ui .gc-reader .gc-eval-good { color: #147c61; background: #e4f5ee; }
+.growth-ui .gc-reader .gc-eval-improve { color: #9e681b; background: #fff0d9; }
+.growth-ui .gc-reader .gc-eval-next { color: #704ac2; background: #eee7fa; }
+.growth-ui .gc-reader .gc-eval-feedback h5 { font-size: 15px; font-weight: 650; line-height: 1.4; margin-bottom: 3px; }
+.growth-ui .gc-reader .gc-eval-feedback p { font-size: 15px; line-height: 1.5; color: #656171; }
+.growth-ui .gc-reader .gc-eval .gc-eval-notice { display: flex; align-items: flex-start; gap: 7px; margin-top: 17px; font-size: 13px; line-height: 1.45; color: #7a7683; }
+.growth-ui .gc-reader .gc-eval-notice svg { width: 15px; height: 15px; flex: 0 0 auto; margin-top: 1px; }
+.growth-ui .gc-reader .gc-eval > .notice { margin-bottom: 22px; }
+/* Headings keep the card's plain font, not the page's display font. */
+.growth-ui .gc-reader .gc-eval :is(h3, h4, h5) { font-family: Inter, "Segoe UI", Arial, sans-serif !important; }
+@media (max-width: 600px) {
+    .growth-ui .gc-reader .gc-eval { padding: 20px 17px; border-radius: 16px; }
+    .growth-ui .gc-reader .gc-eval-header { gap: 9px; padding-bottom: 22px; margin-bottom: 20px; }
+    .growth-ui .gc-reader .gc-eval-title { align-items: flex-start; gap: 6px; }
+    .growth-ui .gc-reader .gc-eval-title svg { width: 20px; height: 20px; }
+    .growth-ui .gc-reader .gc-eval .gc-eval-subtitle { font-size: 13px; }
+    .growth-ui .gc-reader .gc-eval-ring { width: 76px; height: 76px; }
+    .growth-ui .gc-reader .gc-eval .gc-eval-score { font-size: 25px; }
+    .growth-ui .gc-reader .gc-eval-score small { font-size: 13px; }
+    .growth-ui .gc-reader .gc-eval .gc-eval-score-label { font-size: 10px; }
+    .growth-ui .gc-reader .gc-eval-criteria { gap: 21px; }
+    .growth-ui .gc-reader .gc-eval-overall { gap: 17px; padding: 17px 14px; margin-top: 24px; }
+    .growth-ui .gc-reader .gc-eval-feedback { gap: 10px; }
 }

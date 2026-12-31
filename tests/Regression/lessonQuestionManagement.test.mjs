@@ -15,7 +15,7 @@ test('lesson assignments are explicit and shared topic questions retain their or
     assert.match(controller,/orWhere\('lesson_uid', \$lesson\['uid'\]\)/);
     assert.match(controller,/whereNull\('lesson_uid'\)->where\('topic_title'/);
     assert.match(admin,/Choose a saved lesson in the selected section and topic/);
-    assert.match(read('app/Http/Controllers/Admin/LearningCourseController.php'),/questions\(\)->whereIn\('lesson_uid', \$removedIds\)->exists\(\)/);
+    assert.match(read('app/Domain/Learning/Versions/CourseContentReferences.php'),/questions\(\)->whereIn\('lesson_uid', \$removedIds\)->exists\(\)/);
 });
 test('the importer accepts the legacy and scenario formats atomically',()=>{
     assert.match(importer,/LESSON_HEADERS = \[\.\.\.self::HEADERS, 'Scenario Text', 'Scenario Video URL'\]/);

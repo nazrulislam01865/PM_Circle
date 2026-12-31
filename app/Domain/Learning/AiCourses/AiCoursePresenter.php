@@ -4,6 +4,9 @@ namespace App\Domain\Learning\AiCourses;
 
 use App\Domain\AI\Services\GenerationUsage;
 use App\Domain\AI\Services\AiAdminAccess;
+use App\Domain\Learning\Versions\CourseEdits;
+use App\Domain\Learning\Versions\CourseUpdatePresenter;
+use App\Domain\Learning\Versions\CourseVersions;
 use App\Models\AiCourseDraft;
 use App\Models\AiCourseJob;
 use App\Models\AiCourseLesson;
@@ -42,9 +45,11 @@ final class AiCoursePresenter
             'step' => $draft->step ?: 1, 'hasRelease' => $hasRelease, 'rollup' => $course ? $this->analytics->rollup($course) : null,
             // The Course library course made from this draft; deleting it is not possible while people are enrolled.
             'courseId' => $course && ! $course->trashed() ? $course->id : null,
+            'historyHref' => $course && ! $course->trashed() ? route('admin.learning-courses.history', $course->id, false) : null,
             'enrolledCount' => $course && ! $course->trashed() ? DB::table('learning_demo_course_enrollments')->where('course_slug', $course->slug)->count() : 0,
             'latestJobIssue' => $job !== null && $job->status !== 'completed' && ! in_array($job->status, ['queued', 'running'], true),
             'updatedAt' => $draft->updated_at?->toIso8601String() ?? '',
+            'canEdit' => CourseAccess::canEdit(request()->user(), $draft),
             'analyticsHref' => $hasRelease ? route('admin.ai-courses.analytics', ['course' => 'release:'.$latestRelease], false) : null,
         ];
     }
@@ -75,13 +80,30 @@ final class AiCoursePresenter
             'cover' => $this->cover($draft, $lessons),
             'pictureSet' => ['waiting' => CourseImageStyle::waiting($draft)],
             'latestJob' => $job ? $this->job($job) : null,
+            'aiUsage' => CourseAiUsage::forDraft($draft),
             'briefComplete' => CourseBriefService::complete($draft),
             'canSubmit' => in_array($draft->stage, ['draft', 'outline', 'lessons'], true) && $blockers === [],
             'canApprove' => CourseReviewWorkflow::canApprove($draft, $lessons, $current && ($qa['passing'] ?? false) === true),
             'submitBlockers' => $blockers,
             // Catalogue category used on publish; null when the free-text topic is not an active course category and none was chosen.
             'category' => CoursePublisher::category($draft),
+            'update' => $this->update($draft, $job),
             'categoriesHref' => route('admin.master-data.index', ['category' => 'course_category'], false),
+        ];
+    }
+
+    /** The live course behind this draft and what would change for its learners. Null before the first publish. */
+    private function update(AiCourseDraft $draft, ?AiCourseJob $job): ?array
+    {
+        $course = $draft->learning_course_id ? LearningCourse::query()->find($draft->learning_course_id) : null;
+        if ($course === null || ! $draft->releases()->exists()) return null;
+        $candidate = app(CoursePublisher::class)->candidate($draft, $course);
+
+        return [
+            ...CourseUpdatePresenter::plan($course, CourseVersions::state($course), $candidate['state'], request()->user()),
+            'live' => (bool) $course->is_published, 'learners' => CourseVersions::learners($course), 'libraryKept' => $candidate['kept'], 'libraryConflicts' => $candidate['conflicts'],
+            'libraryPending' => CourseEdits::pending($course) !== null, 'working' => $job !== null && in_array($job->status, ['queued', 'running'], true),
+            'historyHref' => route('admin.learning-courses.history', $course->id, false), 'libraryHref' => route('admin.learning-courses.edit', $course->id, false),
         ];
     }
 
@@ -116,11 +138,11 @@ final class AiCoursePresenter
             'approved' => $state === 'ready' && CourseCoverHistory::current($draft)?->approved_at !== null,
             'removeUrl' => route('admin.ai-courses.cover.remove', $draft->id, false),
             'canRemove' => CourseAccess::canEdit($user, $draft) && (CourseCoverWorkflow::required($draft) || $draft->cover_image_path !== null)
-                && in_array($draft->stage, ['draft', 'outline', 'lessons', 'in_review'], true) && ! in_array($state, ['queued', 'running', 'unknown'], true),
+                && in_array($draft->stage, LessonPictures::OPEN_STAGES, true) && ! in_array($state, ['queued', 'running', 'unknown'], true),
             'previewUrl' => $version === null ? null : route('admin.ai-courses.cover.preview', ['draft' => $draft->id, 'v' => $version], false),
             'generateUrl' => route('admin.ai-courses.cover.generate', $draft->id, false),
             'canGenerate' => $enabled && StaffAccess::allows($user, 'courses.create') && CourseAccess::canEdit($user, $draft)
-                && in_array($draft->stage, ['draft', 'outline', 'lessons', 'in_review'], true) && CourseStage::progress($draft, $lessons, 3)['maxStep'] >= 3,
+                && in_array($draft->stage, LessonPictures::OPEN_STAGES, true) && CourseStage::progress($draft, $lessons, 3)['maxStep'] >= 3,
             'setupHref' => $user && StaffAccess::allows($user, 'courses.manage') && StaffAccess::allows($user, 'ai_workspace.manage')
                 && app(AiAdminAccess::class)->allows($user, 'ai.manage_features') ? route('admin.ai.course-assistant-settings.index', [], false).'#course-cover' : null,
             'usage' => \Illuminate\Support\Facades\DB::table('ai_requests')->where('subject_type', 'course_image')->where('subject_id', $draft->id)

@@ -373,6 +373,12 @@ final class AiFeatureCatalog
         return $kept;
     }
 
+    /** Check an answer against a schema that belongs to one request rather than to a feature. */
+    public function assertShape(array $result, array $schema): void
+    {
+        $this->validateShape($result, $schema);
+    }
+
     private function validateShape(mixed $value, array $schema, int $depth = 0, string $field = ''): void
     {
         if ($depth > 8) {

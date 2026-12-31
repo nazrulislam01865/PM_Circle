@@ -212,7 +212,8 @@ final class CourseAnalyticsQuery
                     'code' => 'Learner '.str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT),
                     'status' => $row['complete'] ? 'Completed' : ($row['anyComplete'] ? 'Progressing' : ($row['start'] ? 'Started' : 'Enrolled')),
                     'enrolledAt' => self::date($row['enroll']),
-                    'lessonsComplete' => count(array_filter($row['lessons'], fn (array $lesson): bool => $lesson['complete'] !== null)),
+                    // A lesson finished before and after an update is in the records once per version.
+                    'lessonsComplete' => min(max($total, 0), count(array_filter($row['lessons'], fn (array $lesson): bool => $lesson['complete'] !== null))),
                     'lessonsTotal' => $total,
                     'lastMilestone' => $times ? self::date(max($times)) : null,
                 ];

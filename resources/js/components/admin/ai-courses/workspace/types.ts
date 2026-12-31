@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type {
     AcsConnection,
     AcsDraft,
@@ -21,6 +22,8 @@ export interface WorkspaceStepProps {
     jobActive: boolean;
     /** Revision successfully loaded in the workspace cover preview. */
     previewedCover?: string | null;
+    /** The cover panel, passed to the review so it is checked as one of its steps. */
+    coverPanel?: ReactNode;
 }
 
 /** Inertia options for in-place workspace actions. */

@@ -82,6 +82,20 @@ final class CourseStage
         return self::warning($previous, $stage);
     }
 
+    /**
+     * An edit of a course that is live, or approved, goes straight back to review when its structure is still complete, so
+     * only the changed lessons need approval again. Anything else returns to the stage given.
+     */
+    public static function edited(AiCourseDraft $draft, string $stage): ?string
+    {
+        $live = $draft->published_release_id !== null && $draft->stage === 'in_review';
+        if (($live || in_array($draft->stage, ['approved', 'published'], true)) && app(CourseStructureCheck::class)->run($draft)['passing']) {
+            $stage = 'in_review';
+        }
+
+        return self::move($draft, $stage);
+    }
+
     public static function warning(string $previous, string $stage): ?string
     {
         if (! in_array($previous, ['in_review', 'approved', 'published'], true) || $previous === $stage) {
@@ -90,8 +104,8 @@ final class CourseStage
         $label = AiCourseOptions::stageLabel($stage);
 
         return match ($previous) {
-            'published' => "Saved. The published version is unchanged, but this draft has moved back to {$label} and needs review before it can be published again.",
-            'approved' => "Saved. This course was Approved, so the approval was removed and it has moved back to {$label}. Run the checks and send it to review again.",
+            'published' => 'Saved as an unpublished change. Learners still see the published version until you publish this update.',
+            'approved' => $stage === 'in_review' ? 'Saved. Check this change again, then approve the course.' : "Saved. This course was Approved, so the approval was removed and it has moved back to {$label}. Run the checks and send it to review again.",
             default => "Saved. This course was In review, so it has moved back to {$label}. Run the checks and send it to review again.",
         };
     }

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\AdminRole;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -81,6 +82,27 @@ final class AdminDashboardOverviewTest extends TestCase
                 ->where('pending.0.count', 1)
                 ->where('pending.0.href', '/admin/post-reports')
         );
+    }
+
+    public function test_new_members_and_their_onboarding_are_listed_only_for_membership_staff(): void
+    {
+        $admin = $this->admin();
+        $done = User::factory()->create(['name' => 'Finished Member', 'onboarding_step' => 3, 'created_at' => now()->subHours(2)]);
+        $done->profile()->updateOrCreate([], ['role' => 'Project Manager', 'editor_details' => ['current_organization' => 'Example Builders']]);
+        User::factory()->create(['name' => 'Waiting Member', 'onboarding_step' => 2, 'created_at' => now()->subHour()]);
+        User::factory()->create(['name' => 'Older Member', 'onboarding_step' => 2, 'created_at' => now()->subDays(20)]);
+
+        $this->actingAs($admin)->get('/pmwayadmin/dashboard')->assertInertia(fn (Assert $page) => $page
+            ->where('onboarding.joined', 2)->where('onboarding.completed', 1)->where('onboarding.unfinished', 1)
+            ->has('onboarding.members', 2)
+            ->where('onboarding.members.0.name', 'Waiting Member')->where('onboarding.members.0.stage', 'plan')
+            ->where('onboarding.members.1.company', 'Example Builders')->where('onboarding.members.1.profession', 'Project Manager')
+            ->where('onboarding.members.1.stage', 'completed')->missing('onboarding.members.1.email'));
+        $this->get('/pmwayadmin/dashboard?days=30')->assertInertia(fn (Assert $page) => $page->where('onboarding.joined', 3));
+
+        $role = AdminRole::query()->create(['name' => 'Dashboard only', 'level' => 10, 'permissions' => ['dashboard.view']]);
+        $staff = User::factory()->create(['is_admin' => true, 'status' => 'active', 'email_verified_at' => now(), 'admin_role_id' => $role->id]);
+        $this->actingAs($staff)->get('/pmwayadmin/dashboard')->assertOk()->assertInertia(fn (Assert $page) => $page->where('onboarding', null));
     }
 
     public function test_unexpected_query_values_use_a_safe_default(): void

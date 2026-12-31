@@ -243,6 +243,7 @@
 
 /* Growth's generic button reset must not flatten this field into a text action.
    The gender menu remains the shared keyboard-accessible, portaled PMDropdown. */
+.growth-ui .growth-auth-card.pm-signup #signup-profession.pm-dropdown-trigger,
 .growth-ui .growth-auth-card.pm-signup #signup-gender.pm-dropdown-trigger {
     box-sizing: border-box;
     width: 100%;
@@ -255,9 +256,13 @@
     color: var(--text);
     font: var(--regular) var(--pm-guide-text-control)/var(--pm-guide-line-control) var(--font-ui);
 }
+.growth-ui .growth-auth-card.pm-signup #signup-profession.pm-dropdown-trigger[data-placeholder],
 .growth-ui .growth-auth-card.pm-signup #signup-gender.pm-dropdown-trigger[data-placeholder] { color: var(--muted); }
+.growth-ui .growth-auth-card.pm-signup #signup-profession.pm-dropdown-trigger:is(:hover, [data-state="open"]):not(:disabled),
 .growth-ui .growth-auth-card.pm-signup #signup-gender.pm-dropdown-trigger:is(:hover, [data-state="open"]):not(:disabled) { border-color: var(--pm-guide-blue); }
+.growth-ui .growth-auth-card.pm-signup #signup-profession.pm-dropdown-trigger:focus-visible,
 .growth-ui .growth-auth-card.pm-signup #signup-gender.pm-dropdown-trigger:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.growth-ui .growth-auth-card.pm-signup #signup-profession.pm-dropdown-trigger[aria-invalid="true"],
 .growth-ui .growth-auth-card.pm-signup #signup-gender.pm-dropdown-trigger[aria-invalid="true"] { border-color: var(--danger); }
 
 /* Published plans are informational until the commercial release is enabled. */

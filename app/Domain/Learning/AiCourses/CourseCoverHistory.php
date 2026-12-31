@@ -72,6 +72,7 @@ final class CourseCoverHistory
             if (! $row || ! CourseCoverWorkflow::ownsPath($locked, $path) || ! Storage::disk('local')->exists($path)) {
                 throw ValidationException::withMessages(['cover' => 'This version is no longer available.']);
             }
+            CourseStage::edited($locked, 'lessons');
             // Choosing it by hand accepts it for the course as it is now.
             $locked->forceFill(['brief' => [...($locked->brief ?? []), 'cover_prompt' => (string) $row->prompt]]);
             $locked->forceFill(['cover_required' => true, 'cover_image_path' => $path, 'cover_attempt' => $attempt, 'cover_status' => 'ready',

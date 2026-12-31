@@ -148,7 +148,7 @@ final class AiCourseCreationTest extends TestCase
         $this->get('/pmwayadmin/learning/ai-courses/create')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ai-courses/Create')
             ->where('options.levels.0.value', 'Foundations')->where('options.tiers.2.value', 'Premium')->where('draftCount', 1));
         $this->get('/pmwayadmin/learning/ai-courses/review')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ai-courses/ReviewQueue')->has('drafts', 0));
-        $this->get('/pmwayadmin/learning/ai-courses/releases')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ai-courses/Releases')->where('max', 12));
+        $this->get('/pmwayadmin/learning/ai-courses/releases')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ai-courses/Releases')->where('max', 100));
         $this->get('/pmwayadmin/learning/ai-courses/guide')->assertOk()->assertInertia(fn (Assert $page) => $page->component('admin/ai-courses/Guide'));
         $this->get('/pmwayadmin/learning/ai-courses/all?stage=bogus')->assertSessionHasErrors('stage');
         $this->get("/pmwayadmin/learning/ai-courses/{$draft->id}/9")->assertNotFound();

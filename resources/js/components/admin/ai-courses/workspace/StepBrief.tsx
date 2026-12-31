@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
     AcsFields,
     AcsForm,
@@ -15,6 +15,7 @@ import { AcsActions, AcsButton, AcsCard } from '../AcsPrimitives';
 import { AcsTagInput } from '../AcsTagInput';
 import { useAcsToast } from '../AcsToast';
 import { acsUrl } from '../routes';
+import { LockedNote, LockedTag, PLAN_RANK } from '../../course-updates/LockedNote';
 import { BriefSummary } from './BriefSummary';
 import { stay, type WorkspaceStepProps } from './types';
 
@@ -35,6 +36,11 @@ export function StepBrief({
         blurb: draft.blurb,
         tags: draft.brief.tags,
     });
+
+    const locked = draft.update?.limits.locked;
+    const [unlocked, setUnlocked] = useState(false);
+    const hold = !!locked && !unlocked;
+    const planRank: Record<string, number> = { Free: PLAN_RANK.free, Plus: PLAN_RANK.paid, Premium: PLAN_RANK.pro };
 
     if (!permissions.canEdit) {
         return (
@@ -74,9 +80,11 @@ export function StepBrief({
                 {resetWarning && (
                     <AcsApprovalWarning>{resetWarning}</AcsApprovalWarning>
                 )}
+                {locked && <LockedNote locked={locked} unlocked={unlocked} onUnlock={() => setUnlocked(true)} />}
                 <AcsFields>
                     <AcsInput
-                        label="Course title"
+                        readOnly={hold}
+                        label={<>Course title{hold && <LockedTag />}</>}
                         name="title"
                         required
                         value={form.data.title}
@@ -97,15 +105,16 @@ export function StepBrief({
                     <AcsSelect
                         label="Access plan"
                         name="tier"
-                        options={acsOptions(options.tiers, acsTiers)}
+                        options={acsOptions(options.tiers, acsTiers).filter((option) => !hold || !locked?.plan || planRank[option.value] <= PLAN_RANK[locked.plan])}
                         value={form.data.tier}
                         onChange={(event) =>
                             form.setData('tier', event.target.value)
                         }
                     />
                     <AcsSelect
-                        label="Level"
+                        label={<>Level{hold && <LockedTag />}</>}
                         name="level"
+                        disabled={hold}
                         options={acsOptions(options.levels, acsLevels)}
                         value={form.data.level}
                         onChange={(event) =>

@@ -124,7 +124,7 @@ final class DemoCourseCatalog
                 'learnerCount' => (int) $course->getAttribute('learner_count'),
                 'enrolled' => $memberCourse !== null,
                 'saved' => true,
-                'progress' => $memberCourse ? array_intersect_key($memberCourse, array_flip(['percent', 'completed', 'total', 'next', 'eligible'])) : null,
+                'progress' => $memberCourse ? array_intersect_key($memberCourse, array_flip(['percent', 'completed', 'total', 'next', 'eligible', 'news', 'reason'])) : null,
             ];
         });
     }

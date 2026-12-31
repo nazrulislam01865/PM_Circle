@@ -5,6 +5,7 @@ import { BookOpen, Check, ChevronDown, ChevronRight, FileText } from 'lucide-rea
 import { useState } from 'react';
 import { courseLessonHref, type CourseLessonSummary } from '@/types/learning';
 
+import { UpdateBadge } from './CourseUpdates';
 import { groupLessonModules, defaultLessonModule } from './lessonModuleOutline';
 
 /** Completion is derived from persisted lesson progress, never from visiting a reading anchor. */
@@ -33,7 +34,7 @@ export function LessonCourseOutline({ lessons, current, next, root, slug, onJump
                 const readings=item.readingHeadings?.length ? item.readingHeadings : [item.readingTitle || item.title];
                 const lessonOpen=openLesson===item.position;
                 return <li key={item.position} className={`pm-lesson-module-lesson${item.completed?' is-completed':''}${isCurrent?' is-current':''}`}>
-                    <div className="pm-lesson-module-lesson-row"><button type="button" className="pm-lesson-module-expand" aria-label={`${lessonOpen?'Collapse':'Expand'} ${item.title}`} aria-expanded={lessonOpen} onClick={()=>select(module.key,lessonOpen?null:item.position)}>{lessonOpen?<ChevronDown/>:<ChevronRight/>}</button><Link href={applicationUrl(href)} aria-current={isCurrent?'step':undefined} onClick={event=>{if(isCurrent){event.preventDefault();onJump('lesson-reading');}}}><span>{item.title}</span><small>{item.completed?'Completed':`Lesson ${item.position} · ${item.hasVideo?'Video & reading':'Reading'}`}</small></Link>{item.completed&&<Check aria-label="Completed"/>}</div>
+                    <div className="pm-lesson-module-lesson-row"><button type="button" className="pm-lesson-module-expand" aria-label={`${lessonOpen?'Collapse':'Expand'} ${item.title}`} aria-expanded={lessonOpen} onClick={()=>select(module.key,lessonOpen?null:item.position)}>{lessonOpen?<ChevronDown/>:<ChevronRight/>}</button><Link href={applicationUrl(href)} aria-current={isCurrent?'step':undefined} onClick={event=>{if(isCurrent){event.preventDefault();onJump('lesson-reading');}}}><span>{item.title}</span>{!isCurrent&&<UpdateBadge kind={item.badge}/>}<small>{item.completed?'Completed':`Lesson ${item.position} · ${item.hasVideo?'Video & reading':'Reading'}`}</small></Link>{item.completed&&<Check aria-label="Completed"/>}</div>
                     {lessonOpen&&<ol className="pm-lesson-module-readings">{readings.map((heading,i)=>{const id=item.readingHeadings?.length?`lesson-reading-section-${i+1}`:'lesson-reading';return <li key={i}>{isCurrent?<button type="button" onClick={()=>onJump(id)}><FileText aria-hidden="true"/><span>{plainFormattedText(heading)}</span></button>:<Link href={applicationUrl(`${href}#${id}`)}><BookOpen aria-hidden="true"/><span>{plainFormattedText(heading)}</span></Link>}</li>;})}</ol>}
                 </li>;
             })}</ol>}

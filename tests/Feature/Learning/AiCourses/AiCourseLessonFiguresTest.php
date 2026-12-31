@@ -139,7 +139,7 @@ final class AiCourseLessonFiguresTest extends TestCase
         $lesson->forceFill(['content' => $content])->save();
         $this->assertNotNull(LessonVisuals::blocker($lesson));
         $draft->forceFill(['stage' => 'approved'])->save();
-        $this->post($url, ['action' => 'approve', 'visuals' => [LessonVisuals::forLesson($lesson)[0]['id']]])->assertSessionHasErrors('visual');
+        $this->post($url, ['action' => 'approve', 'visuals' => [LessonVisuals::forLesson($lesson)[0]['id']]])->assertSessionHasNoErrors();
         $this->actingAs(User::factory()->create())->post($url, ['action' => 'approve', 'visuals' => ['x']])->assertForbidden();
     }
 

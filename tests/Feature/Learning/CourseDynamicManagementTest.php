@@ -15,6 +15,7 @@ use Tests\TestCase;
 
 final class CourseDynamicManagementTest extends TestCase
 {
+    use \Tests\Concerns\PublishesCourseUpdates;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -123,6 +124,7 @@ final class CourseDynamicManagementTest extends TestCase
         $this->get('/learning/courses/'.$course->slug)->assertInertia(fn (Assert $page) => $page->where('course.overview', 'Course overview.')->where('course.presentation.audience', 'New Scrum practitioners')->where('course.presentation.language', 'English')->where('course.presentation.source_attribution', 'Source and license')->where('course.presentation.course_note', 'Independent course.'));
         $payload['presentation']['course_note'] = str_repeat('x', 10000);
         $this->put('/pmwayadmin/learning/courses/'.$course->id, $payload)->assertSessionHasNoErrors()->assertRedirect();
+        $this->publishCourseUpdate($course)->assertSessionHasNoErrors();
         $this->assertSame($payload['presentation']['course_note'], $course->fresh()->presentation['course_note']);
         $payload['presentation']['course_note'] = str_repeat('x', 10001);
         $this->put('/pmwayadmin/learning/courses/'.$course->id, $payload)->assertSessionHasErrors('presentation.course_note');
@@ -142,7 +144,8 @@ final class CourseDynamicManagementTest extends TestCase
         $payload['title'] = 'Updated course title';
         $base = '/pmwayadmin/learning/courses/'.$course->id;
         $this->put($base.'?editor_section=course-lessons&tab=questions&lesson='.$uid, $payload)->assertSessionHasNoErrors()->assertRedirect($destination);
-        $this->assertSame('Updated course title', $course->fresh()->title);
+        $this->assertSame('Dynamic learning test', $course->fresh()->title);
+        $this->get($destination)->assertInertia(fn (Assert $page) => $page->where('course.title', 'Updated course title')->where('update.changes', 1));
         $this->get($destination)->assertInertia(fn (Assert $page) => $page->where('editorSection', 'course-lessons')->where('lessonContent.initialLesson', $uid));
         $this->put($base.'?editor_section=course-info', $payload)->assertRedirect(route('admin.learning-courses.edit', ['course' => $course, 'editor_section' => 'course-info']));
     }
@@ -319,7 +322,10 @@ final class CourseDynamicManagementTest extends TestCase
         $this->get($base.'/edit?tab=resources&lesson='.Str::uuid())->assertNotFound();
         $payload = $this->payload();
         $payload['lessons'] = [$course->lessons[1]];
-        $this->put($base, $payload)->assertSessionHasErrors('lessons');
+        // A live lesson with files can be left out of an update; its files stay with the learners' record of it.
+        $this->put($base, $payload)->assertSessionHasNoErrors();
+        $this->assertCount(2, $course->fresh()->lessons);
+        $this->delete($base.'/update')->assertSessionHasNoErrors();
         $member = $this->member();
         $url = '/learning/courses/'.$course->slug;
         $this->actingAs($member)->get($url.'/resources/'.$resource->id)->assertForbidden();

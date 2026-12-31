@@ -230,7 +230,7 @@ final class GrowthWorkspace
                 $href = '/dashboard/learning/courses/'.rawurlencode($course['slug']).'/lessons/'.$course['next'];
                 if (PageVisibility::available($href)) {
                     $continue = ['title' => $course['title'], 'href' => $href, 'percent' => $course['percent'],
-                        'completed' => $course['completed'], 'total' => $course['total'], 'lesson' => $course['nextLesson']];
+                        'completed' => $course['completed'], 'total' => $course['total'], 'lesson' => $course['nextLesson'], 'reason' => $course['reason']];
                     break;
                 }
             }

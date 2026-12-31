@@ -88,12 +88,11 @@ export function PictureSetNotice({ draft, canGenerate }: { draft: AcsDraft; canG
     const [busy, setBusy] = useState(false);
     const [asking, setAsking] = useState(false);
     const [error, setError] = useState('');
-    const open = draft.stage !== 'approved' && draft.stage !== 'published';
     const pictures = draft.lessons.flatMap((lesson) => lesson.pictures);
     const missing = pictures.filter((picture) => picture.status === 'suggested').length;
     const different = pictures.filter((picture) => !picture.matchesCover && !['queued', 'running', 'unknown'].includes(picture.status)).length;
     const waiting = draft.pictureSet?.waiting ?? null;
-    if (!open || !draft.cover?.enabled || (!missing && !different)) return null;
+    if (!draft.cover?.enabled || (!missing && !different)) return null;
     const count = (total: number) => `${total} lesson ${total === 1 ? 'picture' : 'pictures'}`;
     const send = (mode: 'missing' | 'match') => {
         setError('');

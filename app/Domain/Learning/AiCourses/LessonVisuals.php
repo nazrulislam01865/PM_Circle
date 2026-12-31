@@ -206,6 +206,8 @@ final class LessonVisuals
         $lesson->forceFill(['content' => $content, 'reviewed_at' => null, 'reviewed_by' => null])->save();
         if (! $valid || ! app(CourseStructureCheck::class)->run($draft)['passing']) {
             CourseStage::move($draft, 'lessons');
+        } elseif (in_array($draft->stage, ['approved', 'published'], true)) {
+            CourseStage::move($draft, 'in_review');
         }
     }
 }

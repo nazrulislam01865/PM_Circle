@@ -1,8 +1,10 @@
 import { LessonFormattedText } from '@/components/learning/LessonFormattedText';
 import type { AcsDraft, AcsLesson, AcsLessonVisual } from '@/types/ai-courses';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { AcsButton, AcsState, AcsTag } from '../AcsPrimitives';
+import { AiEditPanel } from './AiEditPanel';
 import { LessonPicture, LessonPicturesOff, pictureLabel, pictureMaking, useVisualDecision } from './LessonPicturesPanel';
+import { SectionEditor, SectionHead, type SectionKey } from './SectionEditor';
 
 const labels: Record<AcsLessonVisual['kind'], string> = {
     table: 'Table', chart: 'Bar chart', flow: 'Process', stat: 'Statistic', picture: 'Picture', image: 'Picture',
@@ -10,13 +12,18 @@ const labels: Record<AcsLessonVisual['kind'], string> = {
 
 const tidy = (text: string) => text.replace(/\r\n/g, '\n').split('\n').map((line) => line.trimEnd()).join('\n');
 
-/** The reading as learners will see it, with each visual framed where it stands and decided there. */
-export function ReviewReading({ draft, lesson, canDecide, canGenerate }: { draft: AcsDraft; lesson: AcsLesson; canDecide: boolean; canGenerate: boolean }) {
+/** The reading as learners will see it. Each visual is decided, and each part edited, where it stands. */
+export function ReviewReading({ draft, lesson, canDecide, canGenerate, canEdit, warning }: {
+    draft: AcsDraft; lesson: AcsLesson; canDecide: boolean; canGenerate: boolean; canEdit: boolean; warning?: string | null;
+}) {
+    const [editing, setEditing] = useState<SectionKey | null>(null);
+    /** The part open in "Edit with AI", or 'reading' for all of it. */
+    const [asking, setAsking] = useState<string | null>(null);
     const { busy, error, decide } = useVisualDecision(draft.id, lesson.id);
     const content = lesson.content;
     if (!content) return <p>No lesson content yet.</p>;
-    const open = draft.stage !== 'approved' && draft.stage !== 'published';
-    const deciding = canDecide && open && !lesson.reviewed;
+    // On a live or approved course every lesson is already marked reviewed, and its pictures can still be changed.
+    const deciding = canDecide && (!lesson.reviewed || draft.stage === 'approved' || draft.stage === 'published');
     const waiting = lesson.visuals.filter((visual) => !visual.approved && visual.kind !== 'picture');
 
     const frame = (visual: AcsLessonVisual) => {
@@ -29,7 +36,7 @@ export function ReviewReading({ draft, lesson, canDecide, canGenerate }: { draft
         const label = labels[visual.kind];
         const change = picture && (
             <LessonPicture picture={picture} draftId={draft.id} lessonId={lesson.id} hideImage={!missing}
-                canGenerate={canGenerate && open && !!draft.cover?.enabled} canRestore={canGenerate && open} />
+                canGenerate={canGenerate && !!draft.cover?.enabled} canRestore={canGenerate} />
         );
         return (
             <section className={`pm-acs-visual${visual.approved ? ' is-approved' : ''}`} aria-label={`${label} in ${visual.section}`}>
@@ -56,7 +63,7 @@ export function ReviewReading({ draft, lesson, canDecide, canGenerate }: { draft
                     )}
                 </header>
                 {!missing && <LessonFormattedText text={visual.source} />}
-                {missing ? change : change && open && (
+                {missing ? change : change && (
                     <details className="pm-acs-visual-change">
                         <summary>Edit, regenerate or go back</summary>
                         {change}
@@ -92,10 +99,20 @@ export function ReviewReading({ draft, lesson, canDecide, canGenerate }: { draft
         return parts;
     });
     const loose = lesson.visuals.filter((visual) => !placed.has(visual.id));
+    // One part is edited at a time, so an open change is never lost behind another one.
+    const free = canEdit && editing === null && asking === null;
+    const edit = (key: SectionKey) => free ? () => setEditing(key) : undefined;
+    const ask = (key: string, filled = true) => free && canGenerate && filled ? () => setAsking(key) : undefined;
+    const panel = (key: string) => asking === key && (
+        <AiEditPanel draftId={draft.id} lesson={lesson} start={key} warning={warning} onClose={() => setAsking(null)} />
+    );
+    const editor = editing !== null && (
+        <SectionEditor key={String(editing)} draftId={draft.id} lesson={lesson} section={editing} warning={warning} onClose={() => setEditing(null)} />
+    );
 
     return (
         <div className="pm-acs-reading">
-            {waiting.length > 0 && canDecide && open && (
+            {waiting.length > 0 && canDecide && (
                 <div className="pm-acs-reading-notice" role="status">
                     <span>
                         <b>{waiting.length} {waiting.length === 1 ? 'visual' : 'visuals'} to check</b>
@@ -110,19 +127,56 @@ export function ReviewReading({ draft, lesson, canDecide, canGenerate }: { draft
             )}
             {lesson.visuals.some((visual) => visual.kind === 'picture') && <LessonPicturesOff draft={draft} />}
             {error && <AcsState tone="warning" role="alert">{error}</AcsState>}
+            {ask('reading') && (
+                <div className="pm-acs-reading-notice pm-acs-ai-offer">
+                    <span>
+                        <b>Change this lesson with AI</b>
+                        <small className="pm-acs-small">Say what you want different. You check it before it is saved.</small>
+                    </span>
+                    <AcsButton onClick={ask('reading')}>Edit with AI</AcsButton>
+                </div>
+            )}
+            {panel('reading')}
             <p><b>Outcome:</b> {lesson.outcome}</p>
-            {content.readingHeading && <h3>{content.readingHeading}</h3>}
+            {editing === 'readingHeading' ? editor : content.readingHeading && (
+                <>
+                    <SectionHead name="reading heading" onEdit={edit('readingHeading')} onAi={ask('reading_heading')}><h3>{content.readingHeading}</h3></SectionHead>
+                    {panel('reading_heading')}
+                </>
+            )}
             {content.blocks.map((block, index) => (
                 <Fragment key={index}>
-                    <h4>{block.title}</h4>
-                    {sections[index]}
+                    {editing === index ? editor : (
+                        <>
+                            <SectionHead name={block.title} onEdit={edit(index)} onAi={ask(`block-${index}`, !!block.text.trim())}><h4>{block.title}</h4></SectionHead>
+                            {panel(`block-${index}`)}
+                            {sections[index]}
+                        </>
+                    )}
                 </Fragment>
             ))}
             {loose.map((visual) => <Fragment key={visual.id}>{frame(visual)}</Fragment>)}
-            <h4>Key takeaways</h4>
-            <ul>{content.takeaways.map((item, index) => <li key={index}>{item}</li>)}</ul>
-            {content.example && <><h4>Example</h4><LessonFormattedText text={content.example} /></>}
-            {content.whenToApply && <><h4>When to apply</h4><LessonFormattedText text={content.whenToApply} /></>}
+            {editing === 'takeaways' ? editor : (
+                <>
+                    <SectionHead name="key takeaways" onEdit={edit('takeaways')} onAi={ask('takeaways', content.takeaways.length > 0)}><h4>Key takeaways</h4></SectionHead>
+                    {panel('takeaways')}
+                    <ul>{content.takeaways.map((item, index) => <li key={index}>{item}</li>)}</ul>
+                </>
+            )}
+            {editing === 'example' ? editor : content.example && (
+                <>
+                    <SectionHead name="example" onEdit={edit('example')} onAi={ask('example')}><h4>Example</h4></SectionHead>
+                    {panel('example')}
+                    <LessonFormattedText text={content.example} />
+                </>
+            )}
+            {editing === 'whenToApply' ? editor : content.whenToApply && (
+                <>
+                    <SectionHead name="when to apply" onEdit={edit('whenToApply')} onAi={ask('when_to_apply')}><h4>When to apply</h4></SectionHead>
+                    {panel('when_to_apply')}
+                    <LessonFormattedText text={content.whenToApply} />
+                </>
+            )}
         </div>
     );
 }

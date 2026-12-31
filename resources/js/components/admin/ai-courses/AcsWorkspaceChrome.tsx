@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import type { AcsDraft, AcsStep } from '@/types/ai-courses';
+import { money } from '@/components/admin/ai/GenerationUsage';
+import type { AcsAiUsage, AcsDraft, AcsStep } from '@/types/ai-courses';
 import { AcsActions, AcsButton, AcsHero, AcsLink } from './AcsPrimitives';
 import { acsPaths } from './routes';
 
@@ -35,6 +36,30 @@ export function AcsWorkspaceHeader({
                 {tier} · {stage}
             </p>
         </AcsHero>
+    );
+}
+
+/** What AI has used for this course so far, kept at the top of every step. */
+export function AcsUsageBar({ usage }: { usage?: AcsAiUsage }) {
+    if (!usage) return null;
+    const count = (tokens: number) => `${tokens.toLocaleString('en-US')} tokens`;
+    const cost = (value: number) => `${usage.estimated ? 'about ' : ''}${money(value)}`;
+    return (
+        <section className="pm-acs-usage" aria-label="AI usage of this course">
+            <div className="pm-acs-usage-total">
+                <span>AI used for this course{usage.active && ' · working now'}</span>
+                <b>{count(usage.tokens)}</b>
+                <b>{cost(usage.cost)}</b>
+            </div>
+            <dl>
+                {usage.parts.map((part) => (
+                    <div key={part.key}>
+                        <dt>{part.label}</dt>
+                        <dd>{part.tokens || part.cost ? `${count(part.tokens)} · ${money(part.cost)}` : 'Not used'}</dd>
+                    </div>
+                ))}
+            </dl>
+        </section>
     );
 }
 

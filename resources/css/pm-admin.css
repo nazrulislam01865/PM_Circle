@@ -1208,3 +1208,27 @@
 .pm-admin .pm-admin-content table.pm-course-admin-table.pm-stack-table > tbody > tr > td:first-child .pm-course-admin-table-course { min-width: 0; }
 .pm-admin .pm-admin-content table.pm-course-admin-table.pm-stack-table > tbody > tr > td:last-child { position: absolute; inset-block-start: .875rem; inset-inline-end: .875rem; width: auto !important; }
 .pm-admin .pm-admin-content table.pm-course-admin-table.pm-stack-table > tbody > tr > td:last-child::before { display: none; }
+
+/* "Edit with AI" under a text of the course editor. */
+.pm-ai-text-open { justify-self: start; align-self: flex-start; width: fit-content; }
+.pm-ai-text .pm-course-admin-row-actions { flex-wrap: wrap; white-space: normal; }
+.pm-ai-text .pm-course-admin-row-actions .pm-admin-button { min-height: 44px; padding-inline: var(--s3); }
+.pm-ai-text { display: grid; margin-block: var(--s2); gap: var(--s3); min-width: 0; padding: var(--s4); border: 1px solid var(--border); border-radius: 12px; }
+.pm-ai-text-ideas { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.pm-ai-text-ideas button { min-height: 44px; padding: 0 var(--s3); border: 1px solid var(--border); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: .875rem; cursor: pointer; }
+.pm-ai-text-ideas button:disabled { opacity: .6; cursor: default; }
+.pm-ai-text-result { max-height: 60vh; overflow: auto; overflow-wrap: anywhere; padding-block: var(--s3); border-block: 1px solid var(--border); }
+
+/* Course editor: what learners see now, and the changes waiting to be published. */
+.pm-live-course-banner { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s4); align-items: center; justify-content: space-between; padding: var(--s4); }
+.pm-live-course-banner > div:first-child { display: grid; flex: 1 1 18rem; gap: var(--s1); min-width: 0; }
+.pm-live-course-banner span { font-size: var(--text-sm); }
+
+/* Details that stay once someone has joined a course. */
+.pm-lock-note { display: flex; gap: var(--s2); align-items: flex-start; padding: var(--s3); border: 1px solid rgb(180 120 10 / .35); border-radius: .625rem; background: rgb(245 176 40 / .1); font-size: var(--text-sm); }
+.pm-lock-note svg { flex: none; margin-block-start: .15rem; }
+.pm-lock-note p { margin: 0; min-width: 0; }
+.pm-lock-tag { display: inline-flex; gap: .25rem; align-items: center; margin-inline-start: .5rem; font-size: .75rem; font-style: normal; opacity: .75; }
+.pm-admin-field input[readonly] { cursor: not-allowed; opacity: .7; }
+label:has(> .pm-lock-tag) input, label:has(> .pm-lock-tag) select { cursor: not-allowed; opacity: .65; }
+.pm-lock-unlock { margin-block-start: var(--s2); padding: .5rem 0; border: 0; background: none; text-decoration: underline; font: inherit; font-weight: 600; cursor: pointer; color: inherit; text-align: start; }

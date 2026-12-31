@@ -24,7 +24,7 @@ final class LessonPictures
 {
     public const FILENAME = '[A-Za-z0-9]{40}\.(?:jpg|jpeg|png|webp)';
 
-    public const OPEN_STAGES = ['draft', 'outline', 'lessons', 'in_review'];
+    public const OPEN_STAGES = ['draft', 'outline', 'lessons', 'in_review', 'approved', 'published'];
 
     /** The workspace keeps working before the migration that records picture requests has run. */
     public static function available(): bool

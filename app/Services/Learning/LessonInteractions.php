@@ -5,6 +5,7 @@ namespace App\Services\Learning;
 use App\Domain\Community\Queries\CommenterCards;
 use App\Domain\Community\Queries\ContentReactions;
 use App\Domain\Community\Services\PostCheckPolicy;
+use App\Domain\Learning\Versions\LearnerRecords;
 use App\Models\LearningCourse;
 use App\Models\LearningCourseQuestion;
 use App\Models\User;
@@ -106,10 +107,33 @@ final class LessonInteractions
             }
         }
         // Retain access to private notes for old content versions; never attach them to an unrelated lesson.
-        foreach (array_diff($notes->keys()->merge($annotations->keys())->unique()->all(), $seen) as $key) {
-            $result[] = ['key' => $key, 'position' => null, 'title' => 'Previous lesson version', 'note' => $notes->get($key)?->notes ?? '', 'annotations' => $annotations->get($key, collect())->values()->all()];
+        $left = array_values(array_map('strval', array_diff($notes->keys()->merge($annotations->keys())->unique()->all(), $seen)));
+        $archived = LearnerRecords::archived($course->id, $left);
+        foreach ($left as $key) {
+            $result[] = ['key' => $key, 'position' => null, 'title' => $archived[$key]['title'] ?? 'Previous lesson version', 'earlier' => self::earlierLink($course, $lessons, $archived[$key] ?? null, $key), 'note' => $notes->get($key)?->notes ?? '', 'annotations' => $annotations->get($key, collect())->values()->all()];
         }
         return $result;
+    }
+
+    /** @return array{until: string|null, href: string, current: int|null}|null */
+    private static function earlierLink(LearningCourse $course, array $lessons, ?array $entry, string $key): ?array
+    {
+        $index = $entry && $entry['uid'] ? array_search($entry['uid'], array_map(fn (array $lesson): ?string => $lesson['uid'] ?? null, $lessons), true) : false;
+
+        return $entry === null ? null : ['until' => $entry['until'], 'href' => route('learning.courses.earlier', ['course' => $course->slug, 'key' => $key], false), 'current' => $index === false ? null : $index + 1];
+    }
+
+    /** What a member marked in earlier text of this lesson. @return array{count: int, href: string}|null */
+    public function earlier(User $user, LearningCourse $course, array $lesson): ?array
+    {
+        if (empty($lesson['uid'])) return null;
+        $scope = ['user_id' => $user->id, 'course_id' => $course->id];
+        $keys = DB::table('learning_lesson_annotations')->where($scope)->where('lesson_key', '<>', $lesson['key'])->selectRaw('lesson_key, COUNT(*) AS total')->groupBy('lesson_key')->pluck('total', 'lesson_key');
+        $own = array_filter(LearnerRecords::archived($course->id, array_map('strval', $keys->keys()->all())), fn (array $entry): bool => $entry['uid'] === $lesson['uid']);
+        if ($own === []) return null;
+        uasort($own, fn (array $a, array $b): int => $b['version'] <=> $a['version']);
+
+        return ['count' => (int) $keys->only(array_keys($own))->sum(), 'href' => route('learning.courses.earlier', ['course' => $course->slug, 'key' => array_key_first($own)], false)];
     }
 
     private function visible(string $table, User $user, LearningCourse $course, array $lesson): \Illuminate\Database\Query\Builder

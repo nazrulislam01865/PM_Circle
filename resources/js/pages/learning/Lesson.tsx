@@ -14,6 +14,7 @@ import { LessonTakeawayTable } from '@/components/learning/LessonTakeawayTable';
 import { LessonCourseOutline } from '@/components/learning/LessonCourseOutline';
 import { LessonAiAssistant, type LessonAiInvitation } from '@/components/learning/LessonAiAssistant';
 import { LessonImage } from '@/components/learning/LessonImage';
+import { LessonUpdateNotice, UpdateBadge, type LessonUpdateData } from '@/components/learning/CourseUpdates';
 import { LessonReading } from '@/components/learning/LessonReading';
 import { LessonPreview } from '@/components/learning/LessonPreview';
 import { LessonCourseEngagement, type LessonCourseEngagementData } from '@/components/learning/LessonCourseEngagement';
@@ -23,10 +24,10 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { courseLearningRoot, courseLessonHref, demoCourseHref, type CourseLesson, type CourseLessonSummary, type CourseLessonProgress, type DemoCourseDetailData, type CourseResourceData } from '@/types/learning';
 
-type Props = { course: Omit<DemoCourseDetailData, 'lessons'>; lesson: CourseLesson; staffPreview?: boolean; staffReturn?: string | null; progress: CourseLessonProgress; notes: string; question: LessonQuestion | null; questions?: LessonQuestion[]; resources: (CourseResourceData & { isPdf: boolean })[]; references?: CourseResourceData[]; canRead: boolean; preview?: boolean; workspace?: LessonWorkspaceData; engagement?: LessonCourseEngagementData; takeawayLabels?: Record<string,string> };
+type Props = { course: Omit<DemoCourseDetailData, 'lessons'>; lesson: CourseLesson; update?: LessonUpdateData | null; staffPreview?: boolean; staffReturn?: string | null; progress: CourseLessonProgress; notes: string; question: LessonQuestion | null; questions?: LessonQuestion[]; resources: (CourseResourceData & { isPdf: boolean })[]; references?: CourseResourceData[]; canRead: boolean; preview?: boolean; workspace?: LessonWorkspaceData; engagement?: LessonCourseEngagementData; takeawayLabels?: Record<string,string> };
 type Tab = 'lesson'|'ai-assistant'|'discussion'|'notes'|'transcript'|'resources'|'references';
 type Panel = 'content'|'course-review'|'due'|'all-notes';
-type CourseNoteGroup = { key:string; position:number|null; title:string; note:string; annotations:{id:number;kind:string;quote:string|null;body:string|null}[] }; 
+type CourseNoteGroup = { key:string; position:number|null; title:string; earlier?:{until:string|null;href:string;current:number|null}|null; note:string; annotations:{id:number;kind:string;quote:string|null;body:string|null}[] }; 
 async function lessonRequest<T>(url: string, body: Record<string, unknown>): Promise<T> {
     const csrf = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
     const response = await fetch(applicationUrl(url), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': csrf, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(body) });
@@ -49,7 +50,7 @@ function CourseContentLessonLink({ item, current, href }: { item: CourseLessonSu
 }
 
 
-function LessonContent({course,lesson,progress,notes,question:legacyQuestion,questions,resources,references=[],workspace=emptyWorkspace,engagement,takeawayLabels}:Props) {
+function LessonContent({course,lesson,update,progress,notes,question:legacyQuestion,questions,resources,references=[],workspace=emptyWorkspace,engagement,takeawayLabels}:Props) {
     const page=usePage<{ auth?: { user?: { settings?: { playback_speed?: string; show_captions?: boolean } } } }>();
     const root=courseLearningRoot(page.url);const base=`${demoCourseHref(course.slug)}/lessons/${lesson.position}`;
     const safeVideo=lesson.video_url&&(/^https:\/\//i.test(lesson.video_url)||(course.slug==='workspace-demo-project-foundations'&&lesson.video_url==='/demo/learning/delivery-approaches.mp4'))?lesson.video_url:null;
@@ -125,6 +126,7 @@ function LessonContent({course,lesson,progress,notes,question:legacyQuestion,que
         return <div key={item.position} className={here?'is-current':undefined}>
             {here?<button type="button" className="co-current" aria-current="step" onClick={()=>jump('lesson-reading')}>{item.position}. {item.title}</button>
                 :<CourseLink to={courseLessonHref(root,course.slug,item.position)}>{item.position}. {item.title}</CourseLink>}
+            {!here&&<UpdateBadge kind={item.badge}/>}
             <small>{item.completed?'Done':item.readMinutes?item.readMinutes+' min':item.hasVideo?'Video & reading':'Reading'}</small>
         </div>;
     })}</nav>;
@@ -137,13 +139,14 @@ function LessonContent({course,lesson,progress,notes,question:legacyQuestion,que
             :allNotes.length===0?<div className="pm-course-all-notes-state"><NotebookPen aria-hidden="true"/><p>No notes have been saved for this course.</p><button type="button" className="pm-guide-button is-outline" onClick={openCurrentNotes}>Open My notes</button></div>
             :allNotes.map(group=><section key={group.key} className="pm-lesson-notes-group">
                 <h3>{group.position?`Lesson ${group.position} · `:''}{group.title}</h3>
+                {group.position===null&&<p className="small">{group.earlier?.current?'From the earlier text of this lesson':'From a lesson that is no longer in the course'}</p>}
                 {group.note.trim()&&<article className="pm-lesson-note-item"><p className="pm-lesson-note-label">Lesson note</p><p className="pm-course-all-note-copy">{group.note}</p></article>}
                 {group.annotations.map(item=><article key={item.id} className="pm-lesson-note-item">
                     <p className="pm-lesson-note-label">{item.kind==='discussion'?'Saved discussion':item.kind==='highlight'?'Highlight':'Reading note'}</p>
                     {item.quote&&<blockquote className={`pm-course-all-note-copy${item.kind==='highlight'?' is-highlight':''}`}>{item.quote}</blockquote>}
                     {item.body&&<p className="pm-course-all-note-copy">{item.body}</p>}
                 </article>)}
-                {group.position===lesson.position?<button type="button" className="pm-guide-button is-outline pm-lesson-fit" onClick={openCurrentNotes}>Open My notes</button>:group.position!==null&&<Link className="pm-guide-button is-outline pm-lesson-fit" href={applicationUrl(`${courseLessonHref(root,course.slug,group.position)}#notes`)}>Open lesson notes</Link>}
+                {group.position===lesson.position?<button type="button" className="pm-guide-button is-outline pm-lesson-fit" onClick={openCurrentNotes}>Open My notes</button>:group.earlier?<Link className="pm-guide-button is-outline pm-lesson-fit" href={applicationUrl(group.earlier.href)}>Read the earlier text</Link>:group.position!==null&&<Link className="pm-guide-button is-outline pm-lesson-fit" href={applicationUrl(`${courseLessonHref(root,course.slug,group.position)}#notes`)}>Open lesson notes</Link>}
             </section>)}
         </div>,
         'course-review':()=>engagement?<LessonCourseEngagement course={course} engagement={engagement} detailHref={`${root}/courses/${encodeURIComponent(course.slug)}`}/>:null,
@@ -158,9 +161,10 @@ function LessonContent({course,lesson,progress,notes,question:legacyQuestion,que
     const media=safeVideo||lesson.image_url?<>{safeVideo&&<>{!videoFailed?<video className="pm-course-lesson-video pm-lesson-player" src={applicationUrl(safeVideo)} controls preload="metadata" aria-label={`${title} video`} onLoadedMetadata={event=>{const video=event.currentTarget;if(Number.isFinite(video.duration))setDuration(video.duration);const pref=page.props.auth?.user?.settings;const rate=Number.parseFloat(pref?.playback_speed??'1');if([1,1.25,1.5,2].includes(rate))video.playbackRate=rate;for(const track of Array.from(video.textTracks)){if(track.kind==='captions'||track.kind==='subtitles')track.mode=pref?.show_captions===false?'disabled':'showing';}}} onError={()=>setVideoFailed(true)}/>:<div className="pm-course-lesson-feedback"><p role="status">The video could not be loaded. Please retry.</p><button className="pm-guide-button is-outline pm-lesson-fit" type="button" onClick={()=>setVideoFailed(false)}>Retry video</button></div>}</>}<LessonImage key={lesson.image_url ?? 'none'} src={lesson.image_url} title={title}/></>:undefined;
     return <CourseSurface><Head title={`${title} | ${course.title}`}/><CourseLink to={`${root}/courses/${encodeURIComponent(course.slug)}?from=my-learning`}>Back to course</CourseLink>
         <header className="co-reading-head"><div className="co-tags"><span className="tag">{course.title}</span><span className="tag ink">Lesson {lesson.position} of {status.total}</span><span className="tag green">{readMinutes} min</span>{safeVideo&&<span className="tag ink">{metadata.split(' · ').at(-1)}</span>}</div><h1>{title}</h1>{lesson.learning_outcome&&<div><strong>By the end: </strong><LessonFormattedText text={lesson.learning_outcome}/></div>}</header>
+        <LessonUpdateNotice update={update}/>
         <div className="pm-lesson-workspace pm-course-reader-tools pm-guide-public-shell pm-course-workspace">
             <div className="co-reader is-outline-right"><aside aria-label="Lesson tools"><div className="co-outline card"><h2>Course outline · {lesson.position} / {status.total}</h2>{outline}{outlineTools}</div>{engagement&&<CourseWorkspacePanel><h3>Course reviews</h3>{panels['course-review']()}</CourseWorkspacePanel>}<CourseWorkspacePanel><h3>Review due</h3>{panels.due()}</CourseWorkspacePanel></aside><details className="co-outline card co-reader-inline-outline"><summary>Course outline · {lesson.position} / {status.total}</summary>{outline}</details><div className="co-flow pm-course-lesson-main pm-lesson-main">{shortcut}
-                <LessonReading {...{lesson,annotations,activeAnnotationId}} busy={busy!==null} error={inlineError('annotation')} onAnnotation={annotate} onAskAi={askAi} media={media} onContinue={()=>jump(practiceAnchor)}/>
+                <LessonReading {...{lesson,annotations,activeAnnotationId}} badges={update?.badge} busy={busy!==null} error={inlineError('annotation')} onAnnotation={annotate} onAskAi={askAi} media={media} onContinue={()=>jump(practiceAnchor)}/>
                 <nav className={`pm-feed-scope-tabs pm-lesson-tabbar${activeTab==='discussion'||activeTab==='notes'?' is-community-tab':''}`} aria-label="Lesson activities" role="tablist" onKeyDown={event=>{const index=tabs.findIndex(item=>item.id===activeTab);const next=event.key==='ArrowRight'?(index+1)%tabs.length:event.key==='ArrowLeft'?(index+tabs.length-1)%tabs.length:event.key==='Home'?0:event.key==='End'?tabs.length-1:null;if(next!==null){event.preventDefault();currentTab(tabs[next].id);document.getElementById(`lesson-tab-${tabs[next].id}`)?.focus();}}}>{tabs.map(item=><button key={item.id} id={`lesson-tab-${item.id}`} type="button" role="tab" tabIndex={activeTab===item.id?0:-1} aria-selected={activeTab===item.id} aria-controls="lesson-tab-content" className={`pm-feed-scope-tab${activeTab===item.id?' active':''}`} onClick={()=>currentTab(item.id)}>{item.icon&&<item.icon size={15}/>}<span>{item.label}</span>{item.count!==undefined&&<span className="pm-lesson-tab-count">{item.count}</span>}</button>)}</nav>
                 <div id="lesson-tab-content" role="tabpanel" aria-labelledby={`lesson-tab-${activeTab}`} className="pm-lesson-tab-content">
                     {activeTab==='lesson'&&<><CourseWorkspacePanel className="pm-lesson-section"><h2 id="lesson-takeaways">Key takeaways</h2><LessonTakeawayTable lesson={lesson} labels={takeawayLabels}/></CourseWorkspacePanel></>}

@@ -26,7 +26,8 @@ test('catalog filters use published categories and no sample reviews', () => {
 });
 test('lecture document assignment uses stable ids, course-scoped validation and private downloads', () => {
     assert.match(migration, /uuid\('lesson_uid'\)->nullable/);
-    assert.match(course, /whereIn\('lesson_uid', \$removedIds\)/);
+    assert.match(course, /CourseContentReferences::apply\(\$locked, \$data\)/);
+    assert.match(read('app/Domain/Learning/Versions/CourseContentReferences.php'), /whereIn\('lesson_uid', \$removedIds\)/);
     assert.match(resource, /ensureResourceTarget\(\$locked, \$data\)/);
     assert.match(content, /id="resource-lesson"/);
     assert.match(editor, /Manage lesson resources/);

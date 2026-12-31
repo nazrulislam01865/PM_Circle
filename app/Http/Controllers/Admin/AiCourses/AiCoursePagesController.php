@@ -10,10 +10,12 @@ use App\Domain\Learning\AiCourses\CourseAnalyticsQuery;
 use App\Domain\Learning\AiCourses\CourseGenerationService;
 use App\Domain\Learning\AiCourses\CourseStage;
 use App\Http\Controllers\Controller;
+use App\Domain\Learning\Versions\CourseVersions;
 use App\Models\AiCourseDraft;
 use App\Models\AiCourseJob;
 use App\Models\AiCourseRelease;
 use App\Models\LearningCourse;
+use App\Models\LearningCourseEdit;
 use App\Models\User;
 use App\Support\Admin\StaffAccess;
 use Illuminate\Http\RedirectResponse;
@@ -77,6 +79,7 @@ final class AiCoursePagesController extends Controller
         // Every Course library course that is not an AI course (those already appear as AI rows above).
         $user = $request->user();
         $enrolled = DB::table('learning_demo_course_enrollments')->selectRaw('course_slug, COUNT(*) AS total')->groupBy('course_slug')->pluck('total', 'course_slug');
+        $edited = CourseVersions::available() ? LearningCourseEdit::query()->pluck('course_id')->flip() : collect();
         $builtIn = in_array($filter, ['all', 'draft', 'published'], true)
             ? LearningCourse::query()->whereNotIn('id', CourseAnalyticsQuery::moduleCourseIds())
                 ->when($filter !== 'all', fn ($query) => $query->where('is_published', $filter === 'published'))
@@ -90,6 +93,8 @@ final class AiCoursePagesController extends Controller
                     'enrolledCount' => (int) ($enrolled[$course->slug] ?? 0),
                     'learnerHref' => $course->is_published ? route('learning.courses.show', $course->slug, false) : null,
                     'analyticsHref' => $course->is_published ? route('admin.ai-courses.analytics', ['course' => 'course:'.$course->id], false) : null,
+                    'historyHref' => route('admin.learning-courses.history', $course->id, false),
+                    'hasUnpublishedChanges' => $edited->has($course->id),
                     'editHref' => $this->canEditLibraryCourse($user, $course) ? route('admin.learning-courses.edit', $course->id, false) : null,
                 ])->values()->all()
             : [];

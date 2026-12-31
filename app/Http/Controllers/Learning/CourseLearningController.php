@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Learning;
 use App\Domain\Billing\Queries\CurrentMemberPlan;
 use App\Domain\Learning\Queries\CourseCertificateData;
 use App\Domain\Learning\Queries\DemoCourseCatalog;
+use App\Domain\Learning\Versions\CourseNews;
+use App\Domain\Learning\Versions\LearnerRecords;
 use App\Http\Controllers\Controller;
 use App\Models\LearningCourse;
 use App\Models\LearningCourseQuestion;
@@ -83,6 +85,11 @@ final class CourseLearningController extends Controller
         }
         $records = $progress->records($request->user(), $record->id);
         $summary = $progress->summary($lessons, $records);
+        $summary['reason'] = CourseNews::progressReasons($request->user(), collect([$record]), collect([$record->id => $records]))[$record->id] ?? null;
+        $news = CourseNews::forCourse($request->user(), $record);
+        $badge = $news['badges'][$current['uid'] ?? ''] ?? null;
+        CourseNews::opened($request->user(), $record, $current, $news['badges']);
+        $summary['lessons'] = CourseNews::decorate($summary['lessons'], $lessons, $news['badges']);
         $questionRecords = $this->question($record, $current)->get(['id', 'prompt', 'options', 'question_type', 'scenario_text', 'scenario_video_url', 'correct_option', 'explanation', 'incorrect_feedback', 'option_explanations', 'revisit_section_order']);
         $questions = $questionRecords->map(fn ($question) => [
             'id' => $question->id, 'prompt' => $question->prompt, 'options' => $question->options, 'questionType' => $question->question_type,
@@ -120,6 +127,11 @@ final class CourseLearningController extends Controller
             'course' => [...$record->catalogData(), 'overview' => $record->overview, 'objectives' => $record->objectives ?? []],
             'lesson' => [...$current, 'image_url' => $imageUrl, 'practice_scenario' => ! empty($current['practice_scenario']['question']) && ! empty($current['practice_scenario']['answer']) ? ['question' => $current['practice_scenario']['question']] : null, 'position' => $lesson, 'completed' => $summary['lessons'][$lesson - 1]['completed']],
             'takeawayLabels' => \App\Support\Admin\CourseMasterData::takeawayLabels($current),
+            'update' => [
+                'badge' => $badge ? ['kind' => $badge['kind'], 'newSections' => $badge['newSections'], 'updatedSections' => $badge['updatedSections']] : null,
+                // Highlights whose words are no longer in this lesson, with the text they belong to.
+                'earlier' => app(LessonInteractions::class)->earlier($request->user(), $record, $current),
+            ],
             'progress' => $summary, 'notes' => $records->get($current['key'])?->notes ?? '',
             'question' => $questions[0] ?? null, 'questions' => $questions,
             'resources' => array_values(array_filter($resources, fn ($row) => $row['kind'] !== 'reference')),
@@ -132,6 +144,23 @@ final class CourseLearningController extends Controller
                 'ownReview' => $ownReview ? [...$ownReview->toArray(), 'comments' => ReviewComments::items($ownReview->comments, $ownReview->body)] : null,
             ],
             'workspace' => app(LessonInteractions::class)->snapshot($request->user(), $record, $current, $questionRecords),
+        ]);
+    }
+
+    /** The text of a lesson as it was when the member highlighted it. Only for a lesson they have worked on. */
+    public function earlier(Request $request, string $course, string $key, CurrentMemberPlan $plans, CourseAccess $access, CourseLessonProgress $progress, LearnerRecords $archive): Response
+    {
+        $record = $this->course($course);
+        $access->ensureEnrolled($request, $record, $plans);
+        $group = collect(app(LessonInteractions::class)->courseNotes($request->user(), $record))->firstWhere('key', $key);
+        $lesson = $group && $group['position'] === null ? $archive->earlierLesson($record->id, $key) : null;
+        abort_unless($lesson, 404);
+        return Inertia::render('learning/EarlierLesson', [
+            'course' => ['title' => $record->title, 'slug' => $record->slug],
+            'lesson' => array_intersect_key($lesson, array_flip(['title', 'key', 'body', 'reading_formatted', 'reading_heading', 'reading_sections', 'learning_outcome'])),
+            'note' => $group['note'], 'earlier' => $group['earlier'],
+            'annotations' => DB::table('learning_lesson_annotations')->where('user_id', $request->user()->id)->where('course_id', $record->id)->where('lesson_key', $key)->where('kind', '<>', 'discussion')->orderBy('id')
+                ->get(['id', 'kind', 'start_offset', 'quote', 'body'])->map(fn ($row) => ['id' => $row->id, 'kind' => $row->kind, 'start' => $row->start_offset, 'quote' => $row->quote, 'body' => $row->body, 'commentId' => null])->all(),
         ]);
     }
 
@@ -191,7 +220,7 @@ final class CourseLearningController extends Controller
 
     public function notes(Request $request, string $course, int $lesson, CurrentMemberPlan $plans, CourseAccess $access, CourseLessonProgress $progress): JsonResponse
     {
-        [$record, $current] = $this->authorizedLesson($request, $course, $lesson, $plans, $access, $progress);
+        [$record, $current] = $this->authorizedLesson($request, $course, $lesson, $plans, $access, $progress, followUpdate: true);
         $data = $request->validate(['notes' => ['nullable', 'string', 'max:10000']]);
         $progress->saveNotes($request->user(), $record, $current['key'], $data['notes'] ?? null);
         return response()->json(['message' => 'Notes saved.']);
@@ -241,12 +270,19 @@ final class CourseLearningController extends Controller
         return LearningCourse::query()->where('slug', $slug)->where('is_published', true)->firstOrFail();
     }
 
-    private function authorizedLesson(Request $request, string $course, int $position, CurrentMemberPlan $plans, CourseAccess $access, CourseLessonProgress $progress): array
+    private function authorizedLesson(Request $request, string $course, int $position, CurrentMemberPlan $plans, CourseAccess $access, CourseLessonProgress $progress, bool $followUpdate = false): array
     {
         $record = $this->course($course);
         $access->ensureEnrolled($request, $record, $plans);
         $data = $request->validate(['lessonKey' => ['required', 'string', 'size:64']]);
-        $current = $progress->lessons($record)[$position - 1] ?? null;
+        $lessons = $progress->lessons($record);
+        $current = $lessons[$position - 1] ?? null;
+        if ($followUpdate && $current && ! hash_equals($current['key'], $data['lessonKey'])) {
+            // The course was updated while this page was open: a note goes to the same lesson, wherever it stands now.
+            $key = LearnerRecords::currentKey($record, $data['lessonKey'], $lessons);
+            $current = $key ? collect($lessons)->firstWhere('key', $key) : $current;
+            if ($key) return [$record, $current];
+        }
         abort_unless($current && hash_equals($current['key'], $data['lessonKey']), 409, 'This lesson has changed. Reload the page.');
         return [$record, $current];
     }

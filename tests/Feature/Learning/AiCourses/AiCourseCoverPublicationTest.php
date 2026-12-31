@@ -159,9 +159,7 @@ final class AiCourseCoverPublicationTest extends TestCase
 
         AiCourseSettings::current()->forceFill(['cover_enabled' => true])->save();
         Queue::fake();
-        $this->post($this->link($draft, 'cover.generate'))->assertSessionHasErrors('cover');
-        $this->post($this->link($draft, 'reopen'))->assertSessionHasNoErrors();
-        Queue::assertNotPushed(GenerateCourseCover::class);
+        // No reopening first: the new cover is an unpublished change of the live course.
         $this->post($this->link($draft, 'cover.generate'))->assertSessionHasNoErrors();
         $this->assertSame('queued', $draft->refresh()->cover_status);
         $this->assertTrue($draft->cover_required);

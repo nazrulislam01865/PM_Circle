@@ -33,7 +33,6 @@ export function useVisualDecision(draftId: number, lessonId: number) {
 export function LessonPicturesPanel({ draft, lesson, canGenerate, canDecide }: { draft: AcsDraft; lesson: AcsLesson; canGenerate: boolean; canDecide: boolean }) {
     const { busy, error, decide } = useVisualDecision(draft.id, lesson.id);
     if (!lesson.pictures.length) return null;
-    const open = draft.stage !== 'approved' && draft.stage !== 'published';
     return (
         <section className="pm-acs-pictures" aria-label={`Pictures for ${lesson.title}`}>
             <b>Lesson pictures</b>
@@ -48,7 +47,7 @@ export function LessonPicturesPanel({ draft, lesson, canGenerate, canDecide }: {
                         {visual && (
                             <header>
                                 <AcsTag tone={visual.approved ? 'green' : 'ink'}>{pictureLabel(picture, visual)}</AcsTag>
-                                {made && canDecide && open && (
+                                {made && canDecide && (
                                     <span className="pm-acs-visual-tools">
                                         <AcsButton disabled={busy !== '' || pictureMaking(picture)} onClick={() => decide('reject', [visual])}>Reject</AcsButton>
                                         {!visual.approved && <AcsButton variant="primary" disabled={busy !== '' || pictureMaking(picture)} onClick={() => decide('approve', [visual])}>Approve</AcsButton>}
@@ -56,7 +55,7 @@ export function LessonPicturesPanel({ draft, lesson, canGenerate, canDecide }: {
                                 )}
                             </header>
                         )}
-                        <LessonPicture picture={picture} draftId={draft.id} lessonId={lesson.id} canGenerate={canGenerate && !!draft.cover?.enabled && open} canRestore={canGenerate && open} />
+                        <LessonPicture picture={picture} draftId={draft.id} lessonId={lesson.id} canGenerate={canGenerate && !!draft.cover?.enabled} canRestore={canGenerate} />
                     </div>
                 );
             })}

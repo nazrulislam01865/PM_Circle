@@ -59,7 +59,10 @@ test('signup only collects requested personal fields and preserves existing prof
     const request = read('app/Http/Requests/Onboarding/SaveProfileRequest.php');
     assert.match(request,/'gender' => \['required', Rule::in\(\['Male', 'Female'\]\)\]/);
     assert.match(request,/'date_of_birth' => \['required', 'date_format:Y-m-d', 'before_or_equal:today'\]/);
-    assert.doesNotMatch(request,/SignupMasterData/); assert.doesNotMatch(controller,/SignupMasterData|certifications\(\)->get/);
+    assert.match(profile,/label="Company name" required/); assert.match(profile,/label="Profession" required/);
+    assert.match(request,/'company' => \['required', 'string', 'max:160'\]/); assert.match(request,/'profession' => \['required', 'string', 'max:80'\]/);
+    // Professions are the only managed list used at sign-up; experience and certifications stay out of it.
+    assert.match(controller,/SignupMasterData::professions\(\)/); assert.doesNotMatch(controller,/SignupMasterData::options|certifications\(\)->get/);
     assert.doesNotMatch(read('app/Domain/Identity/Actions/CompleteProfessionalProfile.php'),/certifications\(\)->delete/);
     assert.match(mobile,/BD \+880/); assert.doesNotMatch(mobile,/US\/CA|UK \+44|prefixes/);
 });

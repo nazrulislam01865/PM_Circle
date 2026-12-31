@@ -10,6 +10,7 @@ use App\Models\LearningCourse;
 use App\Services\Learning\CourseDraftReview;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -146,6 +147,36 @@ final class AiCourseReviewPublishTest extends TestCase
         $this->assertSame('in_review', $again->refresh()->stage);
     }
 
+    public function test_a_lesson_edited_during_review_only_loses_its_own_review_mark(): void
+    {
+        $admin = $this->admin();
+        $draft = $this->reviewedDraft($admin);
+        $lesson = $draft->lessons()->first();
+        // AI can write takeaways that are together far longer than one of them.
+        $long = implode("\n", array_map(fn (int $i): string => $i.str_repeat('a', 700), range(1, 4)));
+        $this->put($this->base($draft)."/lessons/{$lesson->id}/content", $this->contentPayload(['takeaways' => $long]))
+            ->assertSessionHasNoErrors()->assertSessionMissing('warning');
+        $this->assertSame(['in_review', true], [$draft->refresh()->stage, $draft->qa['passing']]);
+        $this->assertNull($lesson->refresh()->reviewed_at);
+        $this->get($this->base($draft).'/4')->assertInertia(fn (Assert $page) => $page->where('step', 4)->where('draft.canApprove', false));
+        $this->post($this->base($draft).'/approve', ['confirm_facts' => '1', 'confirm_learner' => '1'])->assertSessionHasErrors('draft');
+        $this->post($this->base($draft)."/lessons/{$lesson->id}/review")->assertSessionHas('status', 'Lesson reviewed.');
+        $this->post($this->base($draft).'/approve', ['confirm_facts' => '1', 'confirm_learner' => '1'])->assertSessionHasNoErrors();
+    }
+
+    public function test_the_workspace_adds_up_everything_ai_used_for_the_course(): void
+    {
+        $admin = $this->admin();
+        $draft = $this->reviewedDraft($admin);
+        $jobs = array_map(fn (): int => DB::table('ai_course_jobs')->insertGetId(['draft_id' => $draft->id, 'step' => 'lessons', 'status' => 'completed', 'created_at' => now(), 'updated_at' => now()]), [1, 2]);
+        foreach ([['ai_course_job', $jobs[0], 100, 50, 0.01], ['ai_course_job', $jobs[1], 200, 50, 0.02], ['course_image', $draft->id, 10, 90, 0.05], ['course_image', $draft->id + 999, 5000, 0, 9]] as [$type, $id, $in, $out, $cost]) {
+            DB::table('ai_requests')->insert(['request_uuid' => (string) Str::uuid(), 'feature_code' => 'course_lesson_generate', 'subject_type' => $type, 'subject_id' => $id, 'status' => 'completed',
+                'model' => 'fixture', 'payload_encrypted' => 'fixture', 'input_tokens' => $in, 'output_tokens' => $out, 'cost_usd' => $cost, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $this->get($this->base($draft).'/4')->assertInertia(fn (Assert $page) => $page->where('draft.aiUsage.tokens', 500)->where('draft.aiUsage.cost', 0.08)
+            ->where('draft.aiUsage.active', false)->where('draft.aiUsage.parts.0.tokens', 400)->where('draft.aiUsage.parts.2.tokens', 100)->where('draft.aiUsage.parts.3.tokens', 0));
+    }
+
     public function test_outline_rows_can_be_edited_moved_and_removed(): void
     {
         $admin = $this->admin();
@@ -233,8 +264,8 @@ final class AiCourseReviewPublishTest extends TestCase
         $this->post($this->base($draft).'/publish')->assertSessionHasNoErrors();
         $this->assertSame(1, LearningCourse::query()->where('slug', 'like', 'risk-registers%')->count());
         $v2 = AiCourseRelease::query()->where('revision', 2)->sole();
-        // A republish replaces the knowledge checks; the earlier rows are unpublished, not deleted.
-        $this->assertSame([0, 0, 1, 1], DB::table('learning_course_questions')->where('course_id', $course->id)->orderBy('id')->pluck('is_published')->map(fn ($value) => (int) $value)->all());
+        // Questions that did not change keep their rows, so learners keep their answers.
+        $this->assertSame([1, 1], DB::table('learning_course_questions')->where('course_id', $course->id)->orderBy('id')->pluck('is_published')->map(fn ($value) => (int) $value)->all());
         $this->assertSame($course->id, $v2->learning_course_id);
         $this->assertNotNull($v1->refresh()->archived_at);
 

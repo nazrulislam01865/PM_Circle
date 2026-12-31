@@ -112,7 +112,8 @@ final class AiCourseAnalyticsTest extends TestCase
             ->where('builtIn', fn ($rows) => $row($rows->all(), $published->id) === [
                 'id' => $published->id, 'title' => 'Analytics Sample Course', 'isPublished' => true, 'accessTier' => 'free', 'level' => 'Beginner', 'minutes' => 20,
                 'rollup' => $row($rows->all(), $published->id)['rollup'], 'enrolledCount' => 0, 'learnerHref' => '/learning/courses/analytics-sample-course',
-                'analyticsHref' => '/pmwayadmin/learning/ai-courses/analytics?course=course%3A'.$published->id, 'editHref' => '/pmwayadmin/learning/courses/'.$published->id.'/edit',
+                'analyticsHref' => '/pmwayadmin/learning/ai-courses/analytics?course=course%3A'.$published->id, 'historyHref' => '/pmwayadmin/learning/courses/'.$published->id.'/history', 'hasUnpublishedChanges' => false,
+                'editHref' => '/pmwayadmin/learning/courses/'.$published->id.'/edit',
             ] && $row($rows->all(), $draft->id)['isPublished'] === false && $row($rows->all(), $draft->id)['learnerHref'] === null
                 && $row($rows->all(), $draft->id)['analyticsHref'] === null && $row($rows->all(), $draft->id)['editHref'] === '/pmwayadmin/learning/courses/'.$draft->id.'/edit'));
 

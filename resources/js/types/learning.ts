@@ -37,7 +37,7 @@ export type CourseReviewReply = { id: number; body: string; own: boolean; name: 
 export type CourseReview = { completed?: boolean; id: number; rating: number; body: string; initials: string; reviewedOn: string | null; name?: string | null; avatar_path?: string | null; reactions?: ContentReactionState; replies?: CourseReviewReply[] | null };
 export type OwnCourseReview = { id: number; rating: number; body: string; is_published: boolean; comments: {id:string;body:string}[] };
 export type DemoCourseDetailData = Omit<DemoCourseData, 'enrolled' | 'saved'> & {
-    lessons: { title: string; body: string | null; reading_formatted?: boolean; hasVideo?: boolean; hasPracticeScenario?: boolean; sectionTitle?: string | null; topicTitle?: string | null; minutes?: number | null }[];
+    lessons: { title: string; badge?: 'new' | 'updated' | null; body: string | null; reading_formatted?: boolean; hasVideo?: boolean; hasPracticeScenario?: boolean; sectionTitle?: string | null; topicTitle?: string | null; minutes?: number | null }[];
     certificateEnabled?: boolean;
     presentation?: CoursePresentation;
     overview?: string;
@@ -80,9 +80,11 @@ export const learningPathHref = (slug: string) => `/learning/${slug}`;
 export const learningActivityHref = (slug: string, module: number, activity: number) =>
     `${learningPathHref(slug)}/modules/${module}/activities/${activity}`;
 
-export type CourseLessonSummary = { position: number; title: string; completed: boolean; hasVideo?: boolean; readMinutes?: number | null; moduleId?: string | null; moduleTitle?: string | null; readingHeadings?: string[]; readingTitle?: string | null };
-export type CourseLessonProgress = { lessons: CourseLessonSummary[]; completed: number; total: number; percent: number; next: number };
-export type EnrolledCourse = Omit<DemoCourseData, 'enrolled'> & Omit<CourseLessonProgress, 'lessons'> & { eligible: boolean; certificate: string | null };
+export type CourseLessonSummary = { position: number; badge?: 'new' | 'updated' | null; title: string; completed: boolean; hasVideo?: boolean; readMinutes?: number | null; moduleId?: string | null; moduleTitle?: string | null; readingHeadings?: string[]; readingTitle?: string | null };
+/** Why the percentage went down after a course update. */
+export type ProgressReasonData = { added: number; addedAt: string | null; removed: number; finished: number };
+export type CourseLessonProgress = { lessons: CourseLessonSummary[]; completed: number; total: number; percent: number; next: number; reason?: ProgressReasonData | null };
+export type EnrolledCourse = Omit<DemoCourseData, 'enrolled'> & Omit<CourseLessonProgress, 'lessons'> & { news?: { newLessons: number; updatedLessons: number } | null; eligible: boolean; certificate: string | null };
 export type CourseCertificate = { reference: string; memberName: string; courseTitle: string; issuedAt: string };
 export type TakeawayKey = 'takeaway' | 'example' | 'application';
 export type TakeawayType = string;

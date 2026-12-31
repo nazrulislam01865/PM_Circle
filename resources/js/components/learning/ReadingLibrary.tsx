@@ -13,6 +13,8 @@ type LibraryItem = {
     kind: 'cue' | 'highlight' | 'discussion' | 'note';
     quote: string | null;
     body: string | null;
+    earlierHref?: string | null;
+    isEarlier?: boolean;
     lessonKey: string | null;
     cardKey: string | null;
 };
@@ -56,7 +58,7 @@ export function ReadingLibrary({ data, root }: { data?: ReadingLibraryData | nul
         }
     };
     const controls = (item: LibraryItem) => {
-        if (item.position === null) return null;
+        if (item.position === null) return item.earlierHref ? <div className="rb-actions"><CourseLink to={item.earlierHref} kind="btn outline">Read with the earlier text</CourseLink></div> : null;
         const passage = item.source === 'annotation' && item.kind !== 'discussion';
         const target = item.kind === 'cue' ? '#lesson-cues' : passage ? '#reading-note-' + item.id : '#notes';
         return <div className={item.kind === 'cue' ? 'co-library-cue-actions' : 'rb-actions'}>
@@ -73,7 +75,7 @@ export function ReadingLibrary({ data, root }: { data?: ReadingLibraryData | nul
         <section className="co-panel card"><h2 ref={heading} tabIndex={-1}>Your reading library</h2>
             {annotations.length ? <div className="co-annotations">{annotations.map(item => <article className="co-annotation" key={itemKey(item)}>
                 <span className={'tag ' + (item.kind === 'highlight' ? 'green' : 'ink')}>{item.kind === 'highlight' ? 'Highlight' : item.kind === 'discussion' ? 'Saved discussion' : 'Private note'}</span>
-                <small>{item.course} · {item.lesson}</small>
+                <small>{item.course} · {item.lesson}</small>{item.isEarlier && <small> · Earlier version of this lesson</small>}
                 {item.quote && <blockquote>{item.quote}</blockquote>}
                 {item.body && <p>{item.body}</p>}
                 {controls(item)}

@@ -1,4 +1,5 @@
 import { applicationUrl } from '@/lib/application-url';
+import { tr } from '@/lib/i18n';
 import { linkFromClasses, parseRichImage, paragraphStyle } from './readingFormattingRanges';
 import { LessonFigure } from './LessonFigure';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -13,7 +14,7 @@ import type { Annotation } from './LessonWorkspaceTypes';
 import type { CourseLesson } from '@/types/learning';
 import type { LessonAiInvitation } from './LessonAiAssistant';
 
-export function LessonReading({lesson,annotations,busy,onAnnotation,error,activeAnnotationId,onAskAi,media,onContinue}: {lesson:CourseLesson;annotations:Annotation[];busy:boolean;onAnnotation:(data:Record<string,unknown>,success:()=>void)=>void;error?:string;activeAnnotationId:number|null;onAskAi?:(invitation:LessonAiInvitation)=>void;media?:ReactNode;onContinue?:()=>void}) {
+export function LessonReading({lesson,badges,annotations,busy,onAnnotation,error,activeAnnotationId,onAskAi,media,onContinue}: {lesson:CourseLesson;badges?:{newSections:string[];updatedSections:string[]}|null;annotations:Annotation[];busy:boolean;onAnnotation?:(data:Record<string,unknown>,success:()=>void)=>void;error?:string;activeAnnotationId:number|null;onAskAi?:(invitation:LessonAiInvitation)=>void;media?:ReactNode;onContinue?:()=>void}) {
     const bodyRef=useRef<HTMLDivElement>(null);
     const mediaRef=useRef<HTMLDivElement>(null);
     const toolbarRef=useRef<HTMLDivElement>(null);
@@ -41,6 +42,8 @@ export function LessonReading({lesson,annotations,busy,onAnnotation,error,active
         for(const part of parts){const box=boxes.find(item=>item.start<=part.start&&part.start<item.end);const last=groups.at(-1);if(last&&last.box===box&&(box||last.example===part.example)){last.parts.push(part);last.example??=part.example;}else groups.push({example:part.example,box,parts:[part],headingAnchors});}
         return groups;
     },[lesson.body,lesson.reading_sections,lesson.reading_formatted,annotations]);
+    // Drawn by CSS from an attribute: extra text inside the reading would shift every saved highlight.
+    const sectionBadge=(index:number)=>{const heading=lesson.reading_sections?.[index-1]?.heading.trim()??'';return badges?.newSections.includes(heading)?tr('New'):badges?.updatedSections.includes(heading)?tr('Updated'):undefined;};
     const hasReading=!!lesson.body.trim();
     const exampleIndex=sections.findIndex(group=>group.example!==undefined);
     const mediaContent=media?<div ref={mediaRef} className="pm-lesson-reading-media">{media}</div>:null;
@@ -49,7 +52,8 @@ export function LessonReading({lesson,annotations,busy,onAnnotation,error,active
         window.getSelection()?.removeAllRanges();
     };
     useEffect(()=>{
-        if(adding||busy)return;
+        // Without a place to save it, a selection is only a selection.
+        if(adding||busy||!onAnnotation)return;
         let frame=0;
         const readSelection=()=>{
             const current=window.getSelection();const root=bodyRef.current;
@@ -90,7 +94,7 @@ export function LessonReading({lesson,annotations,busy,onAnnotation,error,active
         document.addEventListener('pointerdown',outside);
         document.addEventListener('keydown',key);
         return()=>{cancelAnimationFrame(frame);document.removeEventListener('selectionchange',handle);document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',key);};
-    },[adding,busy]);
+    },[adding,busy,!onAnnotation]);
     useLayoutEffect(()=>{
         if(!selection||adding)return;
         const toolbar=toolbarRef.current;
@@ -121,15 +125,15 @@ export function LessonReading({lesson,annotations,busy,onAnnotation,error,active
     const save=(kind:'highlight'|'note')=>{
         if(!selection||busy||(kind==='note'&&!note.trim()))return;
         setAttempted(true);
-        onAnnotation({kind,...selection,body:kind==='note'?note.trim():null},dismiss);
+        onAnnotation?.({kind,...selection,body:kind==='note'?note.trim():null},dismiss);
     };
     const openNote=()=>{setNote('');setAttempted(false);setAdding(true);window.getSelection()?.removeAllRanges();};
     return <CourseWorkspacePanel className="pm-lesson-section pm-lesson-reading-panel co-reading"><section id="lesson-reading" tabIndex={-1} aria-labelledby="lesson-reading-title" className="pm-course-lesson-reading">
         {!hasReading&&mediaContent}
         {lesson.learning_outcome&&<div className="pm-lesson-outcome"><strong>Learning outcome</strong><LessonFormattedText text={lesson.learning_outcome}/></div>}
         <div className="co-reading-label">{lesson.reading_heading?<><span className="co-reading-kicker">Reading</span><h2 id="lesson-reading-title">{lesson.reading_heading}</h2></>:<h2 id="lesson-reading-title">Reading</h2>}
-        {hasReading&&<p className="small">Select text to highlight it or attach a note.</p>}</div>
-        {hasReading&&<div ref={bodyRef} tabIndex={0} className="pm-course-lesson-copy pm-lesson-reading-text">{sections.map((group,index)=>{const blocks:{paragraph:typeof group.parts[number]['paragraph'];content:ReactNode[]}[]=[];for(const part of group.parts){const names=part.format.split(' ');const image=names.includes('pm-reading-inline-image')?parseRichImage(part.text):null;const figure=names.includes('pm-reading-figure');const link=linkFromClasses(names);const linked=(content:ReactNode)=>link?<a className="pm-rich-link" href={link} target="_blank" rel="noopener noreferrer nofollow">{content}</a>:content;const element=<span key={part.start} id={part.heading&&group.headingAnchors.get(part.heading.index)===part.start?`lesson-reading-section-${part.heading.index}`:undefined} style={decorationStyle(decorationFromClasses(part.format.split(' ')))} className={[part.heading||part.legacyHeading?'pm-lesson-reading-heading':'',part.format].filter(Boolean).join(' ') || undefined}>{figure?<><span className="pm-reading-image-source" aria-hidden="true">{part.text}</span><span data-reading-figure=""><LessonFigure source={part.text} inline={inline}/></span></>:image?<><span className="pm-reading-image-source" aria-hidden="true">{part.text}</span><img className="pm-rich-image" src={applicationUrl(image.url)} alt={image.alt} style={{width:`${image.width}%`}} loading="lazy"/></>:part.marks.length?<mark data-reading-note-ids={part.marks.map(a=>a.id).join(' ')} className={part.marks.some(a=>a.id===activeAnnotationId)?'is-passage-target':undefined} tabIndex={-1}>{linked(part.text)}</mark>:<span>{linked(part.text)}</span>}</span>;const last=blocks.at(-1);if(last&&last.paragraph===part.paragraph)last.content.push(element);else blocks.push({paragraph:part.paragraph,content:[element]});}const content=blocks.map((block,i)=>block.paragraph?<span className="pm-rich-reading-paragraph" key={i} style={paragraphStyle(block.paragraph.align,block.paragraph.indent)}>{block.content}</span>:<Fragment key={i}>{block.content}</Fragment>);return <Fragment key={group.parts[0].start}>{index===exampleIndex&&mediaContent}{group.box?<span className="pm-rich-content-box" style={contentBoxStyle(group.box.decoration)}>{content}</span>:group.example===undefined?content:<span className="pm-lesson-worked-example">{content}</span>}</Fragment>;})}</div>}
+        {hasReading&&onAnnotation&&<p className="small">Select text to highlight it or attach a note.</p>}</div>
+        {hasReading&&<div ref={bodyRef} tabIndex={0} className="pm-course-lesson-copy pm-lesson-reading-text">{sections.map((group,index)=>{const blocks:{paragraph:typeof group.parts[number]['paragraph'];content:ReactNode[]}[]=[];for(const part of group.parts){const names=part.format.split(' ');const image=names.includes('pm-reading-inline-image')?parseRichImage(part.text):null;const figure=names.includes('pm-reading-figure');const link=linkFromClasses(names);const linked=(content:ReactNode)=>link?<a className="pm-rich-link" href={link} target="_blank" rel="noopener noreferrer nofollow">{content}</a>:content;const element=<span key={part.start} id={part.heading&&group.headingAnchors.get(part.heading.index)===part.start?`lesson-reading-section-${part.heading.index}`:undefined} data-update={part.heading&&group.headingAnchors.get(part.heading.index)===part.start?sectionBadge(part.heading.index):undefined} style={decorationStyle(decorationFromClasses(part.format.split(' ')))} className={[part.heading||part.legacyHeading?'pm-lesson-reading-heading':'',part.format].filter(Boolean).join(' ') || undefined}>{figure?<><span className="pm-reading-image-source" aria-hidden="true">{part.text}</span><span data-reading-figure=""><LessonFigure source={part.text} inline={inline}/></span></>:image?<><span className="pm-reading-image-source" aria-hidden="true">{part.text}</span><img className="pm-rich-image" src={applicationUrl(image.url)} alt={image.alt} style={{width:`${image.width}%`}} loading="lazy"/></>:part.marks.length?<mark data-reading-note-ids={part.marks.map(a=>a.id).join(' ')} className={part.marks.some(a=>a.id===activeAnnotationId)?'is-passage-target':undefined} tabIndex={-1}>{linked(part.text)}</mark>:<span>{linked(part.text)}</span>}</span>;const last=blocks.at(-1);if(last&&last.paragraph===part.paragraph)last.content.push(element);else blocks.push({paragraph:part.paragraph,content:[element]});}const content=blocks.map((block,i)=>block.paragraph?<span className="pm-rich-reading-paragraph" key={i} style={paragraphStyle(block.paragraph.align,block.paragraph.indent)}>{block.content}</span>:<Fragment key={i}>{block.content}</Fragment>);return <Fragment key={group.parts[0].start}>{index===exampleIndex&&mediaContent}{group.box?<span className="pm-rich-content-box" style={contentBoxStyle(group.box.decoration)}>{content}</span>:group.example===undefined?content:<span className="pm-lesson-worked-example">{content}</span>}</Fragment>;})}</div>}
         {hasReading&&exampleIndex===-1&&mediaContent}
         {selection&&!adding&&createPortal(<div ref={toolbarRef} className="pmw-prototype pm-guide-public-shell pm-lesson-selection-toolbar" role="group" aria-label="Selected reading text actions" onPointerDown={event=>event.preventDefault()} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget)&&window.getSelection()?.isCollapsed){rangeRef.current=null;setSelection(null);}}}>
             <button className="pm-guide-button is-outline" type="button" disabled={busy} onClick={()=>save('highlight')}><Highlighter aria-hidden="true"/>Highlight</button>

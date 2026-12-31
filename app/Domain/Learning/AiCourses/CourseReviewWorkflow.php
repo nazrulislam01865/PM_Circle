@@ -80,11 +80,17 @@ final class CourseReviewWorkflow
                 }
             }
         }
+        $valid = isset($changes['content']) && CourseStructureCheck::valid($draft);
         if ($changes !== []) {
             $lesson->forceFill($changes)->save();
         }
         if (isset($changes['content'])) {
-            $warning = CourseStage::move($draft, 'lessons');
+            // A course that had passed its structure test is tested again here, so the author stays on the page they edit.
+            $passing = $valid && app(CourseStructureCheck::class)->run($draft)['passing'];
+            // In review, only the edited lesson needs its review again.
+            if (! $passing || $draft->stage !== 'in_review') {
+                $warning = $passing ? CourseStage::edited($draft, 'lessons') : CourseStage::move($draft, 'lessons');
+            }
         }
 
         return $warning;

@@ -2,10 +2,18 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Learning\AiCourses\CourseAccess;
 use App\Domain\Learning\AiCourses\CourseCoverAsset;
+use App\Domain\Learning\Versions\CourseChanges;
+use App\Domain\Learning\Versions\CourseContentReferences;
+use App\Domain\Learning\Versions\CourseEdits;
+use App\Domain\Learning\Versions\CourseRewriteCheck;
+use App\Domain\Learning\Versions\CourseVersions;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveLearningCourseRequest;
+use App\Models\AiCourseDraft;
 use App\Models\LearningCourse;
+use App\Models\LearningCourseEdit;
 use App\Models\LearningCourseQuestion;
 use App\Models\LearningCourseResource;
 use App\Services\Learning\CourseAuthoring;
@@ -63,10 +71,16 @@ final class LearningCourseController extends Controller
         $courses = $query->orderByDesc('updated_at')->orderByDesc('id')->paginate(15)->withQueryString();
         $enrolments = DB::table('learning_demo_course_enrollments')->whereIn('course_slug', $courses->getCollection()->pluck('slug'))
             ->selectRaw('course_slug, COUNT(*) AS total')->groupBy('course_slug')->pluck('total', 'course_slug');
+        // A course made with AI also opens in the view it was generated in.
+        $drafts = AiCourseDraft::query()->whereIn('learning_course_id', $courses->getCollection()->pluck('id'))->orderBy('id')->get(['id', 'learning_course_id', 'created_by'])->keyBy('learning_course_id');
+        $edited = CourseVersions::available() ? LearningCourseEdit::query()->whereIn('course_id', $courses->getCollection()->pluck('id'))->pluck('course_id')->flip() : collect();
         $courses->through(fn (LearningCourse $course) => [
             'id' => $course->id,
+            'aiEditHref' => ($draft = $drafts->get($course->id)) && CourseAccess::canEdit($request->user(), $draft)
+                ? route('admin.ai-courses.workspace', ['draft' => $draft->id, 'step' => 4], false) : null,
             ...$course->catalogData(),
             'isPublished' => $course->is_published,
+            'hasUnpublishedChanges' => $edited->has($course->id),
             'isArchived' => $course->isArchived(),
             'enrolledCount' => (int) ($enrolments[$course->slug] ?? 0),
             'owned' => (int) $course->created_by === (int) $request->user()->id,
@@ -94,9 +108,29 @@ final class LearningCourseController extends Controller
 
     public function edit(Request $request, LearningCourse $course): Response
     {
+        $edit = CourseEdits::pending($course);
+        $live = $course;
+        $course = CourseEdits::overlay($live, $edit);
+        $locked = CourseRewriteCheck::locked($live, $request->user());
+        // The fields show what stays, even if an older draft holds something else.
+        if ($locked && ! $locked['canChange']) {
+            $course = clone $course;
+            $course->forceFill(CourseRewriteCheck::hold($live, $course->only(['title', 'category', 'level', 'access_tier', 'presentation']), $request->user()));
+        }
         return Inertia::render('admin/LearningCourseEditor', [
             'lessonContent' => fn () => ($request->has('tab') || $request->query('editor_section') === 'course-resources') ? $this->editorContentData($request, $course) : null,
             'editorSection' => $request->query('editor_section'),
+            'locked' => $locked,
+            'update' => CourseVersions::tracked($live) || $edit ? [
+                'version' => CourseVersions::number($live),
+                'live' => (bool) $live->is_published,
+                'learners' => CourseVersions::learners($live),
+                'changes' => $edit ? CourseChanges::between(CourseVersions::state($live), CourseEdits::candidate($live, $edit))['total'] : 0,
+                // Questions and files of these lessons are managed after the update is published.
+                'newLessons' => array_values(array_diff(array_filter(array_column($course->lessons ?? [], 'uid')), array_filter(array_column($live->lessons ?? [], 'uid')))),
+                'reviewHref' => route('admin.learning-courses.update-review', $live->id, false),
+                'historyHref' => route('admin.learning-courses.history', $live->id, false),
+            ] : null,
             'dropdowns' => fn () => CourseMasterData::options([
                 'course_category' => $course->category,
                 'course_level' => $course->level,
@@ -214,7 +248,7 @@ final class LearningCourseController extends Controller
         return redirect()->route('admin.learning-courses.edit', $this->editorDestination($request, $course, 'course-lessons', $course->lessons ?? []))->with('status', 'Course created. You can now manage lesson questions and resources.');
     }
 
-    public function update(SaveLearningCourseRequest $request, LearningCourse $course, CourseAuthoring $authoring, \App\Services\Learning\LessonImages $images): RedirectResponse
+    public function update(SaveLearningCourseRequest $request, LearningCourse $course, CourseAuthoring $authoring, \App\Services\Learning\LessonImages $images, CourseEdits $edits): RedirectResponse
     {
         $data = $request->safe()->except(['cover_image', 'lesson_images', 'lesson_image_indices']);
         $cover = $request->file('cover_image')?->store('learning/course-covers', 'public');
@@ -222,14 +256,29 @@ final class LearningCourseController extends Controller
             throw ValidationException::withMessages(['cover_image' => 'Could not store the course image. Please retry.']);
         }
         $previousCover = null;
+        $version = null;
         try {
-            $savedLessons = DB::transaction(function () use ($course, $data, $cover, &$previousCover, $authoring, $images, $request): array {
+            $savedLessons = DB::transaction(function () use ($course, $data, $cover, &$previousCover, &$version, $authoring, $images, $request, $edits): array {
                 $locked = LearningCourse::query()->whereKey($course->id)->lockForUpdate()->firstOrFail();
+                // People already see this course, so the change waits for "Publish update".
+                if (CourseVersions::tracked($locked)) {
+                    $edit = $edits->save($locked, $data, $request->user(), $cover ?: null, $request->file('lesson_images', []), $images);
+                    $version = CourseVersions::number($locked);
+
+                    return $edit->payload['lessons'];
+                }
+                $pending = CourseEdits::pending($locked);
                 $previousCover = $locked->cover_path;
-                [$data, $attachments] = $authoring->prepare($data, $locked->lessons ?? []);
-                $this->ensureContentReferences($locked, $data);
-                $data = $images->apply($data, $request->file('lesson_images', []), $locked->lessons ?? []);
+                $previous = $pending->payload['lessons'] ?? $locked->lessons ?? [];
+                $data = CourseRewriteCheck::hold($locked, $data, $request->user());
+                [$data, $attachments] = $authoring->prepare($data, [...($locked->lessons ?? []), ...$previous]);
+                CourseContentReferences::apply($locked, $data);
+                $kept = CourseVersions::latest($locked) !== null;
+                $data = $images->apply($data, $request->file('lesson_images', []), $previous, $kept);
+                $cover = $cover ?: $pending->payload['cover_path'] ?? null;
+                if ($kept) $previousCover = null;
                 $locked->update([...$data, ...($cover ? ['cover_path' => $cover] : [])]);
+                $pending?->delete();
                 $authoring->attach($locked, $attachments);
                 return $locked->lessons ?? [];
             });
@@ -244,7 +293,7 @@ final class LearningCourseController extends Controller
             Storage::disk('public')->delete($previousCover);
         }
 
-        return redirect()->route('admin.learning-courses.edit', $this->editorDestination($request, $course, 'course-info', $savedLessons))->with('status', 'Course updated successfully.');
+        return redirect()->route('admin.learning-courses.edit', $this->editorDestination($request, $course, 'course-info', $savedLessons))->with('status', $version === null ? 'Course updated successfully.' : "Saved. Learners still see version {$version} until you publish this update.");
     }
 
     /** Keep the active editor section; never accept a client-supplied redirect URL. */
@@ -271,46 +320,6 @@ final class LearningCourseController extends Controller
             }
         }
         return $destination;
-    }
-
-    private function ensureContentReferences(LearningCourse $course, array $data): void
-    {
-        $oldIds = array_filter(array_column($course->lessons ?? [], 'uid'));
-        $removedIds = array_diff($oldIds, array_column($data['lessons'], 'uid'));
-        if ($removedIds && ($course->resources()->whereIn('lesson_uid', $removedIds)->exists() || $course->questions()->whereIn('lesson_uid', $removedIds)->exists())) {
-            throw ValidationException::withMessages(['lessons' => 'Move attached documents and questions before removing this lesson.']);
-        }
-        $moduleMode = collect($data['outline'])->every(fn ($module) => ! empty($module['module_id']));
-        $oldOutline = collect($course->outline ?? [])->keyBy('title');
-        $newOutline = collect($data['outline'])->keyBy('title');
-        foreach ($oldOutline as $title => $section) {
-            if (! $newOutline->has($title) && ($course->questions()->where('section_title', $title)->when($moduleMode, fn ($query) => $query->whereNull('lesson_uid'))->exists() || $course->resources()->where('section_title', $title)->when($moduleMode, fn ($query) => $query->whereNull('lesson_uid'))->exists())) {
-                throw ValidationException::withMessages(['outline' => 'Move questions and resources from the removed or renamed section before saving.']);
-            }
-            $removedTopics = array_diff($section['topics'] ?? [], $newOutline->get($title)['topics'] ?? []);
-            if ($removedTopics && $course->questions()->where('section_title', $title)->whereIn('topic_title', $removedTopics)->when($moduleMode, fn ($query) => $query->whereNull('lesson_uid'))->exists()) {
-                throw ValidationException::withMessages(['outline' => 'Move practice questions to another topic before removing or renaming this topic.']);
-            }
-        }
-        // Explicit lesson documents remain attached when a lecture is moved to another topic.
-        $oldLessons = collect($course->lessons ?? [])->keyBy('uid');
-        foreach ($data['lessons'] as $lesson) {
-            $previous = $oldLessons->get($lesson['uid']);
-            if ($previous && (($previous['section_title'] ?? null) !== ($lesson['section_title'] ?? null) || ($previous['topic_title'] ?? null) !== ($lesson['topic_title'] ?? null))) {
-                if ($moduleMode) {
-                    // The lesson UUID is the attachment identity. Only update its legacy display labels.
-                    $course->questions()->where('lesson_uid', $lesson['uid'])->update([
-                        'section_title' => $lesson['section_title'], 'topic_title' => $lesson['topic_title'],
-                    ]);
-                } elseif ($course->questions()->where('lesson_uid', $lesson['uid'])->exists()) {
-                    throw ValidationException::withMessages(['lessons' => 'Reassign lesson questions before changing this lesson’s section or topic.']);
-                }
-            }
-            if ($previous && ($previous['section_title'] ?? null) !== ($lesson['section_title'] ?? null)
-                && ! empty($lesson['section_title'])) {
-                $course->resources()->where('lesson_uid', $lesson['uid'])->update(['section_title' => $lesson['section_title']]);
-            }
-        }
     }
 
     public function toggle(LearningCourse $course): RedirectResponse

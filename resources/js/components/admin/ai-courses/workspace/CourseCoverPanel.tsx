@@ -14,13 +14,12 @@ import { stay } from './types';
 /** The author may decide on the cover even while image generation is switched off. */
 const offeredTo = (cover: AcsCourseCover) => !!cover.canDecide;
 
-export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen, planBlocker, onPreview }: {
+export function CourseCoverPanel({ cover, title, live, draftId, planBlocker, onPreview }: {
     cover: AcsCourseCover;
     title: string;
-    stage: AcsStage;
+    /** Learners already see a published version, with its own cover. */
+    live: boolean;
     draftId: number;
-    step: number;
-    canReopen: boolean;
     /** Why the lesson plan is not ready yet; null once a cover can be made from it. */
     planBlocker: string | null;
     onPreview: (version: string | null) => void;
@@ -37,10 +36,9 @@ export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen
     });
     const sending = useRef(false);
     const action = coverAction(cover);
-    const locked = stage === 'approved' || stage === 'published';
     const preview = coverReady(cover) && cover.previewUrl ? applicationUrl(cover.previewUrl) : null;
     // The buttons stay on screen when they cannot be used yet, with the reason beside them.
-    const offered = !locked && !coverPending(cover) && cover.status !== 'unknown';
+    const offered = !coverPending(cover) && cover.status !== 'unknown';
     const replacing = action === 'regenerate';
     const blocked = action ? null : !cover.enabled ? 'Cover generation is switched off. Set up the image connection in AI settings, then come back here.'
         : planBlocker ? `${planBlocker} The cover is made from your lesson plan.` : 'You do not have permission to generate a cover for this course.';
@@ -91,7 +89,7 @@ export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen
 
     return (
         <AcsCard title={cover.required ? 'Course cover' : 'Course cover (optional)'}>
-            {preview && inUse && !locked && (
+            {preview && inUse && (
                 <div className="pm-acs-visual-tools pm-acs-cover-decision">
                     <AcsTag tone={cover.approved ? 'green' : 'ink'}>{cover.approved ? 'Approved' : 'Check this'}</AcsTag>
                     {cover.canRemove && <AcsButton disabled={busy} onClick={remove}>Reject</AcsButton>}
@@ -111,6 +109,7 @@ export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen
                         onError={() => { setFailedPreview(preview); onPreview(null); }} />
                 )
             )}
+            {live && <p className="pm-acs-small">Learners keep seeing the published cover until you publish this update.</p>}
             <div aria-live="polite">
                 {coverPending(cover) ? (
                     <GenerationProgress title={cover.status === 'queued' ? 'Cover queued' : 'Generating cover'} queued={cover.status === 'queued'} usage={cover.spend} />
@@ -128,16 +127,9 @@ export function CourseCoverPanel({ cover, title, stage, draftId, step, canReopen
                 )}
             </div>
             {cover.enabled && cover.status === 'failed' && cover.setupHref && <p><AcsLink href={cover.setupHref}>Check Course AI Setup</AcsLink></p>}
-            {locked && !coverPending(cover) && !preview && (
-                <p className="pm-acs-small">
-                    {canReopen ? <>Reopen the draft {step !== 5 && <>in <AcsLink href={acsPaths.workspace(draftId, 5)}>Publish &amp; Versions</AcsLink> </>}
-                        to add a cover, then review and publish the new version.</> : 'An authorized course editor can reopen this draft to add a cover.'}
-                    {' '}The current catalogue version is unchanged.
-                </p>
-            )}
             {requestError && <AcsState tone="warning" role="alert">{requestError}</AcsState>}
             {!coverPending(cover) && !!cover.versions?.length && (
-                <ImageVersions versions={cover.versions} label="the cover" busy={busy} canUse={!locked && offeredTo(cover) && cover.status !== 'unknown'} onUse={(version) => decide('restore', version.id)} />
+                <ImageVersions versions={cover.versions} label="the cover" busy={busy} canUse={offeredTo(cover) && cover.status !== 'unknown'} onUse={(version) => decide('restore', version.id)} />
             )}
             {offered && (
                 <ImageChange name="cover" canEdit={!!preview && !!inUse && !!action} busy={busy} onEdit={(change, done) => send('', change, done)}>

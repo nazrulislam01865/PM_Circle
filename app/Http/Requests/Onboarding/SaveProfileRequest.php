@@ -44,6 +44,8 @@ class SaveProfileRequest extends FormRequest
             'last_name.required' => 'Enter your last name.',
             'gender.required' => 'Select your gender.',
             'gender.in' => 'Select Male or Female.',
+            'company.required' => 'Enter your company name.',
+            'profession.required' => 'Select or enter your profession.',
             'date_of_birth.required' => 'Enter your date of birth.',
             'date_of_birth.date_format' => 'Enter a valid date of birth.',
             'date_of_birth.before_or_equal' => 'Date of birth cannot be in the future.',
@@ -59,6 +61,8 @@ class SaveProfileRequest extends FormRequest
             'last_name' => ['required', 'string', 'max:100'],
             'gender' => ['required', Rule::in(['Male', 'Female'])],
             'date_of_birth' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'company' => ['required', 'string', 'max:160'],
+            'profession' => ['required', 'string', 'max:80'],
             'name' => ['required', 'string', 'max:255'],
             'resume' => ['prohibited'],
             ...(! $this->user() ? [

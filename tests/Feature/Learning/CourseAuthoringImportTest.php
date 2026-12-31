@@ -13,6 +13,7 @@ use Tests\TestCase;
 
 final class CourseAuthoringImportTest extends TestCase
 {
+    use \Tests\Concerns\PublishesCourseUpdates;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -92,10 +93,13 @@ final class CourseAuthoringImportTest extends TestCase
         $this->actingAs($admin)->put('/pmwayadmin/learning/courses/'.$course->id, ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR)])->assertSessionHasErrors('lessons.0.glossary.0.meaning');
         $data['lessons'][0]['glossary'] = [$entries[1]];
         $this->put('/pmwayadmin/learning/courses/'.$course->id, ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR)])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame($entries, $course->fresh()->lessons[0]['glossary']);
+        $this->publishCourseUpdate($course)->assertSessionHasNoErrors();
         $this->assertSame([$entries[1]], $course->fresh()->lessons[0]['glossary']);
         $this->assertSame($key, app(CourseLessonProgress::class)->lessons($course->fresh())[0]['key']);
         $data['lessons'][0]['glossary'] = [];
         $this->put('/pmwayadmin/learning/courses/'.$course->id, ['course_payload' => json_encode($data, JSON_THROW_ON_ERROR)])->assertRedirect()->assertSessionHasNoErrors();
+        $this->publishCourseUpdate($course)->assertSessionHasNoErrors();
         $this->assertSame([], $course->fresh()->lessons[0]['glossary']);
     }
 
@@ -124,6 +128,7 @@ final class CourseAuthoringImportTest extends TestCase
         $this->actingAs($admin)->put('/pmwayadmin/learning/courses/'.$course->id, $data)->assertSessionHasErrors('lessons.0.image_url');
         $data['lessons'][0]['image_url'] = 'https://example.com/lesson.png';
         $this->put('/pmwayadmin/learning/courses/'.$course->id, $data)->assertRedirect()->assertSessionHasNoErrors();
+        $this->publishCourseUpdate($course)->assertSessionHasNoErrors();
         $this->actingAs($member)->get($url)->assertInertia(fn (Assert $page) => $page->where('lesson.image_url', 'https://example.com/lesson.png')->missing('lesson.image_path'));
         $this->get($url.'/image')->assertNotFound();
     }

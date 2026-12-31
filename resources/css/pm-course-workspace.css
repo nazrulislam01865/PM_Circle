@@ -581,3 +581,8 @@ html .pm-course-reference .pm-lesson-workspace .co-reader > aside :is(.co-outlin
     .pm-course-reference .co-reader.is-outline-right > aside > .co-outline { position:sticky; top:0; z-index:2; max-height:min(62dvh,34rem); overflow-y:auto; scrollbar-width:thin; background:var(--pmw-white); }
     .pm-course-reference .co-reader.is-outline-right > aside > .co-outline nav { max-height:none; overflow:visible; }
 }
+
+/* Why a progress bar went down. Used under every learner progress bar. */
+.co-progress-reason { display: flex; gap: .5rem; align-items: flex-start; margin-block: .5rem; padding: .625rem .75rem; border-radius: .625rem; background: rgb(99 76 201 / .08); border-inline-start: 3px solid #634cc9; font-size: .8125rem; line-height: 1.45; text-align: start; }
+.co-progress-reason svg { flex: none; margin-block-start: .1rem; color: #634cc9; }
+.co-progress-reason p { margin: 0; min-width: 0; overflow-wrap: anywhere; }

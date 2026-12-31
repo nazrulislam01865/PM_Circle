@@ -1,3 +1,5 @@
+import { ProgressReason } from "@/components/learning/CourseUpdates";
+import type { ProgressReasonData } from "@/types/learning";
 import { Head, Link, router } from "@inertiajs/react";
 import { Bookmark, BookOpen, Grid2X2, List, Target, Newspaper, MessageCircle } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -43,7 +45,7 @@ type Workspace = {
   completed?: number | null;
   read?: number | null;
   savedCount?: number;
-  continueCourse?: { title: string; href: string; percent: number; completed: number; total: number; lesson: { title: string; minutes: number | null } | null } | null;
+  continueCourse?: { title: string; href: string; percent: number; completed: number; total: number; lesson: { title: string; minutes: number | null } | null; reason?: ProgressReasonData | null } | null;
   average?: number | null;
   habits?: string[];
   week?: WeekDay[];
@@ -207,6 +209,7 @@ function Overview({ w, completion }: { w: Workspace; completion: number | null }
             )}
             <progress aria-label={w.continueCourse.percent + " percent completed"} value={w.continueCourse.percent} max={100} />
             <p className="small">{w.continueCourse.completed} of {w.continueCourse.total} lessons completed</p>
+            <ProgressReason reason={w.continueCourse.reason} />
           </div>
           <Link className="btn" href={applicationUrl(w.continueCourse.href)}>Continue learning</Link>
         </section>

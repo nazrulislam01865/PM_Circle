@@ -1,4 +1,5 @@
 import type { GenUsage } from '@/components/admin/ai/GenerationUsage';
+import type { CourseUpdatePlan } from '@/components/admin/course-updates/types';
 
 /** Admin AI course authoring. Shapes are the binding backend/frontend contract. */
 export type AcsStage =
@@ -200,6 +201,16 @@ export interface AcsJob {
     setupHref: string | null;
 }
 
+/** Everything AI has used for one course: writing, cover and lesson pictures. */
+export interface AcsAiUsage {
+    tokens: number;
+    cost: number;
+    estimated: boolean;
+    /** True while a request is still open, so the numbers will grow. */
+    active: boolean;
+    parts: { key: string; label: string; tokens: number; cost: number }[];
+}
+
 export interface AcsQa {
     passing: boolean;
     current: boolean;
@@ -231,9 +242,13 @@ export interface AcsDraftSummary {
     courseId: number | null;
     enrolledCount: number;
     latestJobIssue: boolean;
+    /** Whether this person may change the course. */
+    canEdit: boolean;
     updatedAt: string;
     /** Contract change: analytics link for the latest release; null when never published. */
     analyticsHref?: string | null;
+    /** Published versions of the course; null when never published. */
+    historyHref?: string | null;
 }
 
 export interface AcsCourseCover {
@@ -261,7 +276,22 @@ export interface AcsCourseCover {
     spend?: GenUsage | null;
 }
 
+/** What publishing this draft would change for learners of the live course. */
+export interface AcsCourseUpdate extends CourseUpdatePlan {
+    live: boolean;
+    learners: number;
+    /** Edits made in the Course library that stay, and those changed in both places. */
+    libraryKept: string[];
+    libraryConflicts: string[];
+    libraryPending: boolean;
+    working: boolean;
+    historyHref: string;
+    libraryHref: string;
+}
+
 export interface AcsDraft extends AcsDraftSummary {
+    /** Null until the course has been published once. */
+    update?: AcsCourseUpdate | null;
     cover?: AcsCourseCover;
     /** Why pictures AI chose are not made by themselves yet. */
     pictureSet?: { waiting: 'cover_pending' | 'cover_unapproved' | 'cover_missing' | null };
@@ -275,6 +305,7 @@ export interface AcsDraft extends AcsDraftSummary {
     lessons: AcsLesson[];
     qa: AcsQa | null;
     latestJob: AcsJob | null;
+    aiUsage?: AcsAiUsage;
     progress: { maxStep: AcsStep; reason: string | null };
     briefComplete: boolean;
     canSubmit: boolean;
@@ -305,7 +336,7 @@ export interface AcsSettings {
     maxLessons: number;
     maxTokens: number;
     retries: number;
-    /** 12 */
+    /** 100 */
     maxReleases: number;
 }
 
@@ -388,6 +419,8 @@ export interface AcsBuiltInCourse {
     analyticsHref: string | null;
     /** Null when the viewer may not edit this course in the Course library. */
     editHref: string | null;
+    historyHref?: string | null;
+    hasUnpublishedChanges?: boolean;
 }
 
 export interface AcsOverviewLinks {

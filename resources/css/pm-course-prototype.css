@@ -326,3 +326,17 @@ html .pm-course-reference .co-guide h2{margin:0;font-size:1.125rem;line-height:1
 .co-guided button{min-height:44px;padding:0 8px;border:0;background:transparent;color:var(--pmw-primary);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
 @media(max-width:640px){.co-guide{flex-wrap:wrap;gap:12px;padding:14px}.co-guide>div{flex-basis:0}.co-guide .btn{flex:1 0 100%}}
 @media(max-width:640px){html .co-plans button{white-space:nowrap;flex:1 1 auto;gap:4px}}
+
+/* Course updates: New and Updated marks, the "What's new" note and earlier lesson text. */
+.co-update-badge{display:inline-block;flex:none;padding:2px 8px;border-radius:var(--pmw-radius-pill);font-size:var(--pmw-type-caption);font-weight:var(--pmw-weight-bold);line-height:1.5;white-space:nowrap;vertical-align:middle}
+.co-update-badge.is-new{background:var(--pmw-positive-soft);color:color-mix(in srgb,var(--pmw-accent) 32%,var(--pmw-ink))}
+.co-update-badge.is-updated{background:var(--pmw-primary-soft);color:var(--pmw-primary-hover)}
+.co-panel.co-news{display:grid;gap:8px;margin-block:18px;border-inline-start:4px solid var(--co-violet)}
+.co-panel.co-news h2{display:flex;align-items:center;gap:8px;margin:0}
+.co-news p{margin:0}
+.co-news-note{white-space:pre-line;overflow-wrap:anywhere}
+.co-card-news{font-weight:var(--pmw-weight-bold)}
+.co-lesson-update{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-start;margin:0 0 18px;padding:14px 16px;border:1px solid var(--co-border);border-inline-start:4px solid var(--co-violet);border-radius:var(--pmw-radius-card);background:var(--pmw-white)}
+.co-lesson-update>div{flex:1 1 16rem;min-width:0;display:grid;gap:8px;justify-items:start}
+.co-lesson-update p{margin:0}
+.pm-lesson-reading-text [data-update]::after{content:attr(data-update);display:inline-block;margin-inline-start:10px;padding:2px 8px;border-radius:var(--pmw-radius-pill);background:var(--pmw-primary-soft);color:var(--pmw-primary-hover);font-size:var(--pmw-type-caption);font-weight:var(--pmw-weight-bold);line-height:1.5;vertical-align:middle;white-space:nowrap}

@@ -115,6 +115,13 @@ final class ActivityNotifier
         $this->send($userId, null, 'course-completed:'.$courseId, 'learning', 'You completed a course. View your learning record.', route('dashboard.learning.my-learning', [], false));
     }
 
+    /** One per published version, so a second run of the job sends nothing again. */
+    public function forCourseUpdate(int $userId, int $courseId, int $version, string $title, string $summary, string $slug): void
+    {
+        $this->send($userId, null, 'course-updated:'.$courseId.':'.$version, 'learning',
+            'Course updated: '.$title.($summary !== '' ? ' ('.$summary.')' : '').'. Your progress and notes are kept.', route('dashboard.learning.courses.show', $slug, false));
+    }
+
     public function forPmpCompletion(int $userId, int $attempt): void
     {
         $this->send($userId, null, 'pmp-completed:'.$attempt, 'exam', 'Your PMP practice exam result is ready.', route('exams.pmp.result', ['attempt' => $attempt], false));

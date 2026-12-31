@@ -7,6 +7,7 @@ import { DashboardCard } from '@/components/admin/dashboard/DashboardCard';
 import { MetricCard } from '@/components/admin/dashboard/MetricCard';
 import { ActivityChart } from '@/components/admin/dashboard/ActivityChart';
 import { EngagementMix } from '@/components/admin/dashboard/EngagementMix';
+import { NewMembersCard } from '@/components/admin/dashboard/NewMembersCard';
 import type { AdminDashboardProps } from '@/types/admin-dashboard';
 
 const metrics = [
@@ -33,7 +34,7 @@ const when = (date: string) => {
     return parsed.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 };
 
-export default function Dashboard({ days, timezone, stats, series, mix, recent, pending, pendingReviewCount, health, interview }: AdminDashboardProps) {
+export default function Dashboard({ days, timezone, stats, series, mix, recent, pending, pendingReviewCount, onboarding, health, interview }: AdminDashboardProps) {
     return <AdminLayout title="Dashboard" subtitle="Track platform health, learning engagement, interview readiness and content activity at a glance."
         active="/admin" dashboardHeader={{ pendingReviews: pendingReviewCount }} headingAction={
             <div className="pm-admin-overview-period"><CalendarDays size={18} aria-hidden="true"/>
@@ -45,6 +46,7 @@ export default function Dashboard({ days, timezone, stats, series, mix, recent, 
             <div className="pm-admin-overview-metrics">
                 {metrics.map(item => <MetricCard key={item.key} label={item.label} metric={stats[item.key]} icon={item.icon}/>)}
             </div>
+            {onboarding && <NewMembersCard onboarding={onboarding} days={days}/>}
             <div className="pm-admin-overview-main-panels">
                 <ActivityChart series={series} timezone={timezone}/>
                 <EngagementMix items={mix}/>

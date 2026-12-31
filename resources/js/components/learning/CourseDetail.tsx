@@ -1,3 +1,4 @@
+import { UpdateBadge } from './CourseUpdates';
 import { tr } from '@/lib/i18n';
 import { applicationUrl } from '@/lib/application-url';
 import { CourseCoverImage } from './CourseCoverImage';
@@ -142,7 +143,7 @@ export function CourseDetailCurriculum({ course, canRead, preview = false, previ
     const allOpen = sections.every((_, index) => open.includes(index));
     const time = (rows: typeof lessons) => durationLabel(rows.reduce((sum, item) => sum + (item.lesson.minutes ?? 0), 0));
     const row = ({ lesson, position }: (typeof lessons)[number]) => <li className="co-lesson" key={`lesson-${position}`}>
-        <span>{lesson.title}{lesson.minutes ? <small> {lesson.minutes} min</small> : null}</span>
+        <span>{lesson.title} <UpdateBadge kind={lesson.badge}/>{lesson.minutes ? <small> {lesson.minutes} min</small> : null}</span>
         {canRead ? <Link href={lessonHref(position)}>Open lesson</Link> : previewAll || (preview && position === 0) ? <Link href={lessonHref(position)}>Preview</Link> : <span className="co-lesson-locked"><LockKeyhole size={14} aria-hidden="true"/> Locked</span>}
     </li>;
     return <DetailSection id="curriculum" title={copy?.syllabus_title ?? 'Course curriculum'} className="pm-course-detail-curriculum">

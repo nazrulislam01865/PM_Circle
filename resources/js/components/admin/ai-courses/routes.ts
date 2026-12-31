@@ -30,6 +30,8 @@ export const acsUrl = {
         applicationUrl(`${acsBase}/${draft}/lessons/${lesson}/move`),
     lessonContent: (draft: number, lesson: number) =>
         applicationUrl(`${acsBase}/${draft}/lessons/${lesson}/content`),
+    lessonAiEdit: (draft: number, lesson: number) =>
+        applicationUrl(`${acsBase}/${draft}/lessons/${lesson}/ai-edit`),
     lessonPicture: (draft: number, lesson: number) =>
         applicationUrl(`${acsBase}/${draft}/lessons/${lesson}/picture`),
     lessonPictureVersion: (draft: number, lesson: number) =>
@@ -45,6 +47,8 @@ export const acsUrl = {
     submit: (draft: number) => applicationUrl(`${acsBase}/${draft}/submit`),
     approve: (draft: number) => applicationUrl(`${acsBase}/${draft}/approve`),
     publish: (draft: number) => applicationUrl(`${acsBase}/${draft}/publish`),
+    discardChanges: (draft: number) => applicationUrl(`${acsBase}/${draft}/changes/discard`),
+    saveAsNew: (draft: number) => applicationUrl(`${acsBase}/${draft}/new-course`),
     reopen: (draft: number) => applicationUrl(`${acsBase}/${draft}/reopen`),
     destroy: (draft: number) => applicationUrl(`${acsBase}/${draft}`),
 };

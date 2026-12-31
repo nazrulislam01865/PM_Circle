@@ -1,3 +1,5 @@
+import type { ProgressReasonData } from '@/types/learning';
+import { ProgressReason } from './CourseUpdates';
 import { CourseTierBadge } from '@/components/pm/PlanBadge';
 import { tr } from '@/lib/i18n';
 import { Link } from '@inertiajs/react';
@@ -32,6 +34,12 @@ export function CourseArt({src,fallbackIcon,hero=false,topic,tier}:{src?:string|
     return <div className={'co-cover '+(tier==='free'?'mint':'violet')+(hero?' is-hero':'')} aria-hidden="true">{icon}<span>{topic}</span><CourseCoverImage src={src} lazy={!hero}/></div>;
 }
 type TileData=Pick<DemoCourseData,'title'|'summary'|'level'|'accessTier'|'coverUrl'|'minutes'|'lessonCount'|'category'>;
-export function CourseTile({course,to,action,actionTo=to,extra,progress,library=false,fallbackCover,fallbackIcon}:{course:TileData;fallbackCover?:string;fallbackIcon?:string;to:string;action:string;actionTo?:string;extra?:ReactNode;library?:boolean;progress?:{percent:number;completed:number;total:number}}) {
-    return <article className="card co-card"><CourseArt src={course.coverUrl || fallbackCover} fallbackIcon={fallbackIcon} topic={course.category} tier={course.accessTier}/><div className="co-card-body"><div className="co-tags"><CourseTierBadge tier={course.accessTier}/>{course.level&&<span className="tag ink">{course.level}</span>}</div><h3><CourseLink to={to} kind="co-title">{course.title}</CourseLink></h3><p>{course.summary}</p>{(!library || course.lessonCount !== 0) && <p className="small">{[course.lessonCount!==undefined?course.lessonCount===1?tr('{0} lesson',[course.lessonCount]):tr('{0} lessons',[course.lessonCount]):null,durationLabel(course.minutes), library ? 'Reading and practice' : null].filter(Boolean).join(' · ')}</p>}{progress&&<><progress className="co-progress" max="100" value={progress.percent} aria-label={progress.percent+' percent completed'}/><p className="small">{progress.completed} of {progress.total} lessons completed</p></>}<div className="rb-actions"><CourseLink to={actionTo} kind="btn">{action}</CourseLink>{extra}</div></div></article>;
+/** "2 new lessons · 1 updated lesson" */
+export const newsLine=(news:{newLessons:number;updatedLessons:number})=>[
+    news.newLessons>0?tr(news.newLessons===1?'{0} new lesson':'{0} new lessons',[news.newLessons]):null,
+    news.updatedLessons>0?tr(news.updatedLessons===1?'{0} updated lesson':'{0} updated lessons',[news.updatedLessons]):null,
+].filter(Boolean).join(' · ');
+
+export function CourseTile({course,to,action,actionTo=to,extra,progress,library=false,fallbackCover,fallbackIcon}:{course:TileData;fallbackCover?:string;fallbackIcon?:string;to:string;action:string;actionTo?:string;extra?:ReactNode;library?:boolean;progress?:{percent:number;completed:number;total:number;news?:{newLessons:number;updatedLessons:number}|null;reason?:ProgressReasonData|null}}) {
+    return <article className="card co-card"><CourseArt src={course.coverUrl || fallbackCover} fallbackIcon={fallbackIcon} topic={course.category} tier={course.accessTier}/><div className="co-card-body"><div className="co-tags"><CourseTierBadge tier={course.accessTier}/>{course.level&&<span className="tag ink">{course.level}</span>}</div><h3><CourseLink to={to} kind="co-title">{course.title}</CourseLink></h3><p>{course.summary}</p>{(!library || course.lessonCount !== 0) && <p className="small">{[course.lessonCount!==undefined?course.lessonCount===1?tr('{0} lesson',[course.lessonCount]):tr('{0} lessons',[course.lessonCount]):null,durationLabel(course.minutes), library ? 'Reading and practice' : null].filter(Boolean).join(' · ')}</p>}{progress&&<><progress className="co-progress" max="100" value={progress.percent} aria-label={progress.percent+' percent completed'}/><p className="small">{progress.completed} of {progress.total} lessons completed</p><ProgressReason reason={progress.reason}/>{progress.news&&newsLine(progress.news)&&<p className="small co-card-news">{newsLine(progress.news)}</p>}</>}<div className="rb-actions"><CourseLink to={actionTo} kind="btn">{action}</CourseLink>{extra}</div></div></article>;
 }

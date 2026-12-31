@@ -7,7 +7,7 @@ import { courseLessonHref, demoCourseHref, type DemoCourseData } from '@/types/l
 import { CourseIntro, CourseLink, CourseNav, CourseTile, LibraryTabs } from './CoursePrototype';
 
 export type LearningView = 'progress' | 'saved' | 'done' | 'notes';
-type LibraryProgress = { percent: number; completed: number; total: number; next: number; eligible: boolean };
+type LibraryProgress = { news?: { newLessons: number; updatedLessons: number } | null; percent: number; completed: number; total: number; next: number; eligible: boolean };
 export type LibraryCourse = DemoCourseData & { progress?: LibraryProgress | null };
 
 // The personal library keeps its Growth styles inside the shared member shell.

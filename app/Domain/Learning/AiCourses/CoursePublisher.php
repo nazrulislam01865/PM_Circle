@@ -2,6 +2,10 @@
 
 namespace App\Domain\Learning\AiCourses;
 
+use App\Domain\Learning\Versions\CourseContentReferences;
+use App\Domain\Learning\Versions\CourseVersions;
+use App\Domain\Learning\Versions\LearnerRecords;
+use App\Domain\Learning\Versions\LibraryMerge;
 use App\Http\Requests\Admin\SaveLearningCourseRequest;
 use App\Models\AiCourseDraft;
 use App\Models\AiCourseLesson;
@@ -27,7 +31,7 @@ final class CoursePublisher
 {
     public const DISABLED = 'Publishing AI-generated courses is switched off for the Free launch. Only tested, approved, non-AI courses can be published until PMWAYPOINT_AI_COURSES_PUBLISH is turned on.';
 
-    public function __construct(private readonly CourseAuthoring $authoring, private readonly CourseSlugAllocator $slugs) {}
+    public function __construct(private readonly CourseAuthoring $authoring, private readonly CourseSlugAllocator $slugs, private readonly CourseVersions $versions) {}
 
     public const CATEGORY_ERROR = 'Choose a catalogue category before publishing. The course topic is not one of the active course categories.';
 
@@ -47,8 +51,68 @@ final class CoursePublisher
         return null;
     }
 
-    /** @param  string|null  $category  catalogue category chosen on Publish & Versions; the free-text topic stays the AI brief topic */
-    public function publish(AiCourseDraft $draft, User $user, ?string $category = null): AiCourseRelease
+    /**
+     * What learners would see after publishing this draft, including the parts that stay as the Course library has them.
+     *
+     * @return array{state: array<string, mixed>, kept: list<string>, conflicts: list<string>}
+     */
+    public function candidate(AiCourseDraft $draft, LearningCourse $course, ?string $category = null, bool $replace = false): array
+    {
+        $choices = CourseMasterData::values();
+        $live = CourseVersions::state($course);
+        $data = $this->courseData($draft, array_values($draft->lessons()->get()->all()), AiCourseOptions::TIER_ACCESS[$draft->tier] ?? $course->access_tier,
+            $category ?? self::category($draft) ?? $course->category, $choices['course_takeaway_type'] ?? []);
+        $release = $draft->releases()->orderByDesc('revision')->first();
+        $merged = $release ? LibraryMerge::merge($this->produced($release), $live, $data, $replace) : ['data' => $data, 'kept' => [], 'conflicts' => []];
+        $state = [...$live, ...array_intersect_key($merged['data'], array_flip(CourseVersions::FIELDS)), 'cover_path' => $course->cover_path];
+        foreach ($data['lessons'] as $lesson) {
+            $change = LibraryMerge::questions($release ? $this->checks($release, $lesson['uid']) : [], $lesson['knowledge_checks']);
+            $state['questions'][$lesson['uid']] = [...array_filter($live['questions'][$lesson['uid']] ?? [], fn (array $question): bool => ! in_array($question['prompt'], $change['remove'], true)), ...array_map(CourseVersions::question(...), $change['add'])];
+        }
+        foreach ($state['lessons'] as $index => $lesson) {
+            unset($state['lessons'][$index]['knowledge_checks']);
+        }
+        $bytes = $release && $draft->cover_image_path !== null ? CourseCoverAsset::bytes($draft) : null;
+        if ($bytes !== null && ! hash_equals($this->coverDigest($release), hash('sha256', $bytes))) {
+            $state['cover_path'] = 'new cover';
+            if ($this->libraryCover($release, $course)) $merged[$replace ? 'kept' : 'conflicts'][] = 'Course cover';
+        }
+
+        return ['state' => $state, 'kept' => $merged['kept'], 'conflicts' => $merged['conflicts']];
+    }
+
+    /** The course as this release wrote it, before anything from the library was kept. Older releases recorded only the lessons. */
+    private function produced(AiCourseRelease $release): array
+    {
+        return $release->snapshot['produced'] ?? ['title' => $release->title, 'lessons' => $release->snapshot['course_lessons'] ?? []];
+    }
+
+    /** @return list<array<string, mixed>> the knowledge checks this release published for one lesson */
+    private function checks(AiCourseRelease $release, string $uid): array
+    {
+        $lesson = collect($release->snapshot['lessons'] ?? [])->firstWhere('uid', $uid);
+
+        return $lesson ? array_map(CourseKnowledgeChecks::bankShape(...), CourseKnowledgeChecks::stored($lesson['content'] ?? [])) : [];
+    }
+
+    private function coverDigest(AiCourseRelease $release): string
+    {
+        $path = $release->snapshot['cover_path'] ?? null;
+
+        return (string) ($release->snapshot['cover_digest'] ?? ($path && Storage::disk('public')->exists($path) ? hash('sha256', (string) Storage::disk('public')->get($path)) : ''));
+    }
+
+    /** Somebody replaced the cover in the Course library after this release. */
+    private function libraryCover(AiCourseRelease $release, LearningCourse $course): bool
+    {
+        return $course->cover_path !== null && $course->cover_path !== ($release->snapshot['cover_path'] ?? null);
+    }
+
+    /**
+     * @param  string|null  $category  catalogue category chosen on Publish & Versions; the free-text topic stays the AI brief topic
+     * @param  array{note?: string|null, notify?: bool, override?: string|null, library?: string|null}  $update  what learners are told, a super admin's reason, and which side wins (keep or replace) where the library was changed too
+     */
+    public function publish(AiCourseDraft $draft, User $user, ?string $category = null, array $update = []): AiCourseRelease
     {
         if (! CourseAccess::publishEnabled()) {
             throw ValidationException::withMessages(['publish' => self::DISABLED]);
@@ -58,8 +122,8 @@ final class CoursePublisher
         $newPath = CourseCoverAsset::RELEASE_DIRECTORY.Str::uuid().'.webp';
         $didWrite = false;
         try {
-            return DB::transaction(function () use ($draft, $user, $category, $newPath, &$didWrite): AiCourseRelease {
-                return $this->publishLocked($draft, $user, $category, $newPath, $didWrite);
+            return DB::transaction(function () use ($draft, $user, $category, $update, $newPath, &$didWrite): AiCourseRelease {
+                return $this->publishLocked($draft, $user, $category, $update, $newPath, $didWrite);
             }, 3);
         } catch (\Throwable $error) {
             if ($didWrite) {
@@ -78,7 +142,7 @@ final class CoursePublisher
         }
     }
 
-    private function publishLocked(AiCourseDraft $draft, User $user, ?string $category, string $newPath, bool &$didWrite): AiCourseRelease
+    private function publishLocked(AiCourseDraft $draft, User $user, ?string $category, array $update, string $newPath, bool &$didWrite): AiCourseRelease
     {
         $draft = AiCourseDraft::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
         $lessons = $draft->lessons()->lockForUpdate()->get();
@@ -115,7 +179,9 @@ final class CoursePublisher
         $validated = $validator->validated();
         // Keep the authoring lesson UIDs as the course lesson UIDs, on the first publish and on every republish.
         [$data, $attachments] = $this->authoring->prepare($validated, [...(is_array($existing = $course?->getAttribute('lessons')) ? $existing : []), ...$validated['lessons']]);
-        $coverBytes = null;
+        $coverBytes = $coverDigest = null;
+        $produced = array_diff_key($data, ['is_published' => 0, 'certificate_enabled' => 0]);
+        $last = $course ? $draft->releases()->orderByDesc('revision')->first() : null;
         $approvedCover = $draft->qa['approved_cover_version'] ?? null;
         if (CourseCoverWorkflow::required($draft) || $approvedCover !== null || $draft->cover_image_path !== null) {
             if (CourseCoverWorkflow::state($draft) !== 'ready' || ($coverBytes = CourseCoverAsset::bytes($draft)) === null) {
@@ -125,7 +191,16 @@ final class CoursePublisher
                 || ! hash_equals((string) ($draft->qa['approved_cover_digest'] ?? ''), hash('sha256', $coverBytes))) {
                 throw ValidationException::withMessages(['publish' => 'The course cover has changed since approval. Reopen the course and review its current cover.']);
             }
-            $data['cover_path'] = $newPath;
+            $coverDigest = hash('sha256', $coverBytes);
+            if ($last !== null && $course->cover_path !== null && hash_equals($this->coverDigest($last), $coverDigest)) {
+                // The same cover as before: the live one stays, also when it was replaced in the Course library.
+                $coverBytes = null;
+            } elseif ($last !== null && $this->libraryCover($last, $course) && ($update['library'] ?? null) !== 'replace') {
+                if (($update['library'] ?? null) !== 'keep') $this->chooseLibrary();
+                $coverBytes = null;
+            } else {
+                $data['cover_path'] = $newPath;
+            }
         }
         if ($course === null) {
             // Learners can practise with the generated questions straight away. Later changes in the course library are kept.
@@ -144,6 +219,23 @@ final class CoursePublisher
             }
             $course = LearningCourse::query()->create([...$data, 'slug' => $slug, 'created_by' => $draft->created_by ?? $user->id]);
         } else {
+            if (CourseVersions::available()) $this->versions->sync($course);
+            $before = CourseVersions::state($course);
+            if ($last !== null) {
+                $merged = LibraryMerge::merge($this->produced($last), $before, $data, ($update['library'] ?? null) === 'replace');
+                if ($merged['conflicts'] !== [] && ! in_array($update['library'] ?? null, ['keep', 'replace'], true)) $this->chooseLibrary();
+                $data = $merged['data'];
+                CourseContentReferences::lessons($course, $data, release: true);
+                foreach ($attachments as $index => $lesson) {
+                    $change = LibraryMerge::questions($this->checks($last, $lesson['uid']), $lesson['questions']);
+                    // Earlier questions are unpublished, not deleted, so learner answers keep their question. The unchanged ones stay as they are.
+                    if ($change['remove'] !== []) {
+                        DB::table('learning_course_questions')->where('course_id', $course->id)->where('lesson_uid', $lesson['uid'])->whereIn('prompt', $change['remove'])
+                            ->where('is_published', true)->update(['is_published' => false, 'updated_at' => now()]);
+                    }
+                    $attachments[$index]['questions'] = $change['add'];
+                }
+            }
             $course->update($data);
         }
         // Lesson pictures are private to the draft until now. The course gets its own copies.
@@ -152,9 +244,6 @@ final class CoursePublisher
             $data['lessons'] = $lessonsWithPictures;
             $course->update(['lessons' => $lessonsWithPictures]);
         }
-        // A republish replaces this draft's knowledge checks. Earlier rows are unpublished, not deleted, so learner answers keep their question.
-        DB::table('learning_course_questions')->where('course_id', $course->id)->whereIn('lesson_uid', array_column($attachments, 'uid'))
-            ->where('is_published', true)->update(['is_published' => false, 'updated_at' => now()]);
         $this->authoring->attach($course, $attachments);
         $revision = (int) $draft->releases()->max('revision') + 1;
         $draft->releases()->whereNull('archived_at')->update(['archived_at' => now(), 'archived_by' => $user->id, 'updated_at' => now()]);
@@ -170,12 +259,22 @@ final class CoursePublisher
                 'fingerprint' => CourseStructureCheck::fingerprint($draft, $lessons),
                 // The learner lesson shape of this version, used for per-version lesson analytics.
                 'course_lessons' => $data['lessons'],
+                // What this draft wrote, so the next publish can tell changes made in the Course library apart.
+                'produced' => $produced,
+                'cover_digest' => $coverDigest,
                 'cover_path' => str_starts_with((string) $course->cover_path, CourseCoverAsset::RELEASE_DIRECTORY) ? $course->cover_path : null,
             ],
             'published_by' => $user->id,
         ]);
         // Remember the category so a republish uses it without asking again.
         $draft->forceFill(['brief' => [...($draft->brief ?? []), 'category' => $category], 'stage' => 'published', 'learning_course_id' => $course->id, 'published_release_id' => $release->id])->save();
+        if (! CourseVersions::available()) {
+            if (isset($before)) app(LearnerRecords::class)->carry($course->id, $before['lessons'] ?? [], $course->lessons ?? []);
+        } elseif (isset($before)) {
+            $this->versions->publish($course, $before, [...$update, 'source' => 'ai', 'user' => $user, 'release_id' => $release->id]);
+        } else {
+            $this->versions->sync($course);
+        }
         DB::table('activity_audit_events')->insert([
             'actor_id' => $user->id, 'member_id' => $user->id, 'event' => 'ai_course_published', 'subject_id' => $release->id, 'occurred_at' => now(),
         ]);
@@ -189,6 +288,11 @@ final class CoursePublisher
         }
 
         return $release;
+    }
+
+    private function chooseLibrary(): never
+    {
+        throw ValidationException::withMessages(['library' => 'Some parts were changed both here and in the Course library. Choose which version learners should get.']);
     }
 
     /** Remove a release from the catalogue. Existing enrolments, progress and learner records are kept. */

@@ -2,7 +2,6 @@ import { router } from '@inertiajs/react';
 import { Fragment, useState } from 'react';
 import type { AcsLesson } from '@/types/ai-courses';
 import { AcsIssues } from '../AcsData';
-import { AcsLessonEditor } from '../AcsLessonEditor';
 import { AcsJobBanner } from '../AcsJobBanner';
 import {
     AcsActions,
@@ -16,6 +15,7 @@ import { acsUrl } from '../routes';
 import { CourseDetailsCard } from './CourseDetailsCard';
 import { PictureSetNotice } from './ImageTools';
 import { LessonPicturesPanel } from './LessonPicturesPanel';
+import { ReviewLesson } from './ReviewLesson';
 import { stay, type WorkspaceStepProps } from './types';
 
 /** Step 3: draft missing lessons with the AI provider, then run the structure test. */
@@ -28,7 +28,7 @@ export function StepGenerate({
     jobActive,
 }: WorkspaceStepProps) {
     const [busy, setBusy] = useState(false);
-    const [editingId, setEditingId] = useState<number | null>(null);
+    const [openId, setOpenId] = useState<number | null>(null);
     const options = {
         ...stay,
         onStart: () => setBusy(true),
@@ -121,12 +121,12 @@ export function StepGenerate({
                                 <small> · {lessonStatus(lesson)}</small>
                             </span>
                             <AcsActions>
-                                {permissions.canEdit && (
+                                {(permissions.canEdit || lesson.content) && (
                                     <AcsButton
-                                        aria-expanded={editingId === lesson.id}
-                                        onClick={() => setEditingId(editingId === lesson.id ? null : lesson.id)}
+                                        aria-expanded={openId === lesson.id}
+                                        onClick={() => setOpenId(openId === lesson.id ? null : lesson.id)}
                                     >
-                                        {editingId === lesson.id ? 'Close editor' : 'Edit lesson content'}
+                                        {openId === lesson.id ? 'Close lesson' : !lesson.content ? 'Write it yourself' : permissions.canEdit ? 'Open & edit' : 'Open lesson'}
                                     </AcsButton>
                                 )}
                                 {canGenerate && !lesson.content && lesson.seed === 'ai' && !jobActive && (
@@ -136,16 +136,14 @@ export function StepGenerate({
                                 )}
                             </AcsActions>
                         </AcsVersionRow>
-                        <LessonPicturesPanel draft={draft} lesson={lesson} canGenerate={canGenerate} canDecide={permissions.canReview} />
-                        {permissions.canEdit && editingId === lesson.id && (
-                            <AcsLessonEditor
-                                key={JSON.stringify(lesson.content)}
-                                draftId={draft.id}
-                                lesson={lesson}
-                                options={formOptions}
-                                resetWarning={resetWarning}
-                                initiallyOpen
-                            />
+                        {/* The lesson opens in the same view as in review, where every part can be edited. */}
+                        {openId === lesson.id ? (
+                            <div className="pm-acs-open-lesson">
+                                <ReviewLesson key={`${lesson.id}-${!!lesson.content}`} draft={draft} lesson={lesson} options={formOptions}
+                                    resetWarning={resetWarning} permissions={permissions} busy={busy} />
+                            </div>
+                        ) : (
+                            <LessonPicturesPanel draft={draft} lesson={lesson} canGenerate={canGenerate} canDecide={permissions.canReview} />
                         )}
                     </Fragment>
                 ))}

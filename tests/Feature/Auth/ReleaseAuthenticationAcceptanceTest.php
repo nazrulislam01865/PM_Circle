@@ -52,7 +52,7 @@ final class ReleaseAuthenticationAcceptanceTest extends TestCase
     {
         $versions = LegalPages::acceptance();
         return ['first_name' => 'Release', 'last_name' => 'Check', 'gender' => 'Female',
-            'date_of_birth' => '1999-01-02', 'password' => 'Sample!Word38', 'password_confirmation' => 'Sample!Word38',
+            'date_of_birth' => '1999-01-02', 'company' => 'Example Builders', 'profession' => 'Project Manager', 'password' => 'Sample!Word38', 'password_confirmation' => 'Sample!Word38',
             'legal_acceptance' => true, 'terms_version' => $versions['terms'], 'privacy_version' => $versions['privacy']];
     }
 
@@ -82,7 +82,7 @@ final class ReleaseAuthenticationAcceptanceTest extends TestCase
         $email = 'missing-fields@example.test';
         $this->verifyAndBegin($email);
         $this->postJson(route('join.profile.save'), [])->assertUnprocessable()
-            ->assertJsonValidationErrors(['first_name', 'last_name', 'gender', 'date_of_birth', 'password', 'password_confirmation', 'legal_acceptance']);
+            ->assertJsonValidationErrors(['first_name', 'last_name', 'gender', 'date_of_birth', 'company', 'profession', 'password', 'password_confirmation', 'legal_acceptance']);
         $this->assertDatabaseMissing('users', ['email' => $email]);
     }
 

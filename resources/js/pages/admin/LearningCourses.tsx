@@ -2,7 +2,7 @@ import { useAdminAccess } from '@/lib/admin-access';
 import { applicationUrl } from '@/lib/application-url';
 import { LinkedPagination } from '@/components/pm/Pagination';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { BookOpen, CheckCircle2, Clock3, Eye, EyeOff, Pencil, Plus, Search, Upload, Ellipsis, Trash2, Star, Archive, ArchiveRestore } from 'lucide-react';
+import { BookOpen, CheckCircle2, Clock3, Eye, EyeOff, Pencil, Plus, Search, Upload, Ellipsis, Trash2, Sparkles, Star, Archive, ArchiveRestore, GitCompare, History } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { DeleteContentDialog } from '@/components/pm/DeleteContentDialog';
@@ -13,7 +13,7 @@ import { AdminLayout } from '@/layouts/admin/AdminLayout';
 type CourseRow = {
     id: number; slug: string; title: string; summary: string; category: string | null;
     level: string; minutes: number; accessTier: 'free' | 'paid' | 'pro' | null;
-    thumbnail: number; coverUrl: string | null; isPublished: boolean; isArchived: boolean; enrolledCount: number; owned: boolean; updatedAt: string;
+    thumbnail: number; coverUrl: string | null; isPublished: boolean; hasUnpublishedChanges?: boolean; isArchived: boolean; aiEditHref: string | null; enrolledCount: number; owned: boolean; updatedAt: string;
 };
 type Pagination = {
     data: CourseRow[]; total: number; from: number | null; to: number | null;
@@ -97,12 +97,15 @@ export default function LearningCourses({ courses, filters, stats, canArchive }:
                         <td><span className="pm-course-admin-duration"><Clock3 size={15}/>{course.minutes >= 60 ? `${Math.round(course.minutes / 6) / 10} h` : `${course.minutes} min`}</span></td>
                         <td>{course.enrolledCount.toLocaleString()}</td>
                         <td>{course.accessTier === null ? 'Not set' : course.accessTier === 'free' ? 'Free' : course.accessTier === 'pro' ? 'Pro' : 'Plus & Pro'}</td>
-                        <td><span className={`pm-course-admin-status ${course.isPublished ? 'is-published' : ''}`}>{course.isArchived ? 'Archived' : course.isPublished ? 'Published' : 'Draft'}</span></td>
+                        <td><span className={`pm-course-admin-status ${course.isPublished ? 'is-published' : ''}`}>{course.isArchived ? 'Archived' : course.isPublished ? 'Published' : 'Draft'}</span>{course.hasUnpublishedChanges && <small><Link href={applicationUrl(`/admin/learning/courses/${course.id}/update`)}>Unpublished changes</Link></small>}</td>
                         <td><DropdownMenu>
                             <DropdownMenuTrigger asChild><button type="button" className="pm-admin-button pm-admin-button-quiet pm-course-actions-trigger" disabled={changing !== null || deleting !== null} aria-label={`Actions for ${course.title}`}><Ellipsis size={20}/></button></DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="pm-course-actions-menu">
-                                {edit(course) && (!course.isPublished || publish) && <DropdownMenuItem asChild><Link href={applicationUrl(`/admin/learning/courses/${course.id}/edit`)}><Pencil/> Edit</Link></DropdownMenuItem>}
+                                {course.aiEditHref && <DropdownMenuItem asChild><Link href={applicationUrl(course.aiEditHref)}><Sparkles/> Edit lessons in AI workspace</Link></DropdownMenuItem>}
+                                {edit(course) && (!course.isPublished || publish) && <DropdownMenuItem asChild><Link href={applicationUrl(`/admin/learning/courses/${course.id}/edit`)}><Pencil/> {course.aiEditHref ? 'Edit library details' : 'Edit'}</Link></DropdownMenuItem>}
 
+                                {course.hasUnpublishedChanges && <DropdownMenuItem asChild><Link href={applicationUrl(`/admin/learning/courses/${course.id}/update`)}><GitCompare/> Review and publish changes</Link></DropdownMenuItem>}
+                                <DropdownMenuItem asChild><Link href={applicationUrl(`/admin/learning/courses/${course.id}/history`)}><History/> History</Link></DropdownMenuItem>
                                 {reviews && <DropdownMenuItem asChild><Link href={applicationUrl(`/admin/learning/courses/${course.id}/reviews`)}><Star/> Reviews</Link></DropdownMenuItem>}
                                 {course.isPublished && <DropdownMenuItem asChild><Link href={applicationUrl(`/learning/courses/${encodeURIComponent(course.slug)}`)}><Eye/> View course</Link></DropdownMenuItem>}
                                 {publish && <DropdownMenuItem disabled={!course.isPublished && (course.category === null || course.accessTier === null)} onSelect={() => toggle(course)}>{course.isPublished ? <EyeOff/> : <Eye/>}{course.isPublished ? 'Unpublish' : course.category === null || course.accessTier === null ? 'Publish (set category and access first)' : 'Publish'}</DropdownMenuItem>}

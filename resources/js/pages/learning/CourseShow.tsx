@@ -1,3 +1,5 @@
+import type { ProgressReasonData } from '@/types/learning';
+import { CourseNews, ProgressReason, type CourseNewsData } from '@/components/learning/CourseUpdates';
 import { CourseTierBadge } from '@/components/pm/PlanBadge';
 import { useApplicationPage as usePage } from '@/hooks/use-application-page';
 import { applicationUrl } from '@/lib/application-url';
@@ -32,7 +34,8 @@ type CourseShowProps = {
     practice: CoursePracticeSettings;
     resources: CourseResourceData[];
     nextLesson?: number;
-    completion?: {total:number;completed:number;percent:number}|null;
+    completion?: {total:number;completed:number;percent:number;reason?:ProgressReasonData|null}|null;
+    news?: CourseNewsData|null;
     certificate?: CourseCertificate | null;
     reviews?: CourseReview[];
     ratingDistribution?: number[];
@@ -41,7 +44,7 @@ type CourseShowProps = {
     staffReturn?: string | null;
 };
 
-export default function CourseShow({ staffReturn, catalogSettings, course, isMember, isAuthenticated, eligible, enrolled, saved, recommended, recommendCount, memberTier, practice, resources, nextLesson = 1, reviews = [], ratingDistribution = [], hasMoreReviews = false, writtenReviewCount, ownReview, certificate, completion }: CourseShowProps) {
+export default function CourseShow({ staffReturn, catalogSettings, course, isMember, isAuthenticated, eligible, enrolled, saved, recommended, recommendCount, memberTier, practice, resources, nextLesson = 1, reviews = [], ratingDistribution = [], hasMoreReviews = false, writtenReviewCount, ownReview, certificate, completion, news }: CourseShowProps) {
 
     const [submitting, setSubmitting] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -123,11 +126,12 @@ export default function CourseShow({ staffReturn, catalogSettings, course, isMem
     ];
     return <CourseDetailCopy.Provider value={catalogSettings}><CourseSurface><Head title={course.title+' | PMwaypoint'}/><StaffReturnBar href={staffReturn}/><CourseNav root={root} active={fromMyLearning ? 'learning' : undefined}/>
         <section className={'co-coursehero '+(free?'mint':'violet')}><div className="co-hero-text"><div className="co-tags"><CourseTierBadge tier={course.accessTier}/>{course.category&&<span className="tag ink">{course.category}</span>}{course.level&&<span className="tag ink">{course.level}</span>}</div><h1>{course.title}</h1><p>{course.summary}</p><span className="tag co-hero-meta">{lessonCount}{course.minutes?' · '+durationLabel(course.minutes):''}</span></div><CourseArt src={course.coverUrl || catalogSettings?.fallback_cover} fallbackIcon={catalogSettings?.fallback_icon} topic={course.category} tier={course.accessTier} hero/></section>
+        {canRead&&news&&<CourseNews news={news} finished={!!certificate}/>}
         <nav className="co-jump" aria-label="On this page">{jumps.map(([id,label])=><a key={id} href={'#course-'+id}>{label}</a>)}</nav>
         <div className="co-course-layout">
         <aside className="stack co-course-side">
             <section className="card co-panel co-course-access"><h2>{canRead ? (catalogSettings?.progress_title ?? 'Your progress') : (catalogSettings?.access_title ?? 'Start learning')}</h2>
-                {canRead&&completion&&<><progress className="co-progress" value={completion.percent} max={100} aria-label="Course completion"/><p>{completion.completed} of {completion.total} lessons completed</p></>}
+                {canRead&&completion&&<><progress className="co-progress" value={completion.percent} max={100} aria-label="Course completion"/><p>{completion.completed} of {completion.total} lessons completed</p><ProgressReason reason={completion.reason} certificate={!!certificate}/></>}
                 <p>{accessNote}</p>
                 <div className="co-access-actions">
                     {!isAdmin&&(!isMember?<CourseLink to={isAuthenticated?'/join/step/2':'/login'} kind="btn co-access-main">{isAuthenticated?'Finish joining':'Enroll now'}</CourseLink>:!eligible?<CourseLink to="/membership?view=usage" kind="btn co-access-main">See plan &amp; usage</CourseLink>:!enrolled?<button type="button" className="btn co-access-main" disabled={busy||!course.lessons.length} onClick={enroll}>{submitting?'Enrolling…':free?'Enroll for free':'Enroll in course'}</button>:course.lessons.length?<CourseLink to={url+'/lessons/'+nextLesson} kind="btn co-access-main">Continue learning</CourseLink>:<p>No lessons available yet.</p>)}

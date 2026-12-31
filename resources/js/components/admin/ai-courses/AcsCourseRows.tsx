@@ -77,6 +77,9 @@ export function AcsDraftRow({
     // On All Courses a published draft is removed together with its library course.
     const deletesCourse = deletable && draft.courseId !== null && can('courses.delete');
     const done = draft.stage === 'approved' || draft.stage === 'published';
+    const canEdit = permissions.canEdit && draft.canEdit;
+    // A course that is written opens where its lessons are read and edited; an unfinished one where it was left.
+    const written = done || draft.stage === 'in_review';
     const action =
         draft.stage === 'in_review'
             ? { label: 'Review', step: 4, primary: true }
@@ -88,14 +91,9 @@ export function AcsDraftRow({
                     step: 5,
                     primary: false,
                 }
-              : {
-                    label:
-                        draft.stage === 'published'
-                            ? 'Open workspace'
-                            : 'Continue draft',
-                    step: undefined,
-                    primary: false,
-                };
+              : canEdit
+                ? null
+                : { label: 'Open workspace', step: undefined, primary: false };
     return (
         <article className="pm-acs-card pm-acs-course-row">
             <div>
@@ -106,6 +104,7 @@ export function AcsDraftRow({
                         {draft.stageLabel}
                     </AcsTag>{' '}
                     <AcsTag tone="ink">{draft.tier}</AcsTag>{' '}
+                    {draft.hasRelease && draft.stage !== 'published' && <><AcsTag>Unpublished changes</AcsTag>{' '}</>}
                     <span className="pm-acs-small">
                         {draft.lessonCount} lessons · {draft.reviewedCount}{' '}
                         reviewed
@@ -121,12 +120,22 @@ export function AcsDraftRow({
                 {draft.hasRelease && <AcsRollupLine rollup={draft.rollup} />}
             </div>
             <AcsActions>
-                <AcsLink
-                    href={acsPaths.workspace(draft.id, action.step)}
-                    variant={action.primary ? 'primary' : 'outline'}
-                >
-                    {action.label}
-                </AcsLink>
+                {canEdit && (
+                    <AcsLink
+                        href={acsPaths.workspace(draft.id, written ? 4 : undefined)}
+                        variant={action?.primary ? 'outline' : 'primary'}
+                    >
+                        Edit course
+                    </AcsLink>
+                )}
+                {action && (
+                    <AcsLink
+                        href={acsPaths.workspace(draft.id, action.step)}
+                        variant={action.primary ? 'primary' : 'outline'}
+                    >
+                        {action.label}
+                    </AcsLink>
+                )}
                 {draft.hasRelease && (
                     <AcsButton
                         onClick={() =>
@@ -136,6 +145,7 @@ export function AcsDraftRow({
                         Analytics
                     </AcsButton>
                 )}
+                {draft.historyHref && <AcsLink href={draft.historyHref} variant="outline">History</AcsLink>}
                 {deletesCourse ? (
                     <AcsDeleteCourse title={draft.title} courseId={draft.courseId!} draftId={draft.id} enrolled={draft.enrolledCount} />
                 ) : canDiscard && (
@@ -189,6 +199,7 @@ export function AcsLibraryRow({
                         {course.isPublished ? 'Published' : 'Draft'}
                     </AcsTag>{' '}
                     <AcsTag tone="ink">{tierLabel(course.accessTier)}</AcsTag>{' '}
+                    {course.hasUnpublishedChanges && <><AcsTag>Unpublished changes</AcsTag>{' '}</>}
                     <span className="pm-acs-small">
                         {[
                             course.level,
@@ -202,8 +213,8 @@ export function AcsLibraryRow({
             </div>
             <AcsActions>
                 {course.editHref && (
-                    <AcsLink href={course.editHref} variant="outline">
-                        Edit in library
+                    <AcsLink href={course.editHref} variant="primary">
+                        Edit course
                     </AcsLink>
                 )}
                 {course.learnerHref && (
@@ -216,6 +227,7 @@ export function AcsLibraryRow({
                         Analytics
                     </AcsButton>
                 )}
+                {course.isPublished && course.historyHref && <AcsLink href={course.historyHref} variant="outline">History</AcsLink>}
                 {permissions.isAdminView && (
                     <AcsDeleteCourse title={course.title} courseId={course.id} enrolled={course.enrolledCount} />
                 )}
@@ -228,7 +240,7 @@ const tierLabel = (tier: string) =>
     tier ? tier.charAt(0).toUpperCase() + tier.slice(1) : 'Free';
 
 /**
- * "Published & archived versions" card. Archiving asks for confirmation first
+ * "All versions" card. Archiving asks for confirmation first
  * (an approved fix; the prototype archived immediately).
  */
 export function AcsReleaseList({
@@ -265,7 +277,7 @@ export function AcsReleaseList({
             title={
                 archivedOnly
                     ? 'Archived versions'
-                    : 'Published & archived versions'
+                    : 'All versions'
             }
         >
             {rows.length ? (
@@ -275,7 +287,11 @@ export function AcsReleaseList({
                             <b>{release.title}</b>
                             <p className="pm-acs-small">
                                 v{release.revision} · {release.tier} ·{' '}
-                                {release.archived ? 'Archived' : 'In catalogue'}
+                                {!release.archived
+                                    ? 'Learners see this'
+                                    : releases.some((other) => other.draftId === release.draftId && other.revision > release.revision)
+                                      ? 'Earlier version'
+                                      : 'Archived'}
                             </p>
                         </div>
                         <AcsActions>

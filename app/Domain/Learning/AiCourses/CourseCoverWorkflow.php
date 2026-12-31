@@ -64,14 +64,12 @@ final class CourseCoverWorkflow
         abort_unless(CourseAccess::canEdit($actor, $draft), 403);
         DB::transaction(function () use ($draft): void {
             $locked = AiCourseDraft::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
-            if (in_array($locked->stage, ['approved', 'published', 'archived'], true)) {
-                throw ValidationException::withMessages(['cover' => 'Reopen this course for review before changing its cover.']);
-            }
             $state = self::state($locked);
             if (in_array($state, ['queued', 'running', 'unknown'], true)) {
                 throw ValidationException::withMessages(['cover' => $state === 'unknown'
                     ? 'The provider outcome is uncertain. Reconcile the previous request first.' : 'Wait for the current cover request to finish.']);
             }
+            CourseStage::edited($locked, 'lessons');
             $locked->forceFill(['cover_required' => false, 'cover_status' => 'missing', 'cover_image_path' => null, 'cover_source_hash' => null,
                 'cover_error_code' => null, 'cover_request_id' => null, 'cover_attempt' => null,
                 'brief' => [...($locked->brief ?? []), 'cover_auto' => false]])->save();
@@ -84,9 +82,6 @@ final class CourseCoverWorkflow
             $locked = AiCourseDraft::query()->whereKey($draft->id)->lockForUpdate()->firstOrFail();
             $state = self::state($locked);
             if ($automatic && ($state !== 'missing' || in_array($locked->stage, ['approved', 'published', 'archived'], true))) return;
-            if (in_array($locked->stage, ['approved', 'published', 'archived'], true)) {
-                throw ValidationException::withMessages(['cover' => 'Reopen this course for review before changing its cover.']);
-            }
             if (in_array($state, ['queued', 'running'], true) || ($state === 'ready' && ! $regenerate)) return;
             if ($state === 'ready' && $regenerate && ! hash_equals(CourseCoverAsset::version($locked), (string) $expectedVersion)) {
                 throw ValidationException::withMessages(['cover' => 'The cover changed. Refresh before regenerating.']);
@@ -108,6 +103,8 @@ final class CourseCoverWorkflow
             if ($direction !== null && $change === null) {
                 $locked->forceFill(['brief' => [...($locked->brief ?? []), 'cover_prompt' => trim($direction)]]);
             }
+            // Learners keep the published cover; this draft has an unpublished change from now on.
+            CourseStage::edited($locked, 'lessons');
             $attempt = (string) Str::uuid();
             if (CourseCoverHistory::available()) {
                 AiCourseCoverImage::query()->create(['draft_id' => $locked->id, 'attempt' => $attempt, 'prompt' => $locked->brief['cover_prompt'] ?? null,

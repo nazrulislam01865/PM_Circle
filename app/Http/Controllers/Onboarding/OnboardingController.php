@@ -9,6 +9,7 @@ use App\Support\GoogleMemberAuth;
 use App\Support\SignupVerificationMode;
 use App\Support\Legal\LegalPages;
 use App\Support\Onboarding\MobileVerification;
+use App\Support\Onboarding\SignupMasterData;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use App\Domain\Billing\Actions\SetTemporaryMembership;
@@ -88,6 +89,7 @@ class OnboardingController extends Controller
                     ...array_intersect_key($googleSignup, array_flip(['gender', 'date_of_birth'])),
                 ],
                 'legalVersions' => LegalPages::acceptance(),
+                'professions' => SignupMasterData::professions(),
             ]);
         }
         if (! $request->user()->hasVerifiedEmail()) return to_route('verification.notice');
@@ -95,7 +97,12 @@ class OnboardingController extends Controller
 
         return Inertia::render('auth/RegisterStep2', [
             'name' => $request->user()->name,
-            'personal' => $request->user()->account_preferences['signup_personal'] ?? [],
+            'personal' => [
+                ...($request->user()->account_preferences['signup_personal'] ?? []),
+                'company' => (string) ($request->user()->profile?->editor_details['current_organization'] ?? ''),
+                'profession' => (string) $request->user()->profile?->role,
+            ],
+            'professions' => SignupMasterData::professions(),
             'emailVerified' => $request->user()->email_verified_at !== null,
             'mobileRequired' => ! empty($request->user()->account_preferences['signup_mobile_verified_at']),
         ]);

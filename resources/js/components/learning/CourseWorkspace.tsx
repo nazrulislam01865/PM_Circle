@@ -9,7 +9,8 @@ import { LegacyPageHeading } from '@/components/pm/PublicPageBanner';
 import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { PublicLayout } from '@/layouts/pm/PublicLayout';
-import { courseLearningRoot, courseLessonHref, type EnrolledCourse, type CourseCertificate } from '@/types/learning';
+import { courseLearningRoot, courseLessonHref, type EnrolledCourse, type CourseCertificate, type ProgressReasonData } from '@/types/learning';
+import { ProgressReason } from './CourseUpdates';
 
 export function CourseWorkspace({ title, description, children, lesson = false, lessonCourse }: { title: string; description: string; children: ReactNode; lesson?: boolean; lessonCourse?: {title:string;href:string} }) {
     const page = usePage<{ memberShell?: unknown }>();
@@ -25,8 +26,8 @@ export function CourseWorkspace({ title, description, children, lesson = false, 
     </PublicLayout>;
 }
 
-export function CourseProgress({ completed, total, percent, lesson = false }: { completed: number; total: number; percent: number; lesson?: boolean }) {
-    return <div className="pm-course-workspace-progress"><div>{lesson ? <span>{completed} of {total} lessons complete</span> : <><strong>{percent}% complete</strong><span>{completed} of {total} lessons</span></>}</div><progress className="pm-progress" value={percent} max={100} aria-label="Course completion"/></div>;
+export function CourseProgress({ completed, total, percent, reason, lesson = false }: { completed: number; total: number; percent: number; reason?: ProgressReasonData | null; lesson?: boolean }) {
+    return <div className="pm-course-workspace-progress"><div>{lesson ? <span>{completed} of {total} lessons complete</span> : <><strong>{percent}% complete</strong><span>{completed} of {total} lessons</span></>}</div><progress className="pm-progress" value={percent} max={100} aria-label="Course completion"/><ProgressReason reason={reason}/></div>;
 }
 
 export function CourseWorkspacePanel({ children, className = '' }: { children: ReactNode; className?: string }) {

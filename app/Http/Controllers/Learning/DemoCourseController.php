@@ -8,6 +8,7 @@ use App\Domain\Billing\Queries\ModuleAccess;
 use App\Domain\Learning\AiCourses\CourseViews;
 use App\Domain\Learning\Queries\CourseCertificateData;
 use App\Domain\Learning\Queries\DemoCourseCatalog;
+use App\Domain\Learning\Versions\CourseNews;
 use App\Domain\Notifications\ActivityNotifier;
 use App\Domain\Notifications\ActivityPreferences;
 use App\Http\Controllers\Controller;
@@ -100,19 +101,28 @@ final class DemoCourseController extends Controller
         $completedBy = DB::table('learning_course_completions')->where('course_id', $courseModel->id)
             ->whereIn('user_id', $writtenReviews->pluck('user_id'))->pluck('user_id')->flip();
 
+        $news = $canRead ? CourseNews::forCourse($member, $courseModel) : null;
         $completion = $canRead ? $progress->summary(
-            $progress->lessons($courseModel), $progress->records($member, $courseModel->id), false
+            $courseLessons = $progress->lessons($courseModel), $progress->records($member, $courseModel->id), false
         ) : null;
+        if ($completion) {
+            $completion['reason'] = CourseNews::progressReasons($member, collect([$courseModel]), collect([$courseModel->id => $progress->records($member, $courseModel->id)]))[$courseModel->id] ?? null;
+        }
+        if ($news) {
+            $completion['lessons'] = CourseNews::decorate($completion['lessons'], $courseLessons, $news['badges']);
+        }
 
         $reviewExtras = \App\Domain\Community\Queries\ReviewThreads::load($writtenReviews->take($reviewLimit), $member);
 
         return Inertia::render('learning/CourseShow', [
+            'news' => $news['latest'] ?? null,
             'staffReturn' => app(\App\Services\Learning\CourseAccess::class)->staffReturn($member, $courseModel),
             'catalogSettings' => fn () => app(CatalogSettings::class)->get(),
             'certificate' => $certificate ? CourseCertificateData::fromRecord($certificate) : null,
             'course' => [
                 ...collect($record)->except('lessons')->all(),
-                'lessons' => collect($record['lessons'])->map(fn ($lesson) => [
+                'lessons' => collect($record['lessons'])->values()->map(fn ($lesson, $index) => [
+                    'badge' => $completion['lessons'][$index]['badge'] ?? null,
                     'title' => $lesson['title'],
                     'minutes' => $this->lessonMinutes($lesson),
                     'sectionTitle' => $lesson['section_title'] ?? null, 'topicTitle' => $lesson['topic_title'] ?? null,
@@ -149,7 +159,7 @@ final class DemoCourseController extends Controller
             'hasMoreReviews' => $writtenReviews->count() > $reviewLimit,
             'ownReview' => $ownReview ? [...$ownReview->toArray(), 'comments' => ReviewComments::items($ownReview->comments, $ownReview->body)] : null,
             'nextLesson' => $completion['next'] ?? 1,
-            'completion' => $completion ? array_intersect_key($completion, array_flip(['total', 'completed', 'percent'])) : null,
+            'completion' => $completion ? array_intersect_key($completion, array_flip(['total', 'completed', 'percent', 'reason'])) : null,
         ]);
     }
 

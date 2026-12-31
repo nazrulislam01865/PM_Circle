@@ -2,6 +2,7 @@
 
 namespace App\Services\Learning;
 
+use App\Domain\Learning\Versions\CourseNews;
 use App\Models\LearningCourse;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -12,6 +13,12 @@ final class CourseLessonProgress
 {
     /** Content keys survive reorder; changed content must be reviewed again. */
     public function lessons(LearningCourse $course): array
+    {
+        return $this->keyed($course->lessons ?? []);
+    }
+
+    /** The same keys for lessons that are not, or no longer, in the course row. */
+    public function keyed(array $lessons): array
     {
         $occurrences = [];
         return array_map(function (array $lesson) use (&$occurrences): array {
@@ -24,7 +31,7 @@ final class CourseLessonProgress
             $hash = hash('sha256', json_encode($lesson, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
             $occurrences[$hash] = ($occurrences[$hash] ?? 0) + 1;
             return [...$lesson, ...$placement, 'key' => hash('sha256', $hash.':'.$occurrences[$hash])];
-        }, array_values($course->lessons ?? []));
+        }, array_values($lessons));
     }
 
     public function records(User $user, int $courseId): Collection
@@ -99,6 +106,8 @@ final class CourseLessonProgress
                     ]);
                 }
             }
+            $summary['reason'] = CourseNews::progressReasons($user, collect([$course]), collect([$course->id => $this->records($user, $course->id)]))[$course->id] ?? null;
+
             return $summary;
         });
     }
@@ -131,11 +140,15 @@ final class CourseLessonProgress
         $records = DB::table('learning_course_lesson_progress')->where('user_id', $user->id)->whereIn('course_id', $ids)
             ->whereNotNull('completed_at')->get(['course_id', 'lesson_key', 'completed_at'])->groupBy('course_id');
         $certificates = DB::table('learning_course_certificates')->where('user_id', $user->id)->whereIn('course_id', $ids)->pluck('reference', 'course_id');
-        return $courses->map(function (LearningCourse $course) use ($tier, $records, $certificates, $includeNextLesson): array {
+        $news = CourseNews::forCourses($user, $courses);
+        $reasons = CourseNews::progressReasons($user, $courses, $records);
+        return $courses->map(function (LearningCourse $course) use ($tier, $records, $certificates, $includeNextLesson, $news, $reasons): array {
             $summary = $this->summary($this->lessons($course), $records->get($course->id, collect())->keyBy('lesson_key'));
             $nextLesson = $summary['lessons'][$summary['next'] - 1] ?? null;
             return [...$course->catalogData(), ...collect($summary)->except('lessons')->all(),
                 ...($includeNextLesson ? ['nextLesson' => $nextLesson ? ['title' => $nextLesson['title'], 'minutes' => $nextLesson['readMinutes']] : null] : []),
+                'news' => ($latest = $news[$course->id]['latest'] ?? null) ? ['newLessons' => $latest['newLessons'], 'updatedLessons' => $latest['updatedLessons']] : null,
+                'reason' => $reasons[$course->id] ?? null,
                 'saved' => $course->getAttribute('saved_course_id') !== null,
                 'eligible' => \App\Domain\Billing\Queries\MemberFeatureAccess::allowsCourse($tier, $course->access_tier),
                 'certificate' => $certificates->get($course->id)];

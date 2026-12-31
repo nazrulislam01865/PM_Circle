@@ -39,7 +39,7 @@ export default function SiteBranding({ identity }: { identity: Identity }) {
             {form.errors.revision && <p className="pm-admin-notice pm-admin-notice-error" role="alert">{form.errors.revision}</p>}
             <fieldset disabled={form.processing} className="pm-admin-field-grid pm-branding-upload-grid">
                 <section className="pm-branding-card">
-                    <ImageUploadField imageKind="logo" id="branding-logo" label="Website logo" file={form.data.logo}
+                    <ImageUploadField shrink imageKind="logo" id="branding-logo" label="Website logo" file={form.data.logo}
                         existingUrl={identity.logo_url} fallbackUrl={defaultBranding.logo_url} canRemoveExisting={identity.custom_logo}
                         removeExisting={form.data.reset_logo} onChange={(file, reset) => {
                             form.clearErrors('logo');
@@ -51,7 +51,7 @@ export default function SiteBranding({ identity }: { identity: Identity }) {
                         selectLabel="Choose logo" removeLabel="Restore default logo" undoLabel="Undo reset"/>
                 </section>
                 <section className="pm-branding-card pm-branding-footer-card">
-                    <ImageUploadField imageKind="logo" id="branding-footer-logo" label="Footer logo" file={form.data.footer_logo}
+                    <ImageUploadField shrink imageKind="logo" id="branding-footer-logo" label="Footer logo" file={form.data.footer_logo}
                         existingUrl={identity.footer_logo_url || identity.logo_url} fallbackUrl={identity.logo_url} canRemoveExisting={Boolean(identity.custom_footer_logo)}
                         removeExisting={form.data.reset_footer_logo} onChange={(file, reset) => {
                             form.clearErrors('footer_logo');
@@ -81,7 +81,7 @@ export default function SiteBranding({ identity }: { identity: Identity }) {
                     const resetKey = `reset_${key}` as const;
                     const url = identity[`${key}_url`] || '';
                     return <section key={key} className="pm-branding-card"><ImageUploadField
-                        id={`branding-${key}`} label={label} file={form.data[key]} existingUrl={url}
+                        shrink id={`branding-${key}`} label={label} file={form.data[key]} existingUrl={url}
                         removeExisting={form.data[resetKey]} onChange={(file, reset) => {
                             form.clearErrors(key);
                             form.setData(data => ({...data, [key]: file, [resetKey]: reset}));

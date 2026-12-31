@@ -23,7 +23,8 @@ final class SaveAiCourseLessonContentRequest extends AiCourseFormRequest
             'blocks.*' => ['array:title,text'],
             'blocks.*.title' => ['nullable', 'string', 'max:100'],
             'blocks.*.text' => ['nullable', 'string', 'max:6000'],
-            'takeaways' => ['nullable', 'string', 'max:800'],
+            // AI may write several takeaways of up to 800 characters each.
+            'takeaways' => ['nullable', 'string', 'max:6000'],
             'prompt' => ['nullable', 'string', 'max:1600'],
             'front' => ['nullable', 'string', 'max:240'],
             'back' => ['nullable', 'string', 'max:400'],

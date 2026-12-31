@@ -9,6 +9,10 @@ import { ImportSteps, importRequest, importRoot, type ImportDraft, type ImportEr
 import { CourseFileUpload } from '@/components/admin/learning/CourseFileUpload';
 import { readingEditorText, readingEditorPatch } from '@/components/admin/learning/readingEditor';
 import { LessonFormatField } from '@/components/admin/learning/LessonFormatField';
+import { LiveCourseBanner, type LiveCourseUpdate } from '@/components/admin/course-updates/LiveCourseBanner';
+import { LockedNote, LockedTag, PLAN_RANK } from '@/components/admin/course-updates/LockedNote';
+import type { LockedDetails } from '@/components/admin/course-updates/types';
+import { AiTextEdit } from '@/components/admin/learning/AiTextEdit';
 import { DraftLessonPreview } from '@/components/admin/learning/DraftLessonPreview';
 import { AdminChoice } from '@/components/admin/AdminChoice';
 import { courseLanguageLabel } from '@/components/learning/courseLanguageLabel';
@@ -80,13 +84,16 @@ function courseInput(course: ExistingCourse | null, dropdowns: Dropdowns, source
         access_tier: (dropdowns.course_access?.[0]?.value ?? '') as CourseInput['access_tier'],
     };
 }
-export default function LearningCourseEditor({ course, dropdowns, bulkReview, lessonContent, editorSection }: { lessonContent?: LessonContentData | null; editorSection?: string | null; course: ExistingCourse | null; dropdowns: Dropdowns; bulkReview?: {documents?:SavedDocument[];revision:string;drafts:ImportDraft[];sourceIds?:Record<string,{lessonId:string;moduleId:string}>} }) {
+export default function LearningCourseEditor({ course, dropdowns, bulkReview, lessonContent, editorSection, update: liveUpdate, locked }: { locked?: LockedDetails | null; update?: LiveCourseUpdate | null; lessonContent?: LessonContentData | null; editorSection?: string | null; course: ExistingCourse | null; dropdowns: Dropdowns; bulkReview?: {documents?:SavedDocument[];revision:string;drafts:ImportDraft[];sourceIds?:Record<string,{lessonId:string;moduleId:string}>} }) {
     const { can } = useAdminAccess();
     const canPublish = can('courses.publish');
     const canUpload = can('courses.upload');
+    const canAskAi = can('courses.create');
     const courseTabs = allCourseTabs.filter(([id]) => id !== 'course-publication' || canPublish);
     const [value, setValue] = useState<CourseInput>(() => courseInput(course, dropdowns, bulkReview?.sourceIds));
     const moduleMode = value.outline.length > 0 && value.outline.every(module=>!!module.module_id) && value.lessons.every(lesson=>!!lesson.lesson_id && !!lesson.module_id);
+    const [unlocked, setUnlocked] = useState(false);
+    const hold = !!locked && !unlocked;
     const [languageText, setLanguageText] = useState(() => courseLanguageLabel(value.presentation.language ?? ''));
     const [expandedLesson, setExpandedLesson] = useState<number | null>(() => {
         const index = course?.lessons.findIndex(lesson => lesson.uid && lesson.uid === lessonContent?.initialLesson) ?? -1;
@@ -322,7 +329,7 @@ export default function LearningCourseEditor({ course, dropdowns, bulkReview, le
                 setLanguageText(courseLanguageLabel(next.presentation.language ?? ''));
                 setCover(null);
                 setSavedCover(persisted.coverUrl ?? null);
-                setSaved(isEditing ? 'Changes saved successfully.' : 'Course created successfully.');
+                setSaved(page.props.update ? '' : isEditing ? 'Changes saved successfully.' : 'Course created successfully.');
             },
             onError: next => { const first = Object.keys(next)[0]; if (first) { setCourseTab(courseErrorTab(first)); const match = /^(?:lessons|lesson_images)\.(\d+)/.exec(first); if (match) { setExpandedLesson(Number(match[1])); setContentOpen(false); setReviewTab(lessonErrorTab(first.split('.')[2])); } const sectionMatch = /^outline\.(\d+)/.exec(first); if (sectionMatch) setExpandedSection(Number(sectionMatch[1])); } scrollToError.current = true; setErrors(next); },
             onHttpException: response => { scrollToError.current=true; setErrors({request:response.status===429?'Too many requests. Try again shortly.':response.status===403||response.status===419?'Your access or session changed. Sign in again if needed.':'Could not save the course. Please try again.'}); return false; },
@@ -340,6 +347,7 @@ export default function LearningCourseEditor({ course, dropdowns, bulkReview, le
             {!course && <Link href={applicationUrl("/admin/learning/courses/import")} className="pm-admin-button pm-admin-button-quiet"><Upload size={17}/> Bulk import</Link>}
             {course && can('courses.manage') && <Link href={applicationUrl(`/admin/learning/courses/${course.id}/reviews`)} className="pm-admin-button">Moderate reviews</Link>}
         </div>}
+        {!bulkReview && liveUpdate && <LiveCourseBanner update={liveUpdate} canPublish={canPublish}/>}
         {bulkReview && <ImportSteps step={3}/>}
         <ReviewGrid {...(bulkReview ? {className:"pm-import-review-grid"} : {})}>
         {bulkReview && <aside className="pm-admin-panel pm-import-outline"><h2>Course outline</h2>{bulkReview.drafts.length>1 && <AdminChoice id="bulk-review-course" label="Draft course" value={String(course?.id ?? '')} disabled={busy||attachmentBusy} options={bulkReview.drafts.map(draft=>({value:String(draft.id),label:draft.title}))} onChange={next=>router.visit(applicationUrl(`${importRoot}/${next}/review`))}/>}<button type="button" className={`pm-admin-button pm-admin-button-quiet ${selectedLesson===null?'is-selected':''}`} onClick={()=>switchLesson(null)}>Course details &amp; modules</button>{value.outline.map((section,si)=><details key={section.module_id??si} className="pm-import-outline-group pm-import-details" open={selectedLesson!==null && (moduleMode?value.lessons[selectedLesson]?.module_id===section.module_id:value.lessons[selectedLesson]?.section_title===section.title) || undefined}><summary>{section.title||'Untitled module'} <small>({section.topics.length})</small></summary>{value.lessons.map((lesson,index)=>(moduleMode?lesson.module_id===section.module_id:lesson.section_title===section.title)?<button key={lesson.uid??lesson.lesson_id??index} type="button" aria-current={selectedLesson===index?'true':undefined} className={`pm-admin-button pm-admin-button-quiet ${selectedLesson===index?'is-selected':''}`} onClick={()=>switchLesson(index)}>{value.lessons.slice(0,index+1).filter(item=>moduleMode?item.module_id===section.module_id:item.section_title===section.title).length}. {lesson.title}</button>:null)}</details>)}{value.lessons.map((lesson,index)=>!value.outline.some(section=>moduleMode?section.module_id===lesson.module_id:section.title===lesson.section_title)?<button type="button" key={lesson.uid??lesson.lesson_id??index} className="pm-admin-button pm-admin-button-quiet" onClick={()=>switchLesson(index)}>{index+1}. {lesson.title}</button>:null)}</aside>}
@@ -355,7 +363,8 @@ export default function LearningCourseEditor({ course, dropdowns, bulkReview, le
             {showCourseSection('course-info') && <section id="course-info" inert={!bulkReview && busy} className="pm-admin-panel pm-course-admin-section" role={bulkReview?undefined:"tabpanel"} aria-labelledby={bulkReview?undefined:"course-info-tab"}>
                 <div className="pm-course-admin-section-heading"><h2>Course information</h2><p>Manage the course summary and full course description.</p>{optionalClassification && <p>Category and membership access can be set later, before publishing.</p>}</div>
                 <div className="pm-course-admin-fields">
-                    <label className="pm-admin-field pm-course-admin-wide"><span>Course title</span><input required maxLength={180} value={value.title} onChange={e => update('title', e.target.value)}/>{fieldError('title')}</label>
+                    {locked && <div className="pm-course-admin-wide"><LockedNote locked={locked} unlocked={unlocked} onUnlock={() => setUnlocked(true)} language/></div>}
+                    <label className="pm-admin-field pm-course-admin-wide"><span>Course title{hold && <LockedTag/>}</span><input required maxLength={180} readOnly={hold} value={value.title} onChange={e => update('title', e.target.value)}/>{fieldError('title')}</label>
                     <label className="pm-admin-field pm-course-admin-wide">
                         <span>Course summary</span>
                         <textarea required rows={3} maxLength={5000} value={value.summary} onChange={e => update('summary', e.target.value)} placeholder="Briefly describe what learners will gain." aria-describedby="course-summary-hint" aria-invalid={!!errors.summary}/>
@@ -365,12 +374,13 @@ export default function LearningCourseEditor({ course, dropdowns, bulkReview, le
                     <div className="pm-course-admin-wide">
                         <LessonFormatField onUploadBusyChange={setEditorUploadBusy} courseId={course?.id} mediaScope="public" iconToolbar label="About this course" value={value.overview} rows={7} maxLength={10000} onChange={next=>update('overview',next)} error={errors.overview} errorKey="overview"/>
                         <small className="pm-admin-hint">Use headings, bold, italic, lists and font sizes. Formatting appears as you edit. Maximum 10,000 characters.</small>
+                        {canAskAi && <AiTextEdit label="About this course" value={value.overview} maxLength={10000} disabled={busy} onApply={next=>update('overview',next)}/>}
                     </div>
-                    <AdminChoice id="course-category" label="Category" required={!optionalClassification} clearable={optionalClassification} value={value.category} options={dropdowns.course_category ?? []} onChange={next => update('category', next)} error={errors.category} errorKey="category"/>
+                    <AdminChoice id="course-category" label="Category" disabled={hold && !!locked?.category} required={!optionalClassification} clearable={optionalClassification} value={value.category} options={dropdowns.course_category ?? []} onChange={next => update('category', next)} error={errors.category} errorKey="category"/>
                     <AdminChoice id="course-type" label="Course type" required value={value.presentation.type} options={['Professional development', 'Certification preparation'].map(value => ({value, label: value}))} onChange={next => setPresentation('type', next)} error={errors['presentation.type']} errorKey={'presentation.type'}/>
-                    <AdminChoice id="course-level" label="Level" required value={value.level} options={dropdowns.course_level ?? []} onChange={next => update('level', next)} error={errors.level} errorKey="level"/>
+                    <AdminChoice id="course-level" label="Level" disabled={hold && !!locked?.level} required value={value.level} options={dropdowns.course_level ?? []} onChange={next => update('level', next)} error={errors.level} errorKey="level"/>
                     <label className="pm-admin-field"><span>Estimated study time (minutes)</span><input type="number" required min={1} max={100000} value={value.minutes} onChange={e => update('minutes', Number(e.target.value))}/>{fieldError('minutes')}</label>
-                    <AdminChoice id="course-access" label="Membership access" required={!optionalClassification} clearable={optionalClassification} value={value.access_tier} options={(dropdowns.course_access ?? []).filter(item => ['free','paid','pro'].includes(item.value))} onChange={next => update('access_tier', next as CourseInput['access_tier'])} error={errors.access_tier} errorKey="access_tier"/>
+                    <AdminChoice id="course-access" label="Membership access" required={!optionalClassification} clearable={optionalClassification} value={value.access_tier} options={(dropdowns.course_access ?? []).filter(item => ['free','paid','pro'].includes(item.value) && (!hold || !locked?.plan || PLAN_RANK[item.value] <= PLAN_RANK[locked.plan]))} onChange={next => update('access_tier', next as CourseInput['access_tier'])} error={errors.access_tier} errorKey="access_tier"/>
                     <label className="pm-admin-field"><span>Catalog order (lower appears first)</span><input type="number" min={0} max={100000} value={value.sort_order} onChange={e => update('sort_order', Number(e.target.value))}/>{fieldError('sort_order')}</label>
                     <div className="pm-course-admin-wide"><label className="pm-course-admin-publish"><input type="checkbox" checked={value.certificate_enabled} onChange={e => update('certificate_enabled', e.target.checked)}/><span><strong>Provide certificate after course completion</strong><small>Automatically issue one certificate when a member completes every lesson. Turning this off does not revoke certificates already earned.</small></span></label>{fieldError('certificate_enabled')}</div>
                     <div className="pm-course-cover-control pm-course-admin-wide">
@@ -380,7 +390,7 @@ export default function LearningCourseEditor({ course, dropdowns, bulkReview, le
                     <label className="pm-admin-field pm-course-admin-wide"><span>Additional topic tags (one per line, optional)</span><textarea rows={3} value={value.presentation.tags.join('\n')} onChange={e => setPresentation('tags', e.target.value.split('\n'))}/>{fieldError('presentation.tags')}{value.presentation.tags.map((_, i) => fieldError(`presentation.tags.${i}`))}</label>
                     {value.presentation.source_course_id && <label className="pm-admin-field pm-course-admin-wide"><span>Workbook course ID</span><input readOnly value={value.presentation.source_course_id}/></label>}
                     <label className="pm-admin-field"><span>Who it’s for (optional)</span><textarea rows={3} maxLength={10000} value={value.presentation.audience ?? ''} onChange={e=>setPresentation('audience',e.target.value)}/>{fieldError('presentation.audience')}</label>
-                    <label className="pm-admin-field"><span>Course language (optional)</span><input maxLength={50} value={languageText} onChange={e=>{setLanguageText(e.target.value);setPresentation('language',e.target.value);}} onBlur={()=>setLanguageText(courseLanguageLabel(languageText))} placeholder="e.g. English"/>{fieldError('presentation.language')}</label>
+                    <label className="pm-admin-field"><span>Course language (optional){hold && !!locked?.language && <LockedTag/>}</span><input maxLength={50} readOnly={hold && !!locked?.language} value={languageText} onChange={e=>{setLanguageText(e.target.value);setPresentation('language',e.target.value);}} onBlur={()=>setLanguageText(courseLanguageLabel(languageText))} placeholder="e.g. English"/>{fieldError('presentation.language')}</label>
                     <label className="pm-admin-field pm-course-admin-wide"><span>Reference (optional)</span><textarea rows={3} maxLength={10000} value={value.presentation.source_attribution ?? ''} onChange={e=>setPresentation('source_attribution',e.target.value)} placeholder="Source, author, edition, reference URL or license"/>{fieldError('presentation.source_attribution')}</label>
                     <label className="pm-admin-field pm-course-admin-wide"><span>Course note (optional)</span><textarea rows={3} maxLength={10000} value={value.presentation.course_note ?? ''} onChange={e=>setPresentation('course_note',e.target.value)} placeholder="Additional notes or disclaimers about the course"/>{fieldError('presentation.course_note')}</label>
                 </div>
@@ -432,13 +442,16 @@ export default function LearningCourseEditor({ course, dropdowns, bulkReview, le
                             const managerTab=lesson.uid?(tab==='Knowledge check'?'questions':tab==='Resources'?'resources':null):null;
                             const currentManager=!!lesson.uid&&contentOpen&&lessonContent?.initialLesson===lesson.uid;
                             const active=managerTab?currentManager&&lessonContent?.initialTab===managerTab:currentManager?tab==='References'&&lessonContent?.initialTab==='references':reviewTab===tab;
-                            const unavailable=!!managerTab&&(!savedLessons.get(lesson.uid!)?.section_title||(managerTab==='questions'&&!savedLessons.get(lesson.uid!)?.topic_title));
+                            const unpublished=!!lesson.uid&&!!liveUpdate?.newLessons.includes(lesson.uid);
+                            const unavailable=!!managerTab&&(unpublished||!savedLessons.get(lesson.uid!)?.section_title||(managerTab==='questions'&&!savedLessons.get(lesson.uid!)?.topic_title));
                             return <button key={tab} type="button" aria-label={tab==='Knowledge check'?'Manage lesson questions':tab==='Resources'?'Manage lesson resources':undefined} aria-pressed={active} className={active?'is-active':''} disabled={busy||contentLoading||attachmentBusy||unavailable} onClick={()=>{setReviewTab(tab);if(managerTab){openLessonContent(managerTab,lesson.uid);return;}setContentOpen(false);}}><Icon aria-hidden="true"/><span>{tab}</span></button>;
                         })}</nav>
                         {contentLoading && <p role="status" className="pm-admin-meta">Loading lesson content…</p>}
                         {contentError && <p role="alert" className="pm-admin-error">{contentError}</p>}
                         {(!course || !lesson.uid) && reviewTab==='Resources' && <p className="pm-admin-meta">Save the lesson before uploading downloadable documents.</p>}
                         {lesson.uid && !savedLessons.get(lesson.uid)?.topic_title && <p className="pm-admin-meta">Save the lesson’s curriculum assignment to manage its questions.</p>}
+                        {lesson.uid && liveUpdate?.newLessons.includes(lesson.uid) && <p className="pm-admin-meta">This lesson is not published yet. You can add questions and files to it after you publish the update.</p>}
+                        {lesson.uid && liveUpdate?.live && !liveUpdate.newLessons.includes(lesson.uid) && contentOpen && lessonContent?.initialLesson===lesson.uid && <p className="pm-admin-meta"><strong>Questions and files go live as soon as you save them.</strong> Everything else waits until you publish the update.</p>}
                     </>}
                     {(!contentOpen || bulkReview || !lesson.uid || lessonContent?.initialLesson!==lesson.uid) && <>
                     {showTab('Lesson details') && <>
@@ -451,6 +464,7 @@ export default function LearningCourseEditor({ course, dropdowns, bulkReview, le
                     </>}
                     {showTab('Reading') && <>
                     <LessonFormatField iconToolbar label="Reading content" onUploadBusyChange={setEditorUploadBusy} courseId={course?.id} value={readingEditorText(lesson)} rows={12} maxLength={408240} onChange={text=>setLesson(index,readingEditorPatch(text))} error={errors[`lessons.${index}.body`] ?? Object.entries(errors).find(([key])=>key.startsWith(`lessons.${index}.reading_sections.`))?.[1]} errorKey={`lessons.${index}.body`}/>
+                    {canAskAi && <AiTextEdit key={lesson.uid??index} label="Reading content" value={readingEditorText(lesson)} maxLength={408240} disabled={busy} onApply={text=>setLesson(index,readingEditorPatch(text))}/>}
                     <p className="pm-admin-meta">Use Heading to separate reading topics and Subheading for smaller headings. Existing question links use heading order.</p>
                     {Object.keys(errors).filter(key=>key.startsWith(`lessons.${index}.reading_sections`)).map(key=><Fragment key={key}>{fieldError(key)}</Fragment>)}
                     </>}
@@ -538,7 +552,7 @@ export default function LearningCourseEditor({ course, dropdowns, bulkReview, le
             {canPublish && !bulkReview && showCourseSection('course-publication') && <section id="course-publication" role="tabpanel" aria-labelledby="course-publication-tab" inert={!bulkReview && busy} className="pm-admin-panel pm-course-admin-section">
                 <label className="pm-course-admin-publish"><input type="checkbox" checked={value.is_published} onChange={e => update('is_published', e.target.checked)}/><span><strong>Publish this course</strong><small>Allow members to discover and enroll in this course.</small></span></label>{fieldError('is_published')}
             </section>}
-            {!bulkReview && <div className="pm-admin-panel pm-course-admin-savebar"><span role="status" className={saved || flash?.status ? "pm-admin-meta pm-course-save-success" : "pm-admin-meta"}>{busy ? 'Saving changes…' : saved || flash?.status || 'Save changes to all course sections.'}</span><div className="pm-course-admin-footer-actions"><Link className="pm-admin-button" href={applicationUrl("/admin/learning/courses")} aria-disabled={busy || contentLoading || attachmentBusy} onClick={event=>{if(busy || contentLoading || attachmentBusy) event.preventDefault();}}>Cancel</Link><button type="submit" form="course-editor-submit" className="pm-admin-button pm-admin-button-primary" disabled={busy || contentLoading || attachmentBusy}><Save size={17}/>{busy ? 'Saving…' : isEditing ? 'Save changes' : 'Create course'}</button></div>
+            {!bulkReview && <div className="pm-admin-panel pm-course-admin-savebar"><span role="status" className={saved || flash?.status ? "pm-admin-meta pm-course-save-success" : "pm-admin-meta"}>{busy ? 'Saving changes…' : saved || flash?.status || (liveUpdate ? 'Saving does not change what learners see. Publish the update when it is ready.' : 'Save changes to all course sections.')}</span><div className="pm-course-admin-footer-actions"><Link className="pm-admin-button" href={applicationUrl("/admin/learning/courses")} aria-disabled={busy || contentLoading || attachmentBusy} onClick={event=>{if(busy || contentLoading || attachmentBusy) event.preventDefault();}}>Cancel</Link><button type="submit" form="course-editor-submit" className="pm-admin-button pm-admin-button-primary" disabled={busy || contentLoading || attachmentBusy}><Save size={17}/>{busy ? 'Saving…' : isEditing ? 'Save changes' : 'Create course'}</button></div>
             </div>}
             {bulkReview && <><div role="status" className="pm-admin-meta">{saved}</div><div className="pm-import-actions"><button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={busy||attachmentBusy} onClick={()=>void reviewSave(false)}>{busy?'Saving…':'Save draft'}</button>{canPublish ? <button type="button" className="pm-admin-button pm-admin-button-primary" disabled={busy||attachmentBusy} onClick={()=>void reviewSave(true)}>Continue to final review <ArrowRight size={16}/></button> : <Link className="pm-admin-button" href={applicationUrl("/admin/learning/courses")}>Back to course library</Link>}</div></>}
             </ReviewFields>

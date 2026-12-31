@@ -12,7 +12,7 @@ final class LessonImages
     private array $created = [];
 
     /** Caller owns the course transaction; files are discarded if that transaction fails. */
-    public function apply(array $data, array $files, array $previous = []): array
+    public function apply(array $data, array $files, array $previous = [], bool $keep = false): array
     {
         $existing = array_column($previous, null, 'uid');
         $oldPaths = array_filter(array_column($previous, 'image_path'));
@@ -39,7 +39,8 @@ final class LessonImages
         }
         unset($lesson);
         $removed = array_values(array_diff($oldPaths, array_filter(array_column($data['lessons'], 'image_path'))));
-        if ($removed) DB::afterCommit(static function () use ($removed): void {
+        // Published versions stay in the course history, so their pictures stay too.
+        if ($removed && ! $keep) DB::afterCommit(static function () use ($removed): void {
             try { Storage::disk('local')->delete($removed); } catch (\Throwable $exception) { report($exception); }
         });
         return $data;

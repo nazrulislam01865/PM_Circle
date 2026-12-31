@@ -14,6 +14,14 @@ final class SignupMasterData
         'signup_certification' => 'Signup certifications',
     ];
 
+    /** Professions offered at sign-up. The form adds its own "Other" choice with a text field. @return list<string> */
+    public static function professions(): array
+    {
+        return MasterDataOption::query()->where('category', 'signup_role')->where('is_active', true)
+            ->orderBy('sort_order')->orderBy('id')->pluck('label')
+            ->reject(fn (string $label): bool => mb_strtolower(trim($label)) === 'other')->unique()->values()->all();
+    }
+
     /** @return array<string, array<int, array{value: string, label: string}>> */
     public static function options(): array
     {

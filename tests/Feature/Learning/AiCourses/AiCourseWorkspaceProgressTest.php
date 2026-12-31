@@ -51,8 +51,10 @@ final class AiCourseWorkspaceProgressTest extends TestCase
         $this->get($path.'/5')->assertInertia(fn (Assert $page) => $page->where('step', 5)->where('draft.progress.maxStep', 5));
         $this->get($path.'/2')->assertOk();
         $this->put($path."/lessons/{$lesson->id}/content", $this->contentPayload(['q' => 'Updated quiz question']))->assertSessionHasNoErrors();
-        $this->get($path.'/5')->assertRedirect($path.'/3');
-        $this->assertSame('lessons', $draft->refresh()->stage);
+        // The structure test runs again on save, so the author stays where the lesson is edited. Approval is still removed.
+        $this->get($path.'/5')->assertRedirect($path.'/4');
+        $this->assertSame(['in_review', null], [$draft->refresh()->stage, $draft->approved_by]);
+        $this->assertNull($lesson->refresh()->reviewed_at);
     }
 
     public function test_incomplete_brief_and_outline_block_misordered_generation_without_a_provider_call(): void

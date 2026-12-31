@@ -4,6 +4,7 @@ namespace App\Services\Learning;
 
 use App\Domain\Billing\Queries\MemberFeatureAccess;
 use App\Domain\Billing\Queries\ModuleAccess;
+use App\Domain\Learning\Versions\LearnerRecords;
 use App\Models\LearningCourse;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -30,13 +31,20 @@ final class CourseReadingLibrary
         $courses = LearningCourse::query()->whereIn('id', collect($rows->items())->pluck('course_id')->unique())->get(['id','title','slug','lessons'])->keyBy('id');
         $lessons = $courses->map(fn ($course) => collect(app(CourseLessonProgress::class)->lessons($course))
             ->mapWithKeys(fn ($lesson, $index) => [$lesson['key'] => ['position'=>$index + 1, 'data'=>$lesson]]));
-        $items = collect($rows->items())->map(function ($r) use ($courses, $lessons) {
+        $archive = app(LearnerRecords::class);
+        $archived = $courses->map(fn ($course) => LearnerRecords::archived($course->id, collect($rows->items())->where('course_id', $course->id)->pluck('lesson_key')->unique()->reject(fn ($key) => $lessons[$course->id]->has($key))->values()->all()));
+        $earlier = [];
+        $items = collect($rows->items())->map(function ($r) use ($courses, $lessons, $archive, $archived, &$earlier) {
             $course = $courses->get($r->course_id);
             if (! $course) return null;
             $matched = $lessons[$r->course_id]->get($r->lesson_key);
-            $cue = $r->kind === 'cue' && $matched ? collect(app(LessonInteractions::class)->cards($matched['data']))->firstWhere('key', $r->card_key) : null;
+            $old = $matched ? null : ($archived[$r->course_id][$r->lesson_key] ?? null);
+            // A saved card that is no longer in the lesson keeps its question and answer from the earlier text.
+            $source = $matched['data'] ?? ($old && $r->kind === 'cue' ? $earlier[$r->course_id.$r->lesson_key] ??= $archive->earlierLesson((int) $r->course_id, $r->lesson_key) : null);
+            $cue = $r->kind === 'cue' && $source ? collect(app(LessonInteractions::class)->cards($source))->firstWhere('key', $r->card_key) : null;
             if ($r->kind === 'cue' && ! $cue) return null;
-            return ['id'=>(int)$r->id,'source'=>$r->source,'course'=>$course->title,'slug'=>$course->slug,'lesson'=>$matched['data']['title'] ?? 'Previous lesson version',
+            return ['id'=>(int)$r->id,'source'=>$r->source,'course'=>$course->title,'slug'=>$course->slug,'lesson'=>$matched['data']['title'] ?? $old['title'] ?? 'Previous lesson version',
+                'earlierHref'=>$old && $r->kind !== 'cue' ? route('learning.courses.earlier', ['course'=>$course->slug, 'key'=>$r->lesson_key], false) : null, 'isEarlier'=>! $matched,
                 'position'=>$matched['position'] ?? null,'kind'=>$r->kind,'quote'=>$cue['question'] ?? $r->quote,'body'=>$cue['answer'] ?? $r->body,
                 'lessonKey'=>$matched['data']['key'] ?? null,'cardKey'=>$cue['key'] ?? null];
         })->filter()->values()->all();

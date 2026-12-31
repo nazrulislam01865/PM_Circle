@@ -2,7 +2,9 @@
 
 namespace App\Domain\Learning\AiCourses;
 
+use App\Domain\Learning\Versions\CourseRewriteCheck;
 use App\Models\AiCourseDraft;
+use App\Models\LearningCourse;
 use App\Models\AiCourseLesson;
 use App\Models\AiCourseSettings;
 use App\Models\User;
@@ -80,8 +82,9 @@ final class CourseBriefService
      * @param  array<string, mixed>  $values  validated brief fields: title, topic, tier, level, audience, blurb and optionally tags
      * @return string|null a warning when the edit removed review progress
      */
-    public function update(AiCourseDraft $draft, array $values): ?string
+    public function update(AiCourseDraft $draft, array $values, ?User $user = null): ?string
     {
+        $values = self::hold($draft, $values, $user);
         $tags = array_key_exists('tags', $values) ? CourseDetails::tags($values['tags']) : null;
         unset($values['tags']);
         $values = array_map(fn ($value): string => trim((string) $value), $values);
@@ -91,6 +94,26 @@ final class CourseBriefService
         }
 
         return $this->saveChanges($draft, $changed);
+    }
+
+    /**
+     * Once people have joined the live course, its name, level and access plan stay, for everyone but a super admin.
+     *
+     * @param  array<string, mixed>  $values  draft columns
+     * @return array<string, mixed>
+     */
+    public static function hold(AiCourseDraft $draft, array $values, ?User $user): array
+    {
+        $course = $draft->learning_course_id ? LearningCourse::query()->find($draft->learning_course_id) : null;
+        $locked = $course ? CourseRewriteCheck::locked($course, $user) : null;
+        if ($locked === null || $locked['canChange']) return $values;
+        if (array_key_exists('title', $values)) $values['title'] = $locked['title'];
+        $level = array_search($locked['level'], AiCourseOptions::LEVEL_MAP, true);
+        if (array_key_exists('level', $values) && $level !== false) $values['level'] = $level;
+        $tier = array_search($locked['plan'], AiCourseOptions::TIER_ACCESS, true);
+        if (array_key_exists('tier', $values) && $tier !== false && CourseRewriteCheck::stricter(AiCourseOptions::TIER_ACCESS[$values['tier']] ?? null, $locked['plan'])) $values['tier'] = $tier;
+
+        return $values;
     }
 
     /**
@@ -122,7 +145,7 @@ final class CourseBriefService
         $draft->forceFill($changed)->save();
         $stage = $draft->lessons()->whereNotNull('content')->exists() ? 'lessons' : (array_keys($changed) === ['brief'] && $draft->lessons()->exists() ? 'outline' : 'draft');
 
-        return CourseStage::move($draft, $stage);
+        return CourseStage::edited($draft, $stage);
     }
 
     public static function complete(AiCourseDraft $draft): bool

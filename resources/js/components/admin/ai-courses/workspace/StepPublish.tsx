@@ -1,7 +1,8 @@
 import { router } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import { AcsConfirmDialog } from '../AcsConfirmDialog';
-import { AcsSelect } from '../AcsField';
+import { limitsMet, TellLearners, UpdateLimits, useUpdateAnswers } from '@/components/admin/course-updates/PublishUpdate';
+import { AcsCheck, AcsSelect } from '../AcsField';
 import { AcsReleaseList } from '../AcsCourseRows';
 import {
     AcsActions,
@@ -45,8 +46,15 @@ export function StepPublish({
         { value: '', label: 'Choose a category' },
         ...formOptions.topics,
     ];
+    // From the second version on, publishing is an update of a course that may already have learners.
+    const update = draft.update ?? null;
+    const form = useUpdateAnswers(update);
+    const [refused, setRefused] = useState('');
+    const [library, setLibrary] = useState<'keep' | 'replace' | ''>('');
+    const conflicts = update?.libraryConflicts ?? [];
+    const categoryLocked = !!update?.limits.applies;
     const canChooseCategory =
-        permissions.canPublish && draft.stage === 'approved';
+        permissions.canPublish && draft.stage === 'approved' && !categoryLocked;
     const [discarding, setDiscarding] = useState(false);
     const options = {
         preserveScroll: true,
@@ -61,7 +69,6 @@ export function StepPublish({
     const publishBlocked =
         !permissions.canPublish || full || busy || category === '' || coverBlocked;
 
-    const open = ['draft', 'outline', 'lessons', 'in_review'].includes(draft.stage);
     const published = draft.stage === 'published';
     const approved = draft.stage === 'approved' || published;
     const cover = draft.cover;
@@ -72,18 +79,22 @@ export function StepPublish({
     const waitingFor = !approved ? 'Approve the course first (step 1).'
         : !coverStepDone ? 'Add the course cover first (step 2).'
         : category === '' ? 'Choose a category first (step 3).'
+        : conflicts.length > 0 && library === '' ? 'Choose which text to use first (step 4).'
         : null;
     const reopen = () => router.post(acsUrl.reopen(draft.id), {}, options);
     const publish = () =>
-        router.post(acsUrl.publish(draft.id), { category }, {
+        router.post(acsUrl.publish(draft.id), { category, ...(update ? form.answers : {}), ...(library ? { library } : {}) }, {
             ...options,
-            onBefore: () => setPublishError(''),
-            onError: (errors) => setPublishError(String(errors.publish || errors.category || Object.values(errors)[0] || 'Could not publish the course.')),
+            onBefore: () => { setPublishError(''); setRefused(''); },
+            onError: (errors) => {
+                setRefused(String(errors.limits ?? ''));
+                if (!errors.limits) setPublishError(String(errors.publish || errors.category || errors.library || Object.values(errors)[0] || 'Could not publish the course.'));
+            },
         });
 
     return (
         <>
-            <AcsCard title={published ? 'Your course is live' : 'Publish your course'}>
+            <AcsCard title={published ? 'Your course is live' : update ? `Publish version ${update.nextVersion}` : 'Publish your course'}>
                 {published ? (
                     <>
                         {latest && (
@@ -134,17 +145,11 @@ export function StepPublish({
                                 )}
                                 {!coverStepDone && !coverPending(cover) && (
                                     <AcsActions>
-                                        {open ? (
-                                            draft.progress.maxStep >= 3 && (
-                                                <AcsLink href={acsPaths.workspace(draft.id, 3)} variant="primary">
-                                                    Make the cover in Generate &amp; Test
-                                                </AcsLink>
-                                            )
-                                        ) : canReopen ? (
-                                            <AcsButton variant="primary" disabled={busy} onClick={reopen}>
-                                                Reopen to make a new cover
-                                            </AcsButton>
-                                        ) : null}
+                                        {draft.progress.maxStep >= 3 && (
+                                            <AcsLink href={acsPaths.workspace(draft.id, 3)} variant="primary">
+                                                Make the cover in Generate &amp; Test
+                                            </AcsLink>
+                                        )}
                                     </AcsActions>
                                 )}
                             </PublishStep>
@@ -170,11 +175,31 @@ export function StepPublish({
                                         </p>
                                     </div>
                                 ) : (
-                                    <p>{categoryLabel ?? 'You choose this after the course is approved.'}</p>
+                                    <p>{categoryLocked ? <>{categoryLabel}. People have joined this course, so its category stays the same.</> : categoryLabel ?? 'You choose this after the course is approved.'}</p>
                                 )}
                             </PublishStep>
-                            <PublishStep number={4} title="Publish" done={false}>
-                                <p>Learners can then find the course in the catalogue.</p>
+                            {update && (
+                                <PublishStep number={4} title="Tell learners what’s new" done={false}>
+                                    {conflicts.length > 0 && (
+                                        <div className="pm-acs-form pm-acs-stack" role="radiogroup" aria-label="Which text to use">
+                                            <p><b>Changed here and in the Course library: </b>{conflicts.join(', ')}. Which one should learners see?</p>
+                                            <AcsCheck type="radio" name="library" checked={library === 'keep'} onChange={() => setLibrary('keep')}>Keep the Course library text</AcsCheck>
+                                            <AcsCheck type="radio" name="library" checked={library === 'replace'} onChange={() => setLibrary('replace')}>Use the text from here</AcsCheck>
+                                        </div>
+                                    )}
+                                    {update.libraryKept.length > 0 && <p className="pm-acs-small">Edits made in the Course library stay: {update.libraryKept.join(', ')}.</p>}
+                                    {update.libraryPending && (
+                                        <AcsState tone="warning">The Course library also has unpublished changes for this course. <AcsLink href={update.libraryHref}>Open them</AcsLink></AcsState>
+                                    )}
+                                    <TellLearners update={update} learners={update.learners} form={form} disabled={busy} />
+                                </PublishStep>
+                            )}
+                            <PublishStep number={update ? 5 : 4} title="Publish" done={false}>
+                                <p>{update ? 'Learners see the update right away. Lessons they finished, notes, highlights and certificates are kept.' : 'Learners can then find the course in the catalogue.'}</p>
+                                {update && (
+                                    <UpdateLimits update={update} refused={refused} form={form} busy={busy}
+                                        onCopy={permissions.canCreate ? () => router.post(acsUrl.saveAsNew(draft.id), {}, options) : undefined} />
+                                )}
                                 {publishError && (
                                     <AcsState tone="warning" role="alert">{publishError}</AcsState>
                                 )}
@@ -189,8 +214,8 @@ export function StepPublish({
                                 )}
                                 {full && <AcsState tone="warning">Release history is full for this course.</AcsState>}
                                 <AcsActions>
-                                    <AcsButton variant="primary" disabled={publishBlocked || waitingFor !== null} onClick={publish}>
-                                        {busy ? 'Please wait…' : 'Publish to catalogue'}
+                                    <AcsButton variant="primary" disabled={publishBlocked || waitingFor !== null || (update !== null && !limitsMet(update, form.answers))} onClick={publish}>
+                                        {busy ? (update ? 'Checking and publishing…' : 'Please wait…') : update ? `Publish version ${update.nextVersion}` : 'Publish to catalogue'}
                                     </AcsButton>
                                 </AcsActions>
                                 {waitingFor && <p className="pm-acs-small">{waitingFor}</p>}
@@ -201,13 +226,15 @@ export function StepPublish({
                 {(canReopen || (permissions.isAdminView && permissions.canEdit)) && (
                     <div className="pm-acs-publish-other">
                         <p className="pm-acs-small">
-                            {published ? 'Need to change something? Reopen it, edit, approve and publish again. Learners keep seeing this version until then.' : 'Other actions'}
+                            {published ? 'Need to change something? Edit it, approve the change and publish an update. Learners keep seeing this version until then.' : 'Other actions'}
                         </p>
                         <AcsActions>
-                            {['in_review', 'approved', 'published'].includes(draft.stage) && canReopen && (
+                            {published && permissions.canEdit && <AcsLink href={acsPaths.workspace(draft.id, 4)} variant="outline">Edit course</AcsLink>}
+                            {['in_review', 'approved'].includes(draft.stage) && canReopen && (
                                 <AcsButton disabled={busy} onClick={reopen}>Reopen draft</AcsButton>
                             )}
-                            {permissions.isAdminView && permissions.canEdit && (
+                            {/* A live course has Discard changes at the top; its draft is needed for the next update. */}
+                            {!draft.update?.live && permissions.isAdminView && permissions.canEdit && (
                                 <AcsButton disabled={busy} onClick={() => setDiscarding(true)}>Discard draft</AcsButton>
                             )}
                         </AcsActions>

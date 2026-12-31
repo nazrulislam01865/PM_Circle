@@ -2,6 +2,7 @@ import { AcsPage } from '@/components/admin/ai-courses/AcsPage';
 import {
     AcsActionsBar,
     AcsStepBar,
+    AcsUsageBar,
     AcsWorkspaceHeader,
 } from '@/components/admin/ai-courses/AcsWorkspaceChrome';
 import { acsPaths } from '@/components/admin/ai-courses/routes';
@@ -13,6 +14,7 @@ import { StepBrief } from '@/components/admin/ai-courses/workspace/StepBrief';
 import { StepGenerate } from '@/components/admin/ai-courses/workspace/StepGenerate';
 import { StepPlan } from '@/components/admin/ai-courses/workspace/StepPlan';
 import { StepPublish } from '@/components/admin/ai-courses/workspace/StepPublish';
+import { UpdateBanner } from '@/components/admin/ai-courses/workspace/UpdateBanner';
 import { StepReview } from '@/components/admin/ai-courses/workspace/StepReview';
 import type { WorkspaceStepProps } from '@/components/admin/ai-courses/workspace/types';
 import { applicationUrl } from '@/lib/application-url';
@@ -30,10 +32,14 @@ const panels = [
 
 /** Copy for the approval-reset warning shown before an edit (an approved prototype fix). */
 function resetWarning(draft: AcsDraft): string | null {
-    if (draft.stage === 'in_review' || draft.stage === 'approved')
-        return `This course is ${draft.stageLabel.toLowerCase()}. Saving changes returns it to Lessons, so it needs review and approval again.`;
     if (draft.stage === 'published')
-        return 'This course is published. Saving changes returns the draft to Lessons; the published version stays unchanged until you publish again.';
+        return 'Learners keep seeing the published version until you publish this update. Only what you change needs approval again.';
+    if (draft.stage === 'approved')
+        return 'This course is approved. After a change, check that part and approve the course again.';
+    if (draft.stage === 'in_review')
+        return draft.update
+            ? 'Learners keep seeing the published version until you publish this update.'
+            : 'This course is in review. Saving changes returns it to Lessons, so it needs review and approval again.';
     return null;
 }
 
@@ -78,6 +84,13 @@ export default function Workspace({
         previewedCover,
     };
     const Panel = panels[step - 1] ?? StepBrief;
+    // The cover is made from the lesson plan, so it is offered below it, once the plan is ready. Review shows it as one of its steps.
+    const coverPanel = draft.cover && step >= 2 && step !== 5 && draft.progress.maxStep >= 3 && (
+        <CourseCoverPanel cover={draft.cover} title={draft.title} live={!!draft.update?.live}
+            draftId={draft.id}
+            planBlocker={draft.progress.maxStep >= 3 ? null : draft.progress.reason ?? 'Finish the lesson plan first.'}
+            onPreview={setPreviewedCover} key={draft.id} />
+    );
 
     return (
         <AcsPage
@@ -89,16 +102,12 @@ export default function Workspace({
                 tier={draft.tier}
                 stage={draft.stageLabel}
             />
+            <UpdateBanner draft={draft} step={step} permissions={permissions} />
+            <AcsUsageBar usage={draft.aiUsage} />
             <AcsStepBar step={step} progress={draft.progress} onSelect={select} />
-            <Panel {...props} />
+            <Panel {...props} coverPanel={step === 4 ? coverPanel : undefined} />
             {step >= 2 && step !== 5 && <CourseSourcesPanel sources={draft.sources} drafted={draft.lessons.some((lesson) => lesson.content !== null)} />}
-            {/* The cover is made from the lesson plan, so it is offered below it, once the plan is ready. */}
-            {draft.cover && step >= 2 && step !== 5 && draft.progress.maxStep >= 3 && (
-                <CourseCoverPanel cover={draft.cover} title={draft.title} stage={draft.stage}
-                    draftId={draft.id} step={step} canReopen={permissions.canEdit && (permissions.canReview || permissions.isAdminView)}
-                    planBlocker={draft.progress.maxStep >= 3 ? null : draft.progress.reason ?? 'Finish the lesson plan first.'}
-                    onPreview={setPreviewedCover} key={draft.id} />
-            )}
+            {step !== 4 && coverPanel}
             <AcsActionsBar step={step} progress={draft.progress} onSelect={select}>{step === 5 ? '' : undefined}</AcsActionsBar>
         </AcsPage>
     );

@@ -10,6 +10,7 @@ use Tests\TestCase;
 
 final class LearningCourseManagementTest extends TestCase
 {
+    use \Tests\Concerns\PublishesCourseUpdates;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -102,7 +103,11 @@ final class LearningCourseManagementTest extends TestCase
         ]);
         $this->put('/pmwayadmin/learning/courses/'.$course->id, $this->payload([
             'title' => 'Renamed Agile & Scrum Curriculum',
-        ]))->assertRedirect();
+        ]))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame($course->title, $course->fresh()->title);
+        // The payload replaces every lesson, so it goes over the limits; a super admin can still publish it with a reason.
+        $this->publishCourseUpdate($course)->assertSessionHasErrors('limits');
+        $this->publishCourseUpdate($course, ['override_reason' => 'Agreed with every learner.'])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('learning_courses', [
             'id' => $course->id, 'slug' => 'agile-scrum-fundamentals',
             'title' => 'Renamed Agile & Scrum Curriculum',

@@ -17,8 +17,8 @@ final class SignupPersonalDetailsTest extends TestCase
         $this->withoutVite();
         $user = User::factory()->create(['onboarding_step' => 1]);
         $this->actingAs($user);
-        $this->postJson('/join/step/2', ['first_name' => 'Test', 'last_name' => 'Member'])
-            ->assertUnprocessable()->assertJsonValidationErrors(['gender', 'date_of_birth']);
+        $this->postJson('/join/step/2', ['first_name' => 'Test', 'last_name' => 'Member', 'company' => '  '])
+            ->assertUnprocessable()->assertJsonValidationErrors(['gender', 'date_of_birth', 'company', 'profession']);
         $this->postJson('/join/step/2', ['first_name' => 'Test', 'last_name' => 'Member', 'gender' => 'Other', 'date_of_birth' => now()->addDay()->toDateString()])
             ->assertUnprocessable()->assertJsonValidationErrors(['gender', 'date_of_birth']);
         $this->assertEquals(1, $user->fresh()->onboarding_step);
@@ -32,11 +32,13 @@ final class SignupPersonalDetailsTest extends TestCase
         $user->certifications()->create(['name' => 'PMP', 'credential_number' => 'TEST-123']);
         $this->actingAs($user)->post('/join/step/2', [
             'first_name' => 'Test', 'last_name' => 'Member', 'gender' => 'Female', 'date_of_birth' => '1995-05-14',
+            'company' => ' Example Builders ', 'profession' => 'Program Manager',
         ])->assertRedirect(route('join.plan'));
         $user->refresh();
         $this->assertSame('Female', $user->account_preferences['signup_personal']['gender']);
         $this->assertSame('1995-05-14', $user->account_preferences['signup_personal']['date_of_birth']);
-        $this->assertSame('Project Manager', $user->profile->role);
+        $this->assertSame('Program Manager', $user->profile->role);
+        $this->assertSame('Example Builders', $user->profile->editor_details['current_organization']);
         $this->assertEquals(5, $user->profile->years_experience);
         $this->assertTrue($user->certifications()->where('name', 'PMP')->exists());
     }
@@ -48,7 +50,7 @@ final class SignupPersonalDetailsTest extends TestCase
         $path = 'quarantine/resumes/existing.pdf';
         Storage::disk('local')->put($path, 'existing');
         $user->profile()->updateOrCreate(['user_id' => $user->id], ['resume_path' => $path]);
-        $data = ['first_name' => 'Test', 'last_name' => 'Member', 'gender' => 'Male', 'date_of_birth' => '1995-05-14'];
+        $data = ['first_name' => 'Test', 'last_name' => 'Member', 'gender' => 'Male', 'date_of_birth' => '1995-05-14', 'company' => 'Example Builders', 'profession' => 'Project Manager'];
         $this->actingAs($user)->from('/join/step/2')->post('/join/step/2', $data + [
             'resume' => UploadedFile::fake()->create('new.pdf', 20, 'application/pdf'),
         ])->assertSessionHasErrors('resume');

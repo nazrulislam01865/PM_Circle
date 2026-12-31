@@ -18,7 +18,7 @@ test('note editor reuses the shared dialog, retains the quote and only closes af
     assert.ok(dialogClasses.includes('pm-lesson-reading-note-dialog'));
     assert.match(reading, /<DialogTitle>Reading note<\/DialogTitle>/);
     assert.match(reading, /\{selection\?\.quote\}/);
-    assert.match(reading, /onAnnotation\(\{kind,\.\.\.selection,body:kind==='note'\?note.trim\(\):null\},dismiss\)/);
+    assert.match(reading, /onAnnotation\?\.\(\{kind,\.\.\.selection,body:kind==='note'\?note.trim\(\):null\},dismiss\)/);
     assert.match(reading, /attempted&&error&&<p id="reading-note-error" role="alert"/);
     assert.match(css, /\.pm-lesson-reading-note-quote\s*\{[^}]*background: var\(--pm-guide-amber-bg\)/s);
 });

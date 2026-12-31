@@ -147,10 +147,10 @@ final class GoogleMemberAuthTest extends TestCase
         $this->assertStringNotContainsString('private-picture', serialize(session()->all()));
         $this->assertGuest();
         $this->postJson(route('join.profile.save'), ['first_name' => 'Aisha Noor', 'last_name' => 'Islam'])
-            ->assertUnprocessable()->assertJsonValidationErrors(['gender', 'date_of_birth', 'legal_acceptance']);
+            ->assertUnprocessable()->assertJsonValidationErrors(['gender', 'date_of_birth', 'company', 'profession', 'legal_acceptance']);
         $legal = LegalPages::acceptance();
         $this->post(route('join.profile.save'), ['first_name' => 'Aisha', 'last_name' => 'Rahman', 'gender' => 'Female',
-            'date_of_birth' => '1995-01-01', 'legal_acceptance' => true, 'terms_version' => $legal['terms'], 'privacy_version' => $legal['privacy']])
+            'date_of_birth' => '1995-01-01', 'company' => 'Example Builders', 'profession' => 'Project Manager', 'legal_acceptance' => true, 'terms_version' => $legal['terms'], 'privacy_version' => $legal['privacy']])
             ->assertRedirect(route('join.plan'))->assertSessionMissing(Google::SIGNUP);
         $member = User::whereEmail('test-google@gmail.com')->sole();
         $this->assertSame('Aisha Rahman', $member->name);
@@ -211,7 +211,7 @@ final class GoogleMemberAuthTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors(['legal_acceptance']);
         $legal = LegalPages::acceptance();
         $this->post(route('join.profile.save'), ['first_name' => 'Aisha', 'last_name' => 'Islam', 'gender' => 'Male',
-            'date_of_birth' => '1995-01-01', 'legal_acceptance' => true, 'terms_version' => $legal['terms'], 'privacy_version' => $legal['privacy']])
+            'date_of_birth' => '1995-01-01', 'company' => 'Example Builders', 'profession' => 'Project Manager', 'legal_acceptance' => true, 'terms_version' => $legal['terms'], 'privacy_version' => $legal['privacy']])
             ->assertRedirect(route('join.plan'))->assertSessionMissing(Google::SIGNUP);
         $member = User::whereEmail('test-google@gmail.com')->sole();
         $this->assertSame('Male', $member->account_preferences['signup_personal']['gender']);
@@ -362,7 +362,7 @@ final class GoogleMemberAuthTest extends TestCase
         $this->postJson(route('join.profile.save'), [])->assertUnprocessable()->assertJsonValidationErrors(['first_name', 'last_name', 'legal_acceptance']);
         $legal = LegalPages::acceptance();
         $this->post(route('join.profile.save'), ['first_name' => 'Google', 'last_name' => 'Member', 'gender' => 'Female',
-            'date_of_birth' => '1995-01-01', 'legal_acceptance' => true, 'terms_version' => $legal['terms'], 'privacy_version' => $legal['privacy']])
+            'date_of_birth' => '1995-01-01', 'company' => 'Example Builders', 'profession' => 'Project Manager', 'legal_acceptance' => true, 'terms_version' => $legal['terms'], 'privacy_version' => $legal['privacy']])
             ->assertRedirect(route('join.plan'))->assertSessionMissing(Google::SIGNUP);
         $member = User::whereEmail('test-google@gmail.com')->sole();
         $this->assertAuthenticatedAs($member);

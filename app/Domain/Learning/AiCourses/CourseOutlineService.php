@@ -23,7 +23,7 @@ final class CourseOutlineService
         }
         $this->briefs->addLesson($draft, ['seed' => 'manual']);
 
-        return CourseStage::move($draft, CourseStage::fromLessons($draft));
+        return CourseStage::edited($draft, CourseStage::fromLessons($draft));
     }
 
     /** @param  array<string, mixed>  $values  validated outline fields: title, module, outcome, minutes */
@@ -36,7 +36,7 @@ final class CourseOutlineService
         }
         $lesson->forceFill([...$values, 'reviewed_at' => null, 'reviewed_by' => null])->save();
 
-        return CourseStage::move($draft, $draft->lessons()->whereNotNull('content')->exists() ? 'lessons' : 'outline');
+        return CourseStage::edited($draft, $draft->lessons()->whereNotNull('content')->exists() ? 'lessons' : 'outline');
     }
 
     public function move(AiCourseDraft $draft, AiCourseLesson $lesson, string $direction): ?string
@@ -55,7 +55,7 @@ final class CourseOutlineService
                 AiCourseLesson::query()->whereKey($id)->update(['position' => $position + 1]);
             }
 
-            return CourseStage::move($draft, $draft->lessons()->whereNotNull('content')->exists() ? 'lessons' : 'outline');
+            return CourseStage::edited($draft, $draft->lessons()->whereNotNull('content')->exists() ? 'lessons' : 'outline');
         }, 3);
     }
 
@@ -70,7 +70,7 @@ final class CourseOutlineService
                 }
             }
 
-            return CourseStage::move($draft, CourseStage::fromLessons($draft));
+            return CourseStage::edited($draft, CourseStage::fromLessons($draft));
         }, 3);
     }
 }

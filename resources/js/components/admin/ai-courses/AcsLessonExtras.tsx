@@ -4,7 +4,7 @@ import {
     toggleLetter,
 } from '@/components/learning/questionAnswerTypes';
 import type { AcsOption } from '@/types/ai-courses';
-import {
+import { AcsRichText,
     AcsCheck,
     AcsFields,
     AcsFieldset,
@@ -107,7 +107,7 @@ export function AcsKnowledgeCheckFields({
             <AcsFieldError message={at('question_type')} />
             {value.kind === 'scenario' && (
                 <>
-                    <AcsTextarea
+                    <AcsRichText
                         label="Scenario"
                         name={`${id}scenario`}
                         maxLength={10000}
@@ -120,7 +120,7 @@ export function AcsKnowledgeCheckFields({
                     <AcsFieldError message={at('scenario_text')} />
                 </>
             )}
-            <AcsTextarea
+            <AcsRichText
                 label="Question"
                 name={`${id}prompt`}
                 maxLength={10000}
@@ -238,7 +238,7 @@ export function AcsKnowledgeCheckFields({
                 />
             )}
             <AcsFieldError message={at('correct_option')} />
-            <AcsTextarea
+            <AcsRichText
                 label="Explanation"
                 name={`${id}explanation`}
                 maxLength={10000}

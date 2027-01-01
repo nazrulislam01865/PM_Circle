@@ -7,7 +7,7 @@ import type {
     AcsLesson,
     AcsQuestionAnswer,
 } from '@/types/ai-courses';
-import {
+import { AcsRichText,
     AcsFields,
     AcsFieldset,
     AcsForm,
@@ -272,21 +272,21 @@ export function AcsLessonEditor({
                     value={form.data.takeaways}
                     onChange={set('takeaways')}
                 />
-                <AcsTextarea
+                <AcsRichText
                     label="Worked example (optional)"
                     name="example"
                     maxLength={2600}
                     value={form.data.example}
                     onChange={set('example')}
                 />
-                <AcsTextarea
+                <AcsRichText
                     label="When to apply (optional)"
                     name="whenToApply"
                     maxLength={1600}
                     value={form.data.when_to_apply}
                     onChange={set('when_to_apply')}
                 />
-                <AcsTextarea
+                <AcsRichText
                     label="Practice prompt"
                     name="prompt"
                     maxLength={1600}
@@ -358,7 +358,7 @@ export function AcsLessonEditor({
                         ))}
                     </select>
                 </label>
-                <AcsTextarea
+                <AcsRichText
                     label="Answer explanation"
                     name="why"
                     maxLength={900}
@@ -432,7 +432,7 @@ export function AcsLessonEditor({
                     onChange={(rows) => form.setData('glossary', rows)}
                 />
                 <AcsFieldset legend="Practice scenario">
-                    <AcsTextarea
+                    <AcsRichText
                         label="Scenario question"
                         name="scenarioQuestion"
                         maxLength={2000}
@@ -440,7 +440,7 @@ export function AcsLessonEditor({
                         onChange={set('scenario_question')}
                     />
                     <AcsFieldError message={fieldError('scenario.question')} />
-                    <AcsTextarea
+                    <AcsRichText
                         label="Model answer"
                         name="scenarioAnswer"
                         maxLength={4000}

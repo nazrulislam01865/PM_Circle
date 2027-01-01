@@ -28,7 +28,7 @@ test('lesson views reuse one scoped manager and hide it without another request'
 test('attachment lists show prompts or titles first and import is collapsed initially', () => {
     assert.match(manager, /\[importOpen, setImportOpen\] = useState\(false\)/);
     assert.match(manager, /hidden=\{!importOpen\}/);
-    assert.match(manager, /<h3>\{question.prompt\}<\/h3>/);
+    assert.match(manager, /<h3><Formatted text=\{question.prompt\}\/><\/h3>/);
     assert.match(manager, /<FileText size=\{18\}\/>\{resource.title\}/);
     assert.match(manager, /!selectedLesson && <AdminChoice id="question-filter-section"/);
     assert.match(css, /\.pm-course-attachment-row \{ display: flex;[^}]*flex-wrap: wrap/);

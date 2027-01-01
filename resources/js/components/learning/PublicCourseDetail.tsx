@@ -1,3 +1,5 @@
+import { plainFormattedText } from '@/components/learning/readingFormattingRanges';
+import { Formatted } from '@/components/learning/Formatted';
 import { CourseTierBadge } from '@/components/pm/PlanBadge';
 import { tr } from '@/lib/i18n';
 import { SocialShareDialog } from '@/components/pm/SocialShareDialog';
@@ -69,7 +71,7 @@ export function PublicCourseDetail(props: Props) {
                         <h2 id="course-curriculum-title">Course curriculum</h2>
                         <p className="pm-course-public-meta">{course.lessons.length} lessons · {duration} · {sections.length} {sections.length === 1 ? 'module' : 'modules'}</p>
                         <div className="pm-course-public-modules">{sections.map((section, index) => <details key={`${index}-${section.title}`}>
-                            <summary>Module {index + 1} · {section.title}</summary>{section.summary && <p className="pm-course-public-meta">{section.summary}</p>}
+                            <summary>Module {index + 1} · {section.title}</summary>{section.summary && <div className="pm-course-public-meta"><Formatted text={section.summary}/></div>}
                             <ul>{section.topics.map((topic, topicIndex) => <li key={`${topicIndex}-${topic}`}>{topic}</li>)}</ul>
                         </details>)}</div>
                         {canRead && <section className="pm-course-public-study" aria-label="Enrolled course study notes"><h3>Your study notes</h3>{course.lessons.map((lesson, index) => <article key={`${index}-${lesson.title}`}><h4>{lesson.title}</h4>{lesson.reading_formatted && lesson.body ? <LessonFormattedText text={lesson.body}/> : <p>{lesson.body}</p>}</article>)}</section>}
@@ -77,7 +79,7 @@ export function PublicCourseDetail(props: Props) {
 
                     <section className="pm-course-public-section" id="course-audience" aria-labelledby="course-audience-title">
                         <h2 id="course-audience-title">Who it’s for</h2>
-                        <p>{course.presentation?.audience || "People looking to build practical skills in this area. Bring a real or sample project to use in the exercises."}</p>{course.presentation?.language && <p className="pm-course-public-meta">Language: {courseLanguageLabel(course.presentation.language)}</p>}{course.presentation?.source_attribution && <div className="pm-course-public-meta"><LinkedReferences text={course.presentation.source_attribution}/></div>}
+                        <div><Formatted text={course.presentation?.audience || "People looking to build practical skills in this area. Bring a real or sample project to use in the exercises."}/></div>{course.presentation?.language && <p className="pm-course-public-meta">Language: {courseLanguageLabel(course.presentation.language)}</p>}{course.presentation?.source_attribution && <div className="pm-course-public-meta">{plainFormattedText(course.presentation.source_attribution) === course.presentation.source_attribution ? <LinkedReferences text={course.presentation.source_attribution}/> : <Formatted text={course.presentation.source_attribution}/>}</div>}
                     </section>
 
                     {isMember && <div className="pm-course-public-member-tools">

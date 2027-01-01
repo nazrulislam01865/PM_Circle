@@ -50,7 +50,7 @@ test('newsletter screens keep every function under its plain label', () => {
         'System check',
         'Details Page Layout',
         'AI-Arranged Details Page',
-        'Leave an empty line between paragraphs.',
+        'Select words and use the buttons to format them.',
         'SEO Slug',
         'Meta Description',
         'Verified Source Attribution (Live Grounded URLs)',

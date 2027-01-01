@@ -1,3 +1,4 @@
+import { Formatted } from '@/components/learning/Formatted';
 import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ArrowLeft, ArrowRight, BookOpen, Bookmark, Check, CheckCircle2, ChevronDown, ChevronUp, Info, Lightbulb, XCircle } from 'lucide-react';
@@ -25,11 +26,11 @@ function QuestionForm({ question, answered, url, idea }: { question: LearningQue
     return <LearningPanel className="pm-learn-answer-panel"><div className="pm-learn-answer-heading"><h2>Check your understanding</h2><span>Question {question.position} of {question.total} <i/> Single answer</span></div>
         <button className="pm-learn-key-idea" type="button" aria-expanded={hintOpen} onClick={() => setHintOpen(v => !v)}><BookOpen size={23}/><span><strong>Key idea:</strong> {idea}</span>{hintOpen ? <ChevronUp size={20}/> : <ChevronDown size={20}/>}</button>
         {hintOpen && <div className="pm-learn-key-hint">Think about whether the work has a clear beginning, an end, and a unique outcome.</div>}
-        <form onSubmit={submit}><fieldset disabled={busy}><legend>{question.prompt}</legend>
+        <form onSubmit={submit}><fieldset disabled={busy}><legend><Formatted text={question.prompt}/></legend>
             <div className="pm-learn-choices">{Object.entries(question.choices).map(([key,value]) => <label key={key} className={`pm-learn-choice ${selection === key ? 'selected':''}`}><input type="radio" name={`question-${question.position}`} value={key} checked={selection===key} onChange={() => setSelection(key)}/><b>{key}.</b><span>{value}</span></label>)}</div>
             <p className="pm-learn-muted-note">Select one answer. You can review the explanation after checking.</p>
             {question.selected && <div role="status" className={`pm-learn-feedback ${question.isCorrect ? 'correct' : 'incorrect'}`}>
-                <strong>{question.isCorrect ? <CheckCircle2 size={20}/> : <XCircle size={20}/>} {question.isCorrect ? 'Correct answer' : 'Review this answer'}</strong><p>{question.explanation}</p></div>}
+                <strong>{question.isCorrect ? <CheckCircle2 size={20}/> : <XCircle size={20}/>} {question.isCorrect ? 'Correct answer' : 'Review this answer'}</strong><div><Formatted text={question.explanation}/></div></div>}
             <div className="pm-learn-check-actions"><button type="submit" className="pm-dash-btn pm-dash-btn-primary" disabled={!selection || busy}>{busy ? 'Checking...' : question.selected ? 'Check again' : 'Check answer'}</button>
                 {question.selected && question.position < question.total && <Link className="pm-dash-btn pm-dash-btn-white" href={applicationUrl(`${url}?question=${question.position+1}`)}>Next question <ArrowRight size={17}/></Link>}</div>
         </fieldset></form>

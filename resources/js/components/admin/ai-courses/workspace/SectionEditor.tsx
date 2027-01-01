@@ -2,7 +2,7 @@ import { LessonFormatField } from '@/components/admin/learning/LessonFormatField
 import type { AcsLesson } from '@/types/ai-courses';
 import { router } from '@inertiajs/react';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { AcsForm, AcsInput, AcsTextarea } from '../AcsField';
+import { AcsRichText, AcsForm, AcsInput, AcsTextarea } from '../AcsField';
 import { AcsActions, AcsButton, AcsState } from '../AcsPrimitives';
 import { acsSectionPayload, type AcsSectionChange } from '../acsLessonPayload';
 import { acsUrl } from '../routes';
@@ -70,10 +70,11 @@ export function SectionEditor({ draftId, lesson, section, warning, onClose }: {
                 </>
             ) : section === 'readingHeading' ? (
                 <AcsInput label="Reading heading" name="readingHeading" maxLength={200} value={text} onChange={(event) => setText(event.target.value)} />
+            ) : section !== 'takeaways' ? (
+                <AcsRichText label={section === 'example' ? 'Example' : 'When to apply'} rows={6} value={text} maxLength={section === 'example' ? 2600 : 1600}
+                    onChange={(event) => setText(event.target.value)} />
             ) : (
-                <AcsTextarea name={section as string} rows={6} value={text} onChange={(event) => setText(event.target.value)}
-                    maxLength={section === 'takeaways' ? 6000 : section === 'example' ? 2600 : 1600}
-                    label={section === 'takeaways' ? 'Key takeaways (one per line)' : section === 'example' ? 'Example' : 'When to apply'} />
+                <AcsTextarea name="takeaways" rows={6} value={text} onChange={(event) => setText(event.target.value)} maxLength={6000} label="Key takeaways (one per line)" />
             )}
             {warning && <p className="pm-acs-small">{warning}</p>}
             {error && <AcsState tone="error" role="alert">{error}</AcsState>}

@@ -1,3 +1,4 @@
+import { Formatted } from '@/components/learning/Formatted';
 import { LessonFormattedText } from '@/components/learning/LessonFormattedText';
 import { selectedLetters } from '@/components/learning/questionAnswerTypes';
 import { Fragment } from 'react';
@@ -33,9 +34,9 @@ function KnowledgeCheck({
                 <AcsTag tone="ink">{acsQuestionTypeLabel(type, types)}</AcsTag>
             </p>
             {check.kind === 'scenario' && check.scenarioText && (
-                <p>{check.scenarioText}</p>
+                <div><Formatted text={check.scenarioText}/></div>
             )}
-            <h4>{check.prompt}</h4>
+            <h4><Formatted text={check.prompt}/></h4>
             {choice ? (
                 <ol type="A">
                     {letters.map((letter) => (
@@ -72,7 +73,7 @@ function KnowledgeCheck({
                     {check.correctOption}
                 </p>
             )}
-            {check.explanation && <p>{check.explanation}</p>}
+            {check.explanation && <div><Formatted text={check.explanation}/></div>}
         </div>
     );
 }
@@ -118,7 +119,7 @@ export function AcsLessonPreview({
                     </li>
                 ))}
             </ol>
-            <p>{content.quiz.why}</p>
+            <div><Formatted text={content.quiz.why}/></div>
             <h3>Knowledge checks</h3>
             {checks.length ? (
                 checks.map((check, index) => (
@@ -138,7 +139,7 @@ export function AcsLessonPreview({
                         {glossary.map((item, index) => (
                             <Fragment key={index}>
                                 <dt>{item.term}</dt>
-                                <dd>{item.meaning}</dd>
+                                <dd><Formatted text={item.meaning}/></dd>
                             </Fragment>
                         ))}
                     </dl>
@@ -147,10 +148,10 @@ export function AcsLessonPreview({
             {content.scenario && (
                 <>
                     <h3>Practice scenario</h3>
-                    <p>{content.scenario.question}</p>
+                    <div><Formatted text={content.scenario.question}/></div>
                     <details>
                         <summary>Reveal model answer</summary>
-                        <p>{content.scenario.answer}</p>
+                        <div><Formatted text={content.scenario.answer}/></div>
                     </details>
                 </>
             )}
@@ -160,7 +161,7 @@ export function AcsLessonPreview({
                     {faq.map((item, index) => (
                         <details key={index}>
                             <summary>{item.question}</summary>
-                            <p>{item.answer}</p>
+                            <div><Formatted text={item.answer}/></div>
                         </details>
                     ))}
                 </>

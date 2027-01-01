@@ -1232,3 +1232,7 @@
 .pm-admin-field input[readonly] { cursor: not-allowed; opacity: .7; }
 label:has(> .pm-lock-tag) input, label:has(> .pm-lock-tag) select { cursor: not-allowed; opacity: .65; }
 .pm-lock-unlock { margin-block-start: var(--s2); padding: .5rem 0; border: 0; background: none; text-decoration: underline; font: inherit; font-weight: 600; cursor: pointer; color: inherit; text-align: start; }
+.pm-rich-compact .pm-import-format-tools{gap:2px;padding:4px 6px}
+.pm-rich-compact .pm-import-format-tools .pm-admin-button{min-width:32px;min-height:32px;padding:4px;border-color:transparent;background:transparent}
+.pm-rich-compact .pm-import-format-tools .pm-admin-button[aria-pressed=true]{background:var(--surface);border-color:var(--control-border)}
+.pm-rich-compact .pm-rich-editor{max-height:320px;overflow-y:auto}

@@ -1,3 +1,4 @@
+import { Formatted } from '@/components/learning/Formatted';
 import { UpdateBadge } from './CourseUpdates';
 import { tr } from '@/lib/i18n';
 import { applicationUrl } from '@/lib/application-url';
@@ -121,7 +122,7 @@ export function CourseDetailOverview({ course }: { course: DemoCourseDetailData 
             ['Who it’s for', course.presentation?.audience],
             ['Course language', course.presentation?.language],
             ['Course note', course.presentation?.course_note],
-        ] as const).filter(([, value]) => value?.trim()).map(([label, value]) => <div className="pm-course-detail-information" key={label}><h3>{label === 'Who it’s for' ? (copy?.audience_title ?? label) : label}</h3><p className="pm-course-detail-full-description">{label === 'Course language' ? courseLanguageLabel(value ?? '') : value}</p></div>)}
+        ] as const).filter(([, value]) => value?.trim()).map(([label, value]) => <div className="pm-course-detail-information" key={label}><h3>{label === 'Who it’s for' ? (copy?.audience_title ?? label) : label}</h3><div className="pm-course-detail-full-description">{label === 'Course language' ? courseLanguageLabel(value ?? '') : <Formatted text={value}/>}</div></div>)}
         {skills.length > 0 && <><h3>Topics</h3><ul className="co-skills">{skills.map(skill => <li key={skill}>{skill}</li>)}</ul></>}
     </DetailSection>;
 }
@@ -162,7 +163,7 @@ export function CourseDetailCurriculum({ course, canRead, preview = false, previ
                     <ChevronDown size={20} aria-hidden="true"/>
                 </button></h3>
                 <div className="co-stop-body" id={`course-section-${index}`} hidden={!open.includes(index)}>
-                {section.summary && <p className="pm-course-detail-meta">{section.summary}</p>}
+                {section.summary && <div className="pm-course-detail-meta"><Formatted text={section.summary}/></div>}
                 <ul>
                     {section.topics.map((topic, topicIndex) => {
                         const linked = own.filter(item => item.lesson.topicTitle === topic);
@@ -298,6 +299,6 @@ export function CourseAccessCard({ course, practice, resources, isMember, isAuth
 export function CourseProviderCard({ course }: {course: DemoCourseDetailData}) {
     const copy = useContext(CourseDetailCopy);
     return <section className="pm-system-card pm-course-detail-card card co-panel pm-course-detail-provider" id="course-provider" aria-labelledby="pm-course-provider-title">
-        <h2 id="pm-course-provider-title">{copy?.detail_provider ?? 'Course provider'}</h2><strong>{course.presentation?.provider_name ?? 'PMwaypoint by ITQAN'}</strong><p>{course.presentation?.provider_description ?? 'Project management learning and exam preparation resources.'}</p><CourseAiNote/>
+        <h2 id="pm-course-provider-title">{copy?.detail_provider ?? 'Course provider'}</h2><strong>{course.presentation?.provider_name ?? 'PMwaypoint by ITQAN'}</strong><div><Formatted text={course.presentation?.provider_description ?? 'Project management learning and exam preparation resources.'}/></div><CourseAiNote/>
     </section>;
 }

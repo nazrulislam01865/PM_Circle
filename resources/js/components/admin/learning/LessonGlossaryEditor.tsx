@@ -1,3 +1,4 @@
+import { RichField } from '@/components/admin/learning/RichField';
 import { Plus, Trash2 } from 'lucide-react';
 import type { GlossaryEntry } from '@/types/learning';
 
@@ -28,7 +29,7 @@ export function LessonGlossaryEditor({ entries, index, errors, disabled, onChang
                     <button type="button" className="pm-course-admin-remove" disabled={disabled} aria-label={`Remove glossary term ${position + 1}`} onClick={() => onChange(entries.filter((_, i) => i !== position))}><Trash2 size={16}/> Remove</button>
                 </div>
                 <label className="pm-admin-field"><span>Term</span><input value={entry.term} required maxLength={200} disabled={disabled} aria-invalid={!!errors[`${key}.term`] || undefined} aria-describedby={errors[`${key}.term`] ? `${key}.term-error` : undefined} onChange={event => patch(position, { term: event.target.value })}/>{fieldError(`${key}.term`)}</label>
-                <label className="pm-admin-field"><span>Meaning</span><textarea value={entry.meaning} required rows={3} maxLength={10000} disabled={disabled} aria-invalid={!!errors[`${key}.meaning`] || undefined} aria-describedby={errors[`${key}.meaning`] ? `${key}.meaning-error` : undefined} onChange={event => patch(position, { meaning: event.target.value })}/>{fieldError(`${key}.meaning`)}</label>
+                <RichField label="Meaning" value={entry.meaning} rows={3} maxLength={10000} disabled={disabled} onChange={event => patch(position, { meaning: event.target.value })}>{fieldError(`${key}.meaning`)}</RichField>
                 {fieldError(key)}
             </div>;
         })}

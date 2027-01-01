@@ -1,3 +1,4 @@
+import { RichField } from '@/components/admin/learning/RichField';
 import type { ReactNode } from 'react';
 
 /** The same answer/feedback layout for course and simulator question editors. */
@@ -13,6 +14,6 @@ export function QuestionOptionCard({ label, name, correct, multiple = false, ans
             <span className="pm-question-option-label"><strong>{label}</strong>{correct && <strong className="pm-question-correct-label">Correct answer</strong>}</span>
         </label>
         {onAnswer && <label className="pm-admin-field"><span>Answer text</span><textarea required rows={2} maxLength={10000} value={answer ?? ''} onChange={e => onAnswer(e.target.value)}/>{answerError}</label>}
-        <label className="pm-admin-field"><span>{correct ? 'Why this answer is correct' : 'Why this answer is incorrect'}</span><textarea required={explanationRequired} rows={2} maxLength={10000} value={explanation} onChange={e => onExplanation(e.target.value)}/>{explanationError}</label>
+        <RichField label={<>{correct ? 'Why this answer is correct' : 'Why this answer is incorrect'}</>} required={explanationRequired} rows={2} maxLength={10000} value={explanation} onChange={e => onExplanation(e.target.value)}>{explanationError}</RichField>
     </div>;
 }

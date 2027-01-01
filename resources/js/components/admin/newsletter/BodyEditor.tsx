@@ -20,6 +20,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import '../../../../css/pm-article-flow.css';
 import { api } from './api';
+import { MarkdownField } from './MarkdownField';
 import { PictureCard } from './PictureCard';
 import type { Issue } from './types';
 import { VisualForm } from './VisualForm';
@@ -260,18 +261,14 @@ export function BodyEditor({
                 <div key={item.id} data-piece={item.id}>
                     {removed?.index === index && <Undo removed={removed.piece} onUndo={undo} />}
                     {item.kind === 'text' ? (
-                        <textarea
-                            className="nl-input nl-body-text"
-                            aria-label={index ? 'Article text, continued' : 'Article text'}
-                            rows={Math.min(18, 1 + item.text.split('\n').reduce((sum, line) => sum + Math.ceil((line.length + 1) / 85), 0))}
+                        <MarkdownField
+                            label={index ? 'Article text, continued' : 'Article text'}
                             readOnly={!editable}
                             value={item.text}
-                            onSelect={(event) => {
-                                caret.current = { id: item.id, at: event.currentTarget.selectionStart };
+                            onCaret={(at) => {
+                                caret.current = { id: item.id, at };
                             }}
-                            onChange={(event) =>
-                                commit(pieces.map((other) => (other.id === item.id ? { ...other, text: event.target.value } : other)))
-                            }
+                            onChange={(text) => commit(pieces.map((other) => (other.id === item.id ? { ...other, text } : other)))}
                         />
                     ) : (
                         <VisualCard

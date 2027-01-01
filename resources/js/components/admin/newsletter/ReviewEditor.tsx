@@ -697,7 +697,7 @@ export function ReviewEditor({
                         Article
                     </h3>
                     <p className="nl-hint">
-                        Leave an empty line between paragraphs.
+                        Select words and use the buttons to format them.
                     </p>
                     <BodyEditor
                         issue={issue}

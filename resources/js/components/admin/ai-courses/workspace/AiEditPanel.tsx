@@ -1,3 +1,4 @@
+import { Formatted } from '@/components/learning/Formatted';
 import { LessonFormattedText } from '@/components/learning/LessonFormattedText';
 import type { AcsLesson } from '@/types/ai-courses';
 import { router } from '@inertiajs/react';
@@ -32,11 +33,11 @@ function PartText({ part, value }: { part: AcsAiPart; value: unknown }) {
         const options = Object.entries(check.options ?? {}).filter(([, text]) => text);
         return (
             <>
-                {check.scenario_text && <p>{check.scenario_text}</p>}
-                <p><b>{check.prompt}</b></p>
+                {check.scenario_text && <div><Formatted text={check.scenario_text}/></div>}
+                <div><b><Formatted text={check.prompt}/></b></div>
                 {options.length > 0 && <ul>{options.map(([letter, text]) => <li key={letter}>{letter}. {text}</li>)}</ul>}
                 <p><b>Answer:</b> {check.correct_option}</p>
-                <p>{check.explanation}</p>
+                <div><Formatted text={check.explanation}/></div>
             </>
         );
     }
@@ -46,12 +47,12 @@ function PartText({ part, value }: { part: AcsAiPart; value: unknown }) {
             <>
                 <LessonFormattedText text={practice.prompt} />
                 <p><b>{practice.front}</b> {practice.back}</p>
-                {practice.scenario && <p><b>{practice.scenario.question}</b> {practice.scenario.answer}</p>}
+                {practice.scenario && <div><b><Formatted text={practice.scenario.question}/></b> <Formatted text={practice.scenario.answer}/></div>}
             </>
         );
     }
-    if (part.kind === 'glossary') return <ul>{(value as { term: string; meaning: string }[]).map((row, index) => <li key={index}><b>{row.term}:</b> {row.meaning}</li>)}</ul>;
-    if (part.kind === 'faq') return <ul>{(value as { question: string; answer: string }[]).map((row, index) => <li key={index}><b>{row.question}</b> {row.answer}</li>)}</ul>;
+    if (part.kind === 'glossary') return <ul>{(value as { term: string; meaning: string }[]).map((row, index) => <li key={index}><b>{row.term}:</b> <Formatted text={row.meaning}/></li>)}</ul>;
+    if (part.kind === 'faq') return <ul>{(value as { question: string; answer: string }[]).map((row, index) => <li key={index}><b>{row.question}</b> <Formatted text={row.answer}/></li>)}</ul>;
     return <LessonFormattedText text={String(value)} />;
 }
 

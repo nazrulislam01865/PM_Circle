@@ -1,3 +1,4 @@
+import { Formatted } from '@/components/learning/Formatted';
 import { LessonFormatField } from '@/components/admin/learning/LessonFormatField';
 import { LessonFormattedText } from '@/components/learning/LessonFormattedText';
 import type {
@@ -7,7 +8,7 @@ import type {
 } from '@/types/ai-courses';
 import { router, useForm } from '@inertiajs/react';
 import { Fragment, useState, type FormEvent } from 'react';
-import { AcsFieldset, AcsForm, AcsTextarea } from '../AcsField';
+import { AcsRichText, AcsFieldset, AcsForm, } from '../AcsField';
 import { AcsApprovalWarning } from '../AcsLessonEditor';
 import { AcsFieldError, AcsPairRows } from '../AcsLessonExtras';
 import {
@@ -60,7 +61,7 @@ export function CourseDetailsPreview({
                     ? details.faq.map((row, index) => (
                           <Fragment key={index}>
                               <h4>{row.question}</h4>
-                              <p>{row.answer}</p>
+                              <div><Formatted text={row.answer}/></div>
                           </Fragment>
                       ))
                     : blank}
@@ -68,13 +69,13 @@ export function CourseDetailsPreview({
                 {details.modules.map((row) => (
                     <Fragment key={row.module}>
                         <h4>{row.module}</h4>
-                        {row.summary ? <p>{row.summary}</p> : blank}
+                        {row.summary ? <div><Formatted text={row.summary}/></div> : blank}
                     </Fragment>
                 ))}
                 {details.note && (
                     <>
                         <h3>Course note</h3>
-                        <p>{details.note}</p>
+                        <div><Formatted text={details.note}/></div>
                     </>
                 )}
             </div>
@@ -151,7 +152,7 @@ function DetailsForm({
             {form.data.modules.length > 0 && (
                 <AcsFieldset legend="Module summaries">
                     {form.data.modules.map((row, index) => (
-                        <AcsTextarea
+                        <AcsRichText
                             key={row.module}
                             label={row.module}
                             name={`module${index}`}
@@ -175,7 +176,7 @@ function DetailsForm({
                     ))}
                 </AcsFieldset>
             )}
-            <AcsTextarea
+            <AcsRichText
                 label="Course note (optional)"
                 name="note"
                 maxLength={2000}

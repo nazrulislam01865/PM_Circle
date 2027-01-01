@@ -1,6 +1,6 @@
 import { applicationUrl } from '@/lib/application-url';
 import '@/../css/pm-lesson-figures.css';
-import { useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Link2, Pilcrow, Heading2, Heading3, Bold, Italic, List, ListOrdered, Palette, Check, Underline, Strikethrough, Superscript, Subscript, AlignLeft, AlignCenter, AlignRight, AlignJustify, IndentIncrease, IndentDecrease, Undo2, Redo2, ImagePlus, ArrowRightToLine, Trash2 } from 'lucide-react';
 import { PMDropdown } from '@/components/pm/PMDropdown';
 import { richFontSizes, preserveRichTextSource, emptyDecoration, contentBoxStyle } from '@/components/learning/readingFormattingRanges';
@@ -9,6 +9,7 @@ import { richLinkUrl } from '@/components/learning/readingFormattingRanges';
 import { editorMediaUrl } from '@/components/learning/readingFormattingRanges';
 import { FigureSourcePanel } from './FigureSourcePanel';
 import { courseClipboardParts } from './courseClipboard';
+import { tidyFormattedText } from '@/components/learning/tidyFormattedText';
 import { renderEditor, serializeEditor, decorateContentBlocks, createEditorFigure, createEditorImage, readEditorImage } from './richTextEditorDom';
 
 const commands = ['Paragraph','Heading','Subheading','Bold','Italic','Underline','Strike','Superscript','Subscript','Bullets','Numbered list'] as const;
@@ -18,7 +19,7 @@ const editingCommands:Record<Command,[string,string?]>={Paragraph:['formatBlock'
 const sizes=richFontSizes.map(size=>({value:String(size),label:`${size} px`}));
 
 /** Visual editor for the existing restricted text format. The editable DOM is owned by the browser. */
-export function LessonFormatField({label,value,onChange,maxLength,rows,error,errorKey,iconToolbar:_iconToolbar=false,courseId,mediaScope='lesson',uploadUrl,onUploadBusyChange}:{label:string;value:string;onChange:(value:string)=>void;maxLength:number;rows:number;error?:string;errorKey?:string;iconToolbar?:boolean;courseId?:number;mediaScope?:'public'|'lesson';uploadUrl?:string;onUploadBusyChange?:(id:string,busy:boolean)=>void}) {
+export function LessonFormatField({label,value,onChange,maxLength,rows,error,errorKey,iconToolbar:_iconToolbar=false,compact=false,disabled=false,className='',children,courseId,mediaScope='lesson',uploadUrl,onUploadBusyChange}:{compact?:boolean;disabled?:boolean;className?:string;children?:ReactNode;label:ReactNode;value:string;onChange:(value:string)=>void;maxLength:number;rows:number;error?:string;errorKey?:string;iconToolbar?:boolean;courseId?:number;mediaScope?:'public'|'lesson';uploadUrl?:string;onUploadBusyChange?:(id:string,busy:boolean)=>void}) {
     const id=useId();const field=useRef<HTMLDivElement>(null);const savedRange=useRef<Range|null>(null);
     const lastValue=useRef<string|null>(null);const lastSerialized=useRef('');const composing=useRef(false);
     const fileInput=useRef<HTMLInputElement>(null);const selectedImage=useRef<HTMLElement|null>(null);
@@ -54,7 +55,7 @@ export function LessonFormatField({label,value,onChange,maxLength,rows,error,err
         const root=field.current;if(!root||composing.current)return;
         const serialized=serializeEditor(root);
         if(lastSerialized.current===serialized){remember();return;}
-        const next=preserveRichTextSource(lastValue.current??'',lastSerialized.current,serialized);
+        const next=tidyFormattedText(preserveRichTextSource(lastValue.current??'',lastSerialized.current,serialized));
         if(Array.from(next).length>maxLength){
             chooseImage(null);renderEditor(root,lastValue.current??'');lastSerialized.current=serializeEditor(root);savedRange.current=null;restore();remember();setMessage(`Maximum ${maxLength} characters.`);return;
         }
@@ -63,6 +64,7 @@ export function LessonFormatField({label,value,onChange,maxLength,rows,error,err
         remember();
     }
     function execute(command:string,argument?:string){
+        if(disabled)return;
         const root=restore();if(!root)return;const doc=root.ownerDocument;
         try{
             // Native editing commands keep the browser's selection and undo history.
@@ -126,6 +128,7 @@ export function LessonFormatField({label,value,onChange,maxLength,rows,error,err
         await insertClipboardParts([file]);
     }
     async function insertClipboardParts(parts:(string|File)[]){
+        if(compact)parts=parts.filter(part=>typeof part==='string');
         if(uploadLock.current)return;
         const initial=field.current;if(!initial)return;
         const insertionRange=savedRange.current?.cloneRange()??null;
@@ -183,22 +186,22 @@ export function LessonFormatField({label,value,onChange,maxLength,rows,error,err
         sync();chooseImage(null);renderEditor(root,lastValue.current??'');lastSerialized.current=serializeEditor(root);savedRange.current=null;setDecorationOpen(false);
     }
     const presets=[{label:'Blue',color:'#e8f2fc'},{label:'Green',color:'#e7f6ec'},{label:'Yellow',color:'#fff3c4'},{label:'Grey',color:'#f0f2f5'},{label:'None',color:'none'}];
-    return <div className="pm-admin-field"><label id={`${id}-label`} htmlFor={id}>{label}</label>
+    return <div className={`pm-admin-field ${compact?'pm-rich-compact':''} ${className}`}><label id={`${id}-label`} htmlFor={id}>{label}</label>
         <div className="pm-import-format">
-            <div className="pm-import-format-tools is-icon-toolbar" role="group" aria-label={`${label} formatting`}>
-                {commands.map(command=>{const Icon=commandIcons[command];return <button key={command} type="button" className="pm-admin-button pm-admin-button-quiet" aria-pressed={active.includes(command)} aria-label={command} title={command} onMouseDown={event=>event.preventDefault()} onClick={()=>execute(...editingCommands[command])}><Icon size={18} aria-hidden="true"/></button>;})}
-                {([{label:'Align left',icon:AlignLeft,align:'left'},{label:'Align center',icon:AlignCenter,align:'center'},{label:'Align right',icon:AlignRight,align:'right'},{label:'Justify',icon:AlignJustify,align:'justify'}]).map(({label,icon:Icon,align})=><button key={align} type="button" className="pm-admin-button pm-admin-button-quiet" aria-label={label} title={label} onMouseDown={e=>e.preventDefault()} onClick={()=>changeParagraph(align)}><Icon size={18}/></button>)}
+            <div className="pm-import-format-tools is-icon-toolbar" role="group" aria-label="Text formatting">
+                {commands.filter(command=>!compact||!['Paragraph','Heading','Subheading','Superscript','Subscript'].includes(command)).map(command=>{const Icon=commandIcons[command];return <button key={command} type="button" className="pm-admin-button pm-admin-button-quiet" aria-pressed={active.includes(command)} aria-label={command} title={command} onMouseDown={event=>event.preventDefault()} onClick={()=>execute(...editingCommands[command])}><Icon size={18} aria-hidden="true"/></button>;})}
+                {!compact&&<>{([{label:'Align left',icon:AlignLeft,align:'left'},{label:'Align center',icon:AlignCenter,align:'center'},{label:'Align right',icon:AlignRight,align:'right'},{label:'Justify',icon:AlignJustify,align:'justify'}]).map(({label,icon:Icon,align})=><button key={align} type="button" className="pm-admin-button pm-admin-button-quiet" aria-label={label} title={label} onMouseDown={e=>e.preventDefault()} onClick={()=>changeParagraph(align)}><Icon size={18}/></button>)}
                 <button type="button" className="pm-admin-button pm-admin-button-quiet" title="Increase indent" aria-label="Increase indent" onMouseDown={e=>e.preventDefault()} onClick={()=>changeParagraph(undefined,1)}><IndentIncrease size={18}/></button>
                 <button type="button" className="pm-admin-button pm-admin-button-quiet" title="Decrease indent" aria-label="Decrease indent" onMouseDown={e=>e.preventDefault()} onClick={()=>changeParagraph(undefined,-1)}><IndentDecrease size={18}/></button>
-                <button type="button" className="pm-admin-button pm-admin-button-quiet" title="Insert tab" aria-label="Insert tab" onMouseDown={e=>e.preventDefault()} onClick={()=>execute('insertText','\t')}><ArrowRightToLine size={18}/></button>
+                <button type="button" className="pm-admin-button pm-admin-button-quiet" title="Insert tab" aria-label="Insert tab" onMouseDown={e=>e.preventDefault()} onClick={()=>execute('insertText','\t')}><ArrowRightToLine size={18}/></button></>}
                 <button type="button" className="pm-admin-button pm-admin-button-quiet" title="Undo" aria-label="Undo" onMouseDown={e=>e.preventDefault()} onClick={()=>execute('undo')}><Undo2 size={18}/></button>
                 <button type="button" className="pm-admin-button pm-admin-button-quiet" title="Redo" aria-label="Redo" onMouseDown={e=>e.preventDefault()} onClick={()=>execute('redo')}><Redo2 size={18}/></button>
-                <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>void uploadImage(e.target.files?.[0])}/>
-                <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={uploading} title="Insert image: JPG, PNG or WebP, up to 5 MB" onMouseDown={e=>e.preventDefault()} onClick={()=>fileInput.current?.click()}><ImagePlus size={18}/>{uploading?'Uploading…':'Image (max 5 MB)'}</button>
+                {!compact&&<><input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>void uploadImage(e.target.files?.[0])}/>
+                <button type="button" className="pm-admin-button pm-admin-button-quiet" disabled={uploading} title="Insert image: JPG, PNG or WebP, up to 5 MB" onMouseDown={e=>e.preventDefault()} onClick={()=>fileInput.current?.click()}><ImagePlus size={18}/>{uploading?'Uploading…':'Image (max 5 MB)'}</button></>}
                 <button type="button" className="pm-admin-button pm-admin-button-quiet" aria-expanded={linkValue!==null} title="Link" aria-label="Link" onMouseDown={e=>e.preventDefault()} onClick={openLink}><Link2 size={18} aria-hidden="true"/></button>
-                {mediaScope==='lesson'&&<div className="pm-rich-size-control" onPointerDownCapture={remember}><PMDropdown id={`${id}-figure`} value="" placeholder="Figure" aria-label={`${label} insert figure`} options={figureTemplates.map(({value,label})=>({value,label}))} onValueChange={next=>requestAnimationFrame(()=>insertFigure(next))}/></div>}
+                {!compact&&<>{mediaScope==='lesson'&&<div className="pm-rich-size-control" onPointerDownCapture={remember}><PMDropdown id={`${id}-figure`} value="" placeholder="Figure" aria-label={`${label} insert figure`} options={figureTemplates.map(({value,label})=>({value,label}))} onValueChange={next=>requestAnimationFrame(()=>insertFigure(next))}/></div>}
                 <div className="pm-rich-size-control" onPointerDownCapture={remember}><PMDropdown id={`${id}-size`} value="" placeholder="Font size" aria-label={`${label} font size`} options={sizes} onValueChange={next=>{const index=richFontSizes.findIndex(size=>String(size)===next);if(index>=0)requestAnimationFrame(()=>execute('fontSize',String(index+1)));}}/></div>
-                <button type="button" className="pm-admin-button pm-admin-button-quiet" aria-expanded={decorationOpen} onMouseDown={event=>event.preventDefault()} onClick={openDecoration}><Palette size={18} aria-hidden="true"/> Content box</button>
+                <button type="button" className="pm-admin-button pm-admin-button-quiet" aria-expanded={decorationOpen} onMouseDown={event=>event.preventDefault()} onClick={openDecoration}><Palette size={18} aria-hidden="true"/> Content box</button></>}
             </div>
             {imageWidth!==null&&<div className="pm-rich-image-controls" role="group" aria-label="Selected image formatting"><label className="pm-admin-field"><span>Image width ({imageWidth}%)</span><input type="range" min={10} max={100} value={imageWidth} onChange={e=>resizeImage(Number(e.target.value))}/></label><label className="pm-admin-field"><span>Alternative text</span><input maxLength={200} value={imageAlt} onChange={e=>{const image=selectedImage.current;if(!image)return;setImageAlt(e.target.value);image.dataset.alt=e.target.value;const img=image.querySelector('img');if(img)img.alt=e.target.value;sync();}}/></label><button type="button" className="pm-admin-button pm-admin-button-quiet" onClick={()=>{selectedImage.current?.remove();chooseImage(null);sync();}}><Trash2 size={16}/> Remove image</button></div>}
             {linkValue!==null&&<div className="pm-rich-image-controls" role="group" aria-label="Link"><label className="pm-admin-field"><span>Web address</span><input type="url" maxLength={1990} value={linkValue} onChange={e=>setLinkValue(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();applyLink(linkValue);}}}/></label><button type="button" className="pm-admin-button pm-admin-button-primary" onClick={()=>applyLink(linkValue)}>Apply link</button><button type="button" className="pm-admin-button pm-admin-button-quiet" onClick={()=>applyLink('')}>Remove link</button></div>}
@@ -214,8 +217,8 @@ export function LessonFormatField({label,value,onChange,maxLength,rows,error,err
                 </div></details>
                 <div className="pm-course-admin-row-actions"><button type="button" className="pm-admin-button" onClick={()=>applyDecoration(true)}>Remove box</button><button type="button" className="pm-admin-button pm-admin-button-primary" onClick={()=>applyDecoration()}>Apply box</button></div>
             </div>}
-            <div id={id} ref={field} role="textbox" aria-multiline="true" aria-labelledby={`${id}-label`} aria-invalid={!!error||undefined} aria-describedby={error||message?`${id}-error`:undefined} contentEditable={!uploading} suppressContentEditableWarning spellCheck className="pm-rich-editor" style={{minHeight:`${Math.max(rows,3)*1.5}em`}} onPointerDown={imagePointerDown} onPointerMove={imagePointerMove} onPointerUp={finishResize} onPointerCancel={finishResize} onInput={sync} onSelect={remember} onKeyUp={remember} onMouseUp={remember} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;sync();}} onPaste={event=>{event.preventDefault();if(uploadLock.current)return;remember();const parts=courseClipboardParts(event.clipboardData,event.currentTarget.ownerDocument);if(parts.length)void insertClipboardParts(parts);}} onDrop={event=>event.preventDefault()}/>
+            <div id={id} ref={field} role="textbox" aria-multiline="true" aria-labelledby={`${id}-label`} aria-invalid={!!error||undefined} aria-describedby={error||message?`${id}-error`:undefined} contentEditable={!uploading&&!disabled} aria-disabled={disabled||undefined} suppressContentEditableWarning spellCheck className="pm-rich-editor" style={{minHeight:`${Math.max(rows,3)*1.5}em`}} onPointerDown={imagePointerDown} onPointerMove={imagePointerMove} onPointerUp={finishResize} onPointerCancel={finishResize} onInput={sync} onSelect={remember} onKeyUp={remember} onMouseUp={remember} onCompositionStart={()=>{composing.current=true;}} onCompositionEnd={()=>{composing.current=false;sync();}} onPaste={event=>{event.preventDefault();if(uploadLock.current)return;remember();const parts=courseClipboardParts(event.clipboardData,event.currentTarget.ownerDocument);if(parts.length)void insertClipboardParts(parts);}} onDrop={event=>event.preventDefault()}/>
         </div>
-        {(error||message)&&<small id={`${id}-error`} className="pm-admin-error" role="alert" data-course-error={error ? errorKey : undefined}>{error||message}</small>}
+        {(error||message)&&<small id={`${id}-error`} className="pm-admin-error" role="alert" data-course-error={error ? errorKey : undefined}>{error||message}</small>}{children}
     </div>;
 }

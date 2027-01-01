@@ -5,6 +5,7 @@ import type {
     SelectHTMLAttributes,
     TextareaHTMLAttributes,
 } from 'react';
+import { RichField } from '@/components/admin/learning/RichField';
 import type { AcsOption } from '@/types/ai-courses';
 import { acsClass } from './AcsPrimitives';
 
@@ -143,3 +144,12 @@ export const acsVisuals = [
     'Diagram or process map',
     'Calculation and practice tool',
 ] as const;
+
+/** `AcsTextarea` for writing learners read: the same field with the rich text toolbar. */
+export function AcsRichText({
+    name: _name,
+    required: _required,
+    ...field
+}: Parameters<typeof RichField>[0] & { name?: string; required?: boolean }) {
+    return <RichField {...field} />;
+}

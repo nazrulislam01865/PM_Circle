@@ -1,3 +1,4 @@
+import { Formatted } from '@/components/learning/Formatted';
 import { useApplicationPage as usePage } from '@/hooks/use-application-page';
 import { applicationUrl } from '@/lib/application-url';
 import { Head, Link } from '@inertiajs/react';
@@ -170,7 +171,7 @@ function LessonContent({course,lesson,update,progress,notes,question:legacyQuest
                     {activeTab==='lesson'&&<><CourseWorkspacePanel className="pm-lesson-section"><h2 id="lesson-takeaways">Key takeaways</h2><LessonTakeawayTable lesson={lesson} labels={takeawayLabels}/></CourseWorkspacePanel></>}
                     {activeTab==='lesson'&&<><CueCards key={reviewing?'review':'all'} {...{cards,reviewing}} state={cueState} stopReview={()=>setReviewing(false)} disabled={busy!==null} error={inlineError('cue')} onRecord={(key,result)=>perform<{dueAt:string|null}>('cue',{card:key,result},data=>setCueState(old=>({...old,[key]:data})))}/>
                     {!!lesson.glossary?.length && <CourseWorkspacePanel className="pm-lesson-section"><h2 id="lesson-glossary">Glossary</h2><LessonGlossaryTable entries={lesson.glossary}/></CourseWorkspacePanel>}
-                    {!!lesson.faq?.length&&<CourseWorkspacePanel className="pm-lesson-section"><h2 id="lesson-qa">Lesson Q&amp;A</h2>{lesson.faq.map((pair,i)=><details key={i}><summary>{pair.question}</summary><p className="pm-course-lesson-copy">{pair.answer}</p></details>)}</CourseWorkspacePanel>}
+                    {!!lesson.faq?.length&&<CourseWorkspacePanel className="pm-lesson-section"><h2 id="lesson-qa">Lesson Q&amp;A</h2>{lesson.faq.map((pair,i)=><details key={i}><summary>{pair.question}</summary><div className="pm-course-lesson-copy"><Formatted text={pair.answer}/></div></details>)}</CourseWorkspacePanel>}
                     <KnowledgeCheck questions={knowledgeChecks} feedback={feedback} choices={choices} select={(id,option)=>setChoices(old=>({...old,[id]:option}))} check={question=>void perform<LessonFeedback>('check',{question:question.id,option:choices[question.id]},result=>setFeedback(old=>({...old,[question.id]:result})),'check')} reset={()=>perform<{message:string}>('reset-checks',{},()=>{setChoices({});setFeedback({});})} {...{complete,busy}} completed={currentDone} error={inlineError('check','reset-checks','complete')} nextHref={next} nextLabel={nextPosition ? 'Next lesson' : 'Back to My learning'}/>
                     </>}
                     {lesson.practice_scenario&&<div className="pm-lesson-practice-host" hidden={activeTab!=='lesson'}><CourseWorkspacePanel className="pm-lesson-section"><h2 id="lesson-practice-scenario">Practice scenario</h2><div className="pm-course-lesson-copy"><LessonFormattedText text={lesson.practice_scenario.question}/></div>

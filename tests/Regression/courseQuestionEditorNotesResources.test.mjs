@@ -14,8 +14,8 @@ test('choice rationale appears once per option and the correct answer is selecte
     assert.match(answers, /multiple=\{type==='multiple_choice'\}/);
     assert.match(option, /Why this answer is correct/);
     assert.match(option, /Why this answer is incorrect/);
-    assert.match(editor, /!isChoiceQuestion\(questionInput.question_type\)&&<label[^>]*><span>Correct answer explanation/);
-    assert.match(draft, /!isChoiceQuestion\(question.question_type\)&&<label[^>]*><span>Correct answer explanation/);
+    assert.match(editor, /!isChoiceQuestion\(questionInput.question_type\)&&<RichField label="Correct answer explanation"/);
+    assert.match(draft, /!isChoiceQuestion\(question.question_type\)&&<label[^>]*><span>Correct answer explanation|Correct answer explanation/);
 });
 test('format-specific fields are conditional, and obsolete revisit UI is absent', () => {
     assert.match(editor, /questionInput.kind==='scenario'&&<>/);

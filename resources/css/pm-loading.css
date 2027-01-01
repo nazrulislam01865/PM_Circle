@@ -97,3 +97,20 @@ body:has(#app > :not(script)) #pm-initial-loading { display: none !important; }
 /* Paper placeholders must not derive a wider intrinsic size from their contents. */
 .pm-sk-certificate-paper, .pm-sk-resume-paper { width: 100%; min-width: 0; grid-template-columns: minmax(0,1fr); }
 @container pm-skeleton (max-width: 30rem) { .pm-sk-certificate-paper,.pm-sk-resume-paper { aspect-ratio: auto; padding: var(--s3); } }
+
+/* Uploads and saves: a small status at the top and a spinner in the pressed button (lib/activity.ts). */
+.pm-activity { position:fixed; z-index:2147483000; inset-block-start:calc(env(safe-area-inset-top, 0px) + .75rem); inset-inline:0; display:flex; justify-content:center; padding-inline:1rem; pointer-events:none; }
+.pm-activity-pill { position:relative; overflow:hidden; display:inline-flex; align-items:center; gap:.5rem; max-width:100%; padding:.625rem 1rem; border-radius:999px; background:#1e1b33; color:#fff; font:600 .875rem/1.25 var(--font-ui, system-ui, sans-serif); box-shadow:0 8px 24px rgb(20 16 50 / .28); animation:pm-activity-in .18s ease-out; }
+.pm-activity-pill svg { width:1.125rem; height:1.125rem; flex:none; }
+.pm-activity-pill b { font-variant-numeric:tabular-nums; }
+.pm-activity-pill i { position:absolute; inset-block-end:0; inset-inline-start:0; block-size:3px; background:#a594ff; transition:inline-size .2s linear; }
+.pm-activity-spin { animation:pm-activity-spin .8s linear infinite; }
+[data-pm-loading] { cursor:progress !important; }
+[data-pm-loading]::before { content:'' !important; position:static !important; display:inline-block !important; box-sizing:border-box !important; flex:none !important; inline-size:1em !important; block-size:1em !important; margin:0 !important; border:2px solid currentColor !important; border-inline-end-color:transparent !important; border-radius:50% !important; background:none !important; opacity:1 !important; transform:none; vertical-align:-.125em; animation:pm-activity-spin .8s linear infinite !important; }
+[data-pm-loading="text"]::before { margin-inline-end:.5em !important; }
+/* The spinner stands in for the icon, so the button keeps its size. */
+[data-pm-loading] > svg { display:none !important; }
+@keyframes pm-activity-spin { to { transform:rotate(1turn); } }
+@keyframes pm-activity-in { from { opacity:0; transform:translateY(-.5rem); } }
+@media (prefers-reduced-motion:reduce) { .pm-activity-pill { animation:none; } .pm-activity-spin, [data-pm-loading]::before { animation-duration:2.4s !important; } }
+@media print { .pm-activity { display:none; } }

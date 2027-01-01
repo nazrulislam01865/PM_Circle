@@ -29,7 +29,7 @@ final class CommunityBrowseTest extends TestCase
     private function addPost(User $author, string $title, array $extra = []): Post
     {
         return Post::query()->create([...['author_id' => $author->id, 'title' => $title, 'body' => $title.' body', 'topic' => 'Discussion',
-            'tags' => ['Agile'], 'status' => 'published', 'visibility' => 'public', 'published_at' => now()->subHour()], ...$extra]);
+            'tags' => ['Agile & Scrum'], 'status' => 'published', 'visibility' => 'public', 'published_at' => now()->subHour()], ...$extra]);
     }
 
     private function comment(Post $post, User $user): void
@@ -122,9 +122,9 @@ final class CommunityBrowseTest extends TestCase
         $this->addPost($author, 'Mine', ['visibility' => 'only_me']);
         $this->addPost($author, 'General', ['topic' => 'General Post', 'tags' => null]);
 
-        $this->get('/community')->assertInertia(fn (Assert $page) => $page->where('topicCounts.All', 2)->where('topicCounts.Agile', 1));
-        $this->actingAs($author)->get('/community')->assertInertia(fn (Assert $page) => $page->where('topicCounts.All', 4)->where('topicCounts.Agile', 3));
-        $this->actingAs($this->member())->get('/community')->assertInertia(fn (Assert $page) => $page->where('topicCounts.All', 3)->where('topicCounts.Agile', 2));
+        $this->get('/community')->assertInertia(fn (Assert $page) => $page->where('topicCounts.All', 2)->where('topicCounts.Agile & Scrum', 1));
+        $this->actingAs($author)->get('/community')->assertInertia(fn (Assert $page) => $page->where('topicCounts.All', 4)->where('topicCounts.Agile & Scrum', 3));
+        $this->actingAs($this->member())->get('/community')->assertInertia(fn (Assert $page) => $page->where('topicCounts.All', 3)->where('topicCounts.Agile & Scrum', 2));
     }
 
     public function test_a_draft_saved_on_home_opens_on_both_pages_for_its_author_only(): void

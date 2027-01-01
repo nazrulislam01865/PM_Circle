@@ -82,9 +82,12 @@ final class ResumeExport
         return $document;
     }
 
-    public function render(array $fields, array $document, string $format, ?string $templateId = null): Response
+    public function render(array $fields, array $document, string $format, ?string $templateId = null, ?array $layout = null): Response
     {
+        $metrics = ResumeLayout::metrics($layout);
         $template = ResumeBuilderTemplates::get($templateId);
+        // Joins lines that were only wrapped by the source document: the next one carries on in lower case.
+        if (isset($fields['summary'])) $fields['summary'] = preg_replace('/([^.!?:\r\n])[ \t]*\R[ \t]*(?=\p{Ll})/u', '$1 ', (string) $fields['summary']);
         $document = ResumeBuilderTemplates::project($document, $template);
         $sections = array_replace(array_fill_keys($template['sections'], ''), array_intersect_key(self::SECTIONS, array_flip($template['sections'])));
         $headers = ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'X-Frame-Options' => 'DENY'];
@@ -100,7 +103,7 @@ final class ResumeExport
             ]);
         }
         if ($format === 'pdf') {
-            return response()->view('profile.resume-export', compact('fields', 'document', 'format', 'template', 'sections'), 200, $headers);
+            return response()->view('profile.resume-export', compact('fields', 'document', 'format', 'template', 'sections', 'metrics'), 200, $headers);
         }
 
         abort_unless(class_exists(ZipArchive::class), 503, 'Word export is temporarily unavailable.');
@@ -111,7 +114,7 @@ final class ResumeExport
         try {
             abort_unless($zip->open($file, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true, 503, 'Word export is temporarily unavailable.');
             $opened = true;
-            foreach (ResumeWordDocument::parts($fields, $document, strtoupper(now()->format('M, Y')), $sections, $template['style'], $template['design'] ?? []) as $name => $content) {
+            foreach (ResumeWordDocument::parts($fields, $document, strtoupper(now()->format('M, Y')), $sections, $template['style'], $template['design'] ?? [], $metrics) as $name => $content) {
                 abort_unless($zip->addFromString($name, $content), 503, 'Word export is temporarily unavailable.');
             }
             $closed = $zip->close();

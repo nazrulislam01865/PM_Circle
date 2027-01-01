@@ -22,14 +22,14 @@
     --pm-ai-chat-empty-height: 7.5rem;
     /* Scaled A4 document typography; never used for application controls. */
     --pm-resume-paper-body: 1.68cqi;
-    --pm-resume-paper-name: 3.69cqi;
-    --pm-resume-paper-section: 2.68cqi;
-    --pm-cv-font: "Source Sans Pro", "Source Sans 3", var(--font-ui);
+    --pm-resume-paper-name: 3.024cqi;
+    --pm-resume-paper-section: 2.184cqi;
+    --pm-cv-font: "Source Sans Pro", "Source Sans 3", system-ui, Arial, sans-serif;
     --pm-cv-ink: #333333;
     --pm-cv-secondary: #5d5d5d;
     --pm-cv-muted: #777777;
-    --pm-cv-entry: 2.02cqi;
-    --pm-cv-subtitle: 2.02cqi;
+    --pm-cv-entry: 1.848cqi;
+    --pm-cv-subtitle: 1.848cqi;
     --pm-cv-small: 1.34cqi;
     --text-xs: var(--pm-guide-text-meta);
     /* Approved AI management prototype: compact admin-only typography roles.

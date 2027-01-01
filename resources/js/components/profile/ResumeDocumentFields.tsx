@@ -3,8 +3,8 @@ import { employmentTypes } from './profileResumeFields';
 import { ResumePeriodField } from './ResumePeriodField';
 import { ResumeRewriteActions } from './ResumeRewriteActions';
 import { FormField } from '@/components/pm/FormField';
-import { useEffect, useRef, type ReactNode } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { ResumeIconButton } from './ResumeIconButton';
 
 import { privateResumeSections, resumeRewriteLabel, type ResumeLongField, type ResumeEntry, type ResumeDocument, type ResumeSectionId } from './resumeFieldSchema';
@@ -31,14 +31,18 @@ export function ResumeRepeatableSection({ section, hiddenFields = [], rows, onCh
         focusEntry.current = null;
         target?.focus();
     },[rows.length]);
-    const remove = (index:number)=>{ focusEntry.current = Math.min(index,rows.length-2); if (focusEntry.current<0) focusEntry.current = 0; onChange(rows.filter((_,i)=>i!==index)); };
-    const add = ()=>{ focusEntry.current = rows.length; onChange([...rows,{}]); };
+    // Filled entries fold to one line, so a long résumé stays easy to scan. An entry with an error always opens.
+    const [open,setOpen] = useState<number[]>(()=>rows.length===1?[0]:[]);
+    const isOpen = (index:number)=>open.includes(index)||!rows[index]?.title?.trim()&&!rows[index]?.subtitle?.trim()||Object.keys(errors).some(key=>errors[key]&&key.startsWith(`document.${section.id}.${index}.`));
+    const toggle = (index:number)=>setOpen(isOpen(index)?open.filter(i=>i!==index):[...open,index]);
+    const remove = (index:number)=>{ setOpen(old=>old.filter(i=>i!==index).map(i=>i>index?i-1:i)); focusEntry.current = Math.min(index,rows.length-2); if (focusEntry.current<0) focusEntry.current = 0; onChange(rows.filter((_,i)=>i!==index)); };
+    const add = ()=>{ setOpen(old=>[...old,rows.length]); focusEntry.current = rows.length; onChange([...rows,{}]); };
     const experienceOrder = ['subtitle','title','employment_type','location','period','description','technical','soft'];
     const fields = (section.id === 'experience' ? [...section.fields].sort((a,b)=>experienceOrder.indexOf(a[0])-experienceOrder.indexOf(b[0])) : section.fields).filter(([key])=>!hiddenFields.includes(key));
     return <div ref={list} className="pm-resume-entry-list">
-        {rows.map((row,index)=><div key={index} className="pm-resume-entry-editor">
-            <div className="pm-resume-builder-row"><strong>{section.title} {index+1}</strong><ResumeIconButton className="pm-resume-remove-entry" disabled={disabled} onClick={()=>remove(index)} label={`Remove ${section.title} entry ${index+1}`}><Trash2 aria-hidden="true"/></ResumeIconButton></div>
-            <div className="pm-resume-field-grid">{fields.map(([key,label])=>{
+        {rows.map((row,index)=><div key={index} className={`pm-resume-entry-editor${isOpen(index)?'':' is-folded'}`}>
+            <div className="pm-resume-builder-row"><button type="button" className="pm-resume-entry-toggle" aria-expanded={isOpen(index)} aria-label={`${section.title} ${index+1}: ${row.title||'New entry'}`} onClick={()=>toggle(index)}><ChevronDown aria-hidden="true"/><span><strong>{row.title?.trim()||`${section.title} ${index+1}`}</strong>{(row.subtitle||row.period)&&<small>{[row.subtitle,row.period].filter(Boolean).join(' · ')}</small>}</span></button><ResumeIconButton className="pm-resume-remove-entry" disabled={disabled} onClick={()=>remove(index)} label={`Remove ${section.title} entry ${index+1}`}><Trash2 aria-hidden="true"/></ResumeIconButton></div>
+            {isOpen(index)&&<div className="pm-resume-field-grid">{fields.map(([key,label])=>{
                 const id=`resume-${section.id}-${index}-${key}`;
                 const error=errors[`document.${section.id}.${index}.${key}`];
                 const multiline=key==='description'||key==='courses';
@@ -57,7 +61,7 @@ export function ResumeRepeatableSection({ section, hiddenFields = [], rows, onCh
                         :<input id={id} className="pm-input" maxLength={255} disabled={disabled} value={value} aria-invalid={!!error} onChange={e=>update(e.target.value)}/>}
                     </FormField>
                 </div>;
-            })}</div>
+            })}</div>}
         </div>)}
         <button type="button" className="pm-button pm-button-outline pm-resume-add" disabled={disabled||rows.length>=20} onClick={add}><Plus aria-hidden="true"/> {section.id==='experience'?'Add experience':`Add ${section.title.toLowerCase()} entry`}</button>
     </div>;

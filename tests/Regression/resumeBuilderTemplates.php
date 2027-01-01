@@ -3,6 +3,7 @@ require __DIR__.'/../../app/Domain/Identity/Services/ResumeDocument.php';
 require __DIR__.'/../../app/Domain/Identity/Services/ResumeBuilderTemplates.php';
 require __DIR__.'/../../app/Domain/Identity/Services/ResumeExport.php';
 require __DIR__.'/../../app/Domain/Identity/Services/ResumeWordDocument.php';
+require __DIR__.'/../../app/Domain/Identity/Services/ResumeLayout.php';
 use App\Domain\Identity\Services\{ResumeBuilderTemplates, ResumeDocument, ResumeExport, ResumeWordDocument};
 function expect(bool $condition, string $message): void { if (!$condition) throw new RuntimeException($message); }
 $document = ['headline'=>'Engineer','experience'=>[['title'=>'Company','subtitle'=>'Engineer','employment_type'=>'Full-time','soft'=>'Private soft skills']], 'research'=>[['title'=>'Private research']], 'projects'=>[['title'=>'Project','team'=>'Private team']]];

@@ -50,6 +50,7 @@ final class ResumeAssistantRequest extends FormRequest
             $rules['document'][0] = 'required';
             return [
                 ...$rules,
+                ...\App\Domain\Identity\Services\ResumeLayout::rules(),
                 'format' => ['required', 'in:pdf,word'],
                 'template_id' => ['sometimes', 'string', \Illuminate\Validation\Rule::in(\App\Domain\Identity\Services\ResumeBuilderTemplates::ids())],
                 'name' => ['nullable', 'string', 'max:255'],

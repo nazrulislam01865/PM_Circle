@@ -183,3 +183,103 @@
         & .career-workbar .career-work-tools { margin-bottom: var(--pmw-space-3); }
     }
 }
+
+/* Editing workspace: one slim bar, then the form and the résumé share the whole screen. */
+.growth-ui > .wrap.pm-resume-route-body:has(> .is-editing) { width: 100%; max-width: none; padding-top: var(--pmw-space-4); }
+.pm-app.pm-member-sidebar-layout .pm-dash-body:has(.pm-resume-workspace.is-editing) { max-width: 98rem; }
+/* The site header scrolls away here, which gives its height to the résumé. */
+@media (min-width: 961px) { body:has(.pm-resume-workspace.is-editing) header.pm-member-compact-header { position: relative; } }
+.pm-app.pm-member-sidebar-layout .pm-resume-route-body > .pm-resume-workspace.pm-career-surface.is-editing {
+    --studio-top: var(--growth-nav-height, 65px);
+    @media (min-width: 961px) { --studio-top: 0px; --pm-profile-editor-header-top: 0px; }
+
+    max-width: none;
+
+    & .career-studio { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pmw-space-2) var(--pmw-space-4); margin-bottom: var(--pmw-space-3); }
+    & .career-studio-title { display: flex; align-items: center; gap: var(--pmw-space-3); min-width: 0; }
+    & .career-studio-title :is(h1, p) { margin: 0; }
+    & .career-studio-title h1 { color: var(--career-ink); font: var(--pmw-weight-bold) 1.25rem/1.25 var(--pmw-font); letter-spacing: normal; }
+    & .career-studio-title p { color: var(--career-quiet); font-size: var(--pmw-type-control); line-height: 1.3; }
+    & .career-studio-back { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border: var(--pmw-border-width) solid var(--resume-line); border-radius: var(--pmw-radius-button); background: var(--pmw-surface); color: var(--career-ink); cursor: pointer; }
+    & .career-studio-back:hover { border-color: var(--career-violet); color: var(--career-violet); }
+    & .career-studio-back:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+    & .career-studio svg { width: 1.125rem; height: 1.125rem; flex: none; }
+    & .career-studio .career-work-tools { margin: 0; padding: 3px; gap: 2px; background: var(--resume-soft); border-color: var(--resume-line); }
+    & .career-studio .career-work-tools button { min-height: 2.25rem; padding-block: 0; padding-inline: var(--pmw-space-4); font-weight: var(--pmw-weight-bold); }
+    & .career-studio-actions { display: flex; align-items: center; gap: var(--pmw-space-2); min-width: 0; }
+    & .career-studio-actions button { display: inline-flex; align-items: center; gap: var(--pmw-space-2); min-height: 2.5rem; min-width: 0; padding-block: 0; padding-inline: var(--pmw-space-3); font-size: var(--pmw-type-control); white-space: nowrap; }
+    & .career-studio-actions button span { overflow: hidden; max-width: 12rem; text-overflow: ellipsis; }
+
+    & .pm-resume-builder-notice { padding: var(--pmw-space-1) var(--pmw-space-4); margin-bottom: var(--pmw-space-3); }
+
+    /* Form */
+    & .career-editor-heading { gap: 2px; padding: var(--pmw-space-4) var(--resume-editor-inset, var(--pmw-space-5)) var(--pmw-space-2); }
+    & .career-editor-heading h2 { font-size: 1.25rem; }
+    & .career-editor-heading p { font-size: var(--pmw-type-control); }
+    & .career-section-nav { position: sticky; top: var(--studio-top); z-index: 8; background: var(--pmw-surface); border-bottom: var(--pmw-border-width) solid var(--resume-line); }
+    & .career-section-nav > div { position: relative; display: flex; gap: var(--pmw-space-1); overflow-x: auto; padding: var(--pmw-space-2) var(--resume-editor-inset, var(--pmw-space-5)); scrollbar-width: none; mask-image: linear-gradient(to right, transparent, #000 1.25rem, #000 calc(100% - 2.5rem), transparent); }
+    & .career-section-nav > div::-webkit-scrollbar { display: none; }
+    & .career-section-nav button { display: inline-flex; align-items: center; gap: var(--pmw-space-1); flex: none; min-height: 2.25rem; padding: 0 var(--pmw-space-3); border: 0; border-radius: 999px; background: transparent; color: var(--career-quiet); font: var(--pmw-weight-semibold) var(--pmw-type-control)/1.2 var(--pmw-font); cursor: pointer; }
+    & .career-section-nav button:hover { background: var(--resume-soft); color: var(--career-ink); }
+    & .career-section-nav button[aria-current="true"] { background: var(--pmw-primary-soft); color: var(--career-violet); }
+    & .career-section-nav button:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+    & .career-section-nav svg { width: .875rem; height: .875rem; color: #2f7d62; }
+    & .pm-resume-editor-section { scroll-margin-top: calc(var(--studio-top) + 4rem); }
+
+    & .pm-resume-entry-editor { padding: 0; gap: 0; }
+    & .pm-resume-entry-editor > .pm-resume-builder-row { flex-wrap: nowrap; gap: var(--pmw-space-1); padding: var(--pmw-space-1) var(--pmw-space-2); }
+    & .pm-resume-entry-editor > .pm-resume-field-grid { padding: var(--pmw-space-2) var(--pmw-space-4) var(--pmw-space-4); }
+    & .pm-resume-entry-toggle { display: flex; align-items: center; gap: var(--pmw-space-2); flex: 1; min-width: 0; min-height: 3rem; padding: var(--pmw-space-1) var(--pmw-space-2); border: 0; border-radius: var(--pmw-radius-button); background: transparent; color: var(--career-ink); font: inherit; text-align: start; cursor: pointer; }
+    & .pm-resume-entry-toggle:hover { background: var(--resume-soft); }
+    & .pm-resume-entry-toggle:focus-visible { outline: 3px solid var(--focus); outline-offset: -2px; }
+    & .pm-resume-entry-toggle > span { display: grid; min-width: 0; }
+    & .pm-resume-entry-toggle :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & .pm-resume-entry-toggle strong { font-weight: var(--pmw-weight-bold); }
+    & .pm-resume-entry-toggle small { color: var(--career-quiet); font-size: var(--pmw-type-control); }
+    & .pm-resume-entry-toggle svg { flex: none; width: 1.125rem; height: 1.125rem; color: var(--career-quiet); transition: transform .15s ease; }
+    & .pm-resume-entry-editor:not(.is-folded) > .pm-resume-builder-row .pm-resume-entry-toggle svg { transform: rotate(180deg); }
+    & .career-studio-save { display: none; }
+    @media (min-width: 961px) { & .pm-resume-builder .pm-resume-editor-footer { position: sticky; bottom: 0; z-index: 7; box-shadow: 0 -6px 16px rgb(28 23 58 / .06); } }
+
+    /* Résumé: a full-height pane with one toolbar. */
+    & .career-live-preview { --career-preview-top: var(--pmw-space-3); top: var(--career-preview-top); height: calc(100dvh - 2 * var(--pmw-space-3)); min-height: 26rem; max-height: none; background: var(--track); }
+    & .pm-resume-preview-controls { flex-wrap: nowrap; gap: var(--pmw-space-2); padding: var(--pmw-space-2) var(--pmw-space-3); border-block: 0 var(--pmw-border-width); border-color: var(--resume-line); background: var(--pmw-surface); }
+    & .career-live-preview .pm-resume-length { margin-inline-end: auto; flex-wrap: nowrap; }
+    & .career-live-preview .pm-resume-preview-controls .pm-resume-icon-button { width: 2.25rem; min-width: 2.25rem; height: 2.25rem; min-height: 2.25rem; border-color: transparent; }
+    & .career-live-preview .pm-resume-preview-controls .pm-resume-zoom-value { min-height: 2.25rem; min-width: 2.75rem; padding: 0; }
+    & .career-live-preview :is(.pm-resume-zoom, .pm-resume-view-tools) { gap: 0; }
+    & .career-live-preview .pm-resume-paper-viewport { padding: var(--pmw-space-4); background: var(--track); }
+    & .career-live-preview .pm-resume-paper { box-shadow: 0 2px 14px rgb(28 23 58 / .14); }
+    & .pm-cv-section[title] { cursor: pointer; border-radius: 2px; }
+    @media (hover: hover) { & .pm-cv-section[title]:hover { outline: 2px solid color-mix(in srgb, var(--career-violet) 45%, transparent); outline-offset: 3px; } }
+
+    @media (max-width: 75rem) { & .pm-resume-length-word { display: none; } }
+    /* Phones and tablets: one task at a time. The Preview tab shows the résumé, so the form is not followed by a second copy. */
+    @media (max-width: 960px) {
+        & .career-live-preview { display: none; }
+        & .career-studio { position: sticky; top: var(--studio-top); z-index: 12; margin-inline: -1rem; padding: var(--pmw-space-2) 1rem; background: var(--pmw-surface); border-bottom: var(--pmw-border-width) solid var(--resume-line); }
+        & .career-studio-title p { display: none; }
+        & .career-studio-save { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; min-height: 0; padding: 0; }
+        & .career-studio .career-work-tools { position: static; width: auto; }
+        & .career-section-nav { top: calc(var(--studio-top) + var(--studio-height, 4rem)); }
+        & .pm-resume-editor-section { scroll-margin-top: calc(var(--studio-top) + var(--studio-height, 4rem) + 4.25rem); }
+        & .pm-resume-preview-controls { flex-wrap: wrap; }
+        /* The tabs above already lead back to the form, and the export panel below holds the Word file. */
+        & .pm-resume-preview-only .pm-resume-fullscreen-actions { display: none; }
+    }
+    @media (max-width: 42rem) {
+        & .career-studio { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--pmw-space-2); }
+        & .career-studio-title { grid-column: 1; }
+        & .career-studio-title > div { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+        & .career-studio-back { width: 2.75rem; height: 2.75rem; }
+        & .career-studio .career-work-tools { grid-column: 2; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); flex-wrap: nowrap; }
+        & .career-studio .career-work-tools button { min-height: 2.5rem; padding-inline: var(--pmw-space-1); white-space: nowrap; }
+        & .career-studio-actions { display: none; }
+        & .pm-resume-preview-only .pm-resume-preview-card > header { display: none; }
+        & .pm-resume-preview-only .pm-resume-preview-controls { justify-content: space-between; gap: 0; padding-inline: var(--pmw-space-2); }
+        & .pm-resume-preview-only .pm-resume-view-tools { margin-inline-start: auto; gap: 0; }
+        & .pm-resume-preview-only .pm-resume-zoom { gap: 0; }
+        & .pm-resume-preview-only .pm-resume-zoom > .pm-resume-icon-button { display: none; }
+        & .pm-resume-preview-only .pm-resume-paper-viewport { padding: var(--pmw-space-2); }
+    }
+}

@@ -700,7 +700,7 @@ class ProfileController extends Controller
             'location' => implode(', ', array_filter([$user->profile?->city, $user->profile?->country])),
             'summary' => $user->profile?->about ?? '',
         ];
-        return app(\App\Domain\Identity\Services\ResumeExport::class)->render($fields, $document, $format);
+        return app(\App\Domain\Identity\Services\ResumeExport::class)->render($fields, $document, $format, null, \App\Domain\Identity\Services\ResumeLayout::forUser($user));
     }
 
     /**

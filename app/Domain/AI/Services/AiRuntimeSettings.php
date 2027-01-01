@@ -95,7 +95,7 @@ final class AiRuntimeSettings
      */
     public static function explicitCredentialSlots(string $slot): array
     {
-        return match ($slot) { 'daily_challenge_api_key' => [$slot, 'api_key'], 'editorial_image_api_key' => [$slot, 'api_key', 'daily_challenge_api_key'], default => [$slot] };
+        return match ($slot) { 'daily_challenge_api_key', 'resume_extract_api_key' => [$slot, 'api_key'], 'editorial_image_api_key' => [$slot, 'api_key', 'daily_challenge_api_key'], default => [$slot] };
     }
 
     /** Explicit per-operation selection, scoped to this worker invocation. */

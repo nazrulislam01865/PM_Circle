@@ -1,7 +1,7 @@
 import { applicationUrl } from '@/lib/application-url';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type MouseEvent, type ReactNode } from 'react';
-import { FileText, Info, UserRound, } from 'lucide-react';
+import { FileText, Info, LoaderCircle, UserRound, } from 'lucide-react';
 import { GrowthLayout } from '@/layouts/pm/GrowthLayout';
 import { FormField } from '@/components/pm/FormField';
 import { focusNextField, useSaveShortcut } from '@/components/profile/resumeKeyboard';
@@ -26,15 +26,19 @@ import '../../../css/pm-resume-redesign.css';
 import { ResumeStartPanel } from '@/components/profile/ResumeStartPanel';
 import { ResumeImportReview, importRows, importSource, type ImportRow } from '@/components/profile/ResumeImportReview';
 import { ResumeToolbar } from '@/components/profile/ResumeToolbar';
+import { ResumeStudioBar } from '@/components/profile/ResumeStudioBar';
+import { ResumeSectionNav } from '@/components/profile/ResumeSectionNav';
 import { applyResumeImportChoices, resumeImportChoices } from '@/components/profile/resumeImportChoices';
 
+import type { ResumeLayout } from '@/components/profile/resumeLayout';
+import { useResumeLayout } from '@/components/profile/useResumeLayout';
 import { privateResumeSections as resumeSections } from '@/components/profile/resumeFieldSchema';
 const jumpSections = [{id:'basic',label:'Basic details'},{id:'summary',label:'Personal Profile'},...resumeSections.map(section=>({id:section.id,label:section.title}))] as const;
 type Section = typeof jumpSections[number]['id'];
 type SuggestionTarget = { label: string; text: string; tailor?:boolean } & ({kind:'summary'} | {kind:'entry'; section:ResumeSectionId; index:number; field:ResumeLongField});
 type Draft = Partial<ResumeFields> & { version: string; document?: ResumeDocument; completed_groups?: BuilderGroupId[]; template_id?:string };
 type Extracted = { fields: Partial<ResumeFields>; document: Partial<ResumeDocument>; warnings: string[]; source_text: string; credits_charged?: number };
-type Props = ResumeAiProps & { profile: { fields: ResumeFields; version: string; extra: ResumeExtra; document: ResumeDocument }; draft: Draft | null; templates: ResumeBuilderTemplate[]; aiExtractionEnabled?: boolean; aiExtractionCreditRate?: number | null; aiUsage?: { remaining: number; allocated: number; resets: string } | null };
+type Props = ResumeAiProps & { profile: { fields: ResumeFields; version: string; extra: ResumeExtra; document: ResumeDocument }; draft: Draft | null; layout?: ResumeLayout; templates: ResumeBuilderTemplate[]; aiExtractionEnabled?: boolean; aiExtractionCreditRate?: number | null; aiUsage?: { remaining: number; allocated: number; resets: string } | null };
 const labels: Record<keyof ResumeFields, string> = { ...Object.fromEntries(resumeIdentityFields) as Record<typeof resumeIdentityFields[number][0],string>, company:'Company',summary:'Summary',period:'Employment period',responsibilities:'Responsibilities',skills:'Skills',degree:'Degree',institution:'Institution',certification:'Certification' };
 const limits: Record<keyof ResumeFields, number> = { name:255,email:255,role:80,company:150,location:241,summary:2000,period:110,responsibilities:4000,skills:5000,degree:180,institution:180,certification:100 };
 
@@ -42,13 +46,14 @@ function EditorSection({ id, icon, children }: { id: Section; icon: ReactNode; c
     return <section className="pm-resume-editor-section" id={`resume-${id}`} aria-labelledby={`resume-${id}-title`}><h3 id={`resume-${id}-title`}>{icon}{jumpSections.find(section=>section.id===id)?.label}</h3>{children}</section>;
 }
 
-export default function ResumeAssistant({ profile, draft, templates, resumes, features, aiExtractionEnabled = false, aiExtractionCreditRate = null, aiUsage = null }: Props) {
+export default function ResumeAssistant({ profile, draft, layout, templates, resumes, features, aiExtractionEnabled = false, aiExtractionCreditRate = null, aiUsage = null }: Props) {
     const { profileResumeImportsVisible, memberShell } = usePage<{ profileResumeImportsVisible?: boolean; memberShell?: { plan?: string; planName?: string } | null }>().props;
     const [data,setData] = useState<ResumeFields>(()=>Object.fromEntries(Object.entries(profile.fields).map(([key,value])=>[key, String(draft && key in draft ? draft[key as keyof ResumeFields] ?? '' : value ?? '')])) as ResumeFields);
     const [cv,setCv] = useState<ResumeDocument>(()=>normalizeResumeContacts(draft?.document ?? profile.document, draft?.name ?? profile.fields.name));
     const [version,setVersion] = useState(draft?.version ?? profile.version);
     const [templateId,setTemplateId]=useState(draft?.template_id??templates[0].id);
     const template=templates.find(t=>t.id===templateId)??templates[0];
+    const layoutControl=useResumeLayout(layout);
     const [pickerOpen,setPickerOpen]=useState(false);
     const [historyOpen,setHistoryOpen]=useState(false);
     const [deleteOpen,setDeleteOpen]=useState(false);
@@ -202,7 +207,7 @@ export default function ResumeAssistant({ profile, draft, templates, resumes, fe
     const exportCurrent = async (format: ResumeExportFormat) => {
         if (sample || busy || exportInFlight.current) return;
         exportInFlight.current=true;setExporting(format);setExportError('');
-        try { await exportResumeDraft(data,cv,format,template.id); }
+        try { await exportResumeDraft(data,cv,format,template.id,layoutControl.value); }
         catch(error) {setExportError(error instanceof Error?error.message:'Unable to export the résumé.');}
         finally {exportInFlight.current=false;setExporting(null);}
     };
@@ -323,23 +328,36 @@ export default function ResumeAssistant({ profile, draft, templates, resumes, fe
     const draftError=exportError||Object.entries(errors).find(([key,value])=>value&&key!=='upload')?.[1]||'';
     const completeGroups=useMemo(()=>resumeCompleteGroups(data, cv, template, completed),[data,cv,template,completed]);
     const openSection=(id:string)=>{navigateStage('editor');window.setTimeout(()=>{const first=resumeBuilderGroups.find(g=>g.id===id)?.sections[0];document.getElementById('resume-'+(id==='personal'?'basic':first))?.scrollIntoView({block:'start',behavior:'smooth'});},100);};
+    const editLongSection=(id:string)=>{
+        if(editorBusy)return;
+        // Already editing: only move the form, so an open AI suggestion stays where it is.
+        if(careerView!=='editor'||previewOnly||aiSection==='analysis')navigateStage('editor');
+        if(jumpSections.some(s=>s.id===id))setActiveSection(id as BuilderSection);
+        window.setTimeout(()=>{
+            const node=document.getElementById('resume-'+id);
+            // Gliding past many screens takes longer than it helps.
+            node?.scrollIntoView({block:'start',behavior:Math.abs(node.getBoundingClientRect().top)<2*window.innerHeight?'smooth':'instant'});
+        },previewOnly?100:0);
+    };
+    const formSections=jumpSections.filter(({id})=>id==='basic'||(id==='summary'?!template.basicFields||template.basicFields.includes('summary'):template.sections.includes(id))).map(({id,label})=>({id,label,filled:id==='basic'?Boolean(data.name.trim()&&data.email.trim()):id==='summary'?Boolean(data.summary.trim()):(cv[id]??[]).some(row=>Object.values(row).some(value=>value?.trim()))}));
+    const editing=careerView==='editor';
     const toolbar=<ResumeToolbar hasDraft={Boolean(draft)} templateName={template.name} done={completeGroups.length} total={resumeBuilderGroups.length} missing={resumeBuilderGroups.filter(g=>!completeGroups.includes(g.id)).map(g=>({id:g.id,label:g.label}))} busy={editorBusy || reviewBusy} locked={sample} exporting={exporting==='pdf'} exportDisabled={!!exporting} score={reviewScore} notice={deleteFinished?message:''} error={careerView==='editor'?(previewOnly?'':exportError):draftError} onSection={openSection} onEdit={careerView==='editor'?undefined:()=>navigateStage('editor')} onReview={features.some(f=>f.code==='resume_analyze')?()=>navigateStage('review'):undefined} onTemplate={openPicker} onHistory={()=>setHistoryOpen(true)} onExport={()=>void exportCurrent('pdf')} onDelete={()=>setDeleteOpen(true)}/>;
     return <GrowthLayout mainClassName="wrap pm-career-route-body pm-resume-route-body"><Head title="Resume Builder — PMwaypoint"/>
-        <div className={`pm-profile-page pm-resume-workspace pmw-prototype pm-career-surface career-entry`} ref={setWorkspace}>
+        <div className={`pm-profile-page pm-resume-workspace pmw-prototype pm-career-surface career-entry${editing?' is-editing':''}`} ref={setWorkspace}>
             <div className="pm-resume-builder">
-            <header className="career-hero"><div><span className="career-tag">Career tools</span><h1>AI Resume Builder</h1><p>Turn your experience into a clear resume you can update any time.</p></div><Link href={applicationUrl('/settings/profile?view=owner')}>My profile</Link></header>
+            {!editing&&<><header className="career-hero"><div><span className="career-tag">Career tools</span><h1>AI Resume Builder</h1><p>Turn your experience into a clear resume you can update any time.</p></div><Link href={applicationUrl('/settings/profile?view=owner')}>My profile</Link></header>
             <nav className="career-nav" aria-label="Resume builder">
                 {(['start', 'import'] as const).map(key => <button key={key} type="button" disabled={editorBusy || reviewBusy} aria-current={careerView === key ? 'page' : undefined} onClick={() => {navigateStage(key);}}>{key==='start'?'Start':'Import resume'}</button>)}
             </nav>
             <div className="career-notice" role="note"><b>Your private draft.</b> Review changes before saving. Your public profile is only updated if you choose to submit it.</div>
             <aside className="career-usage" aria-label="Resume Builder usage"><div><strong>{planLabel ? `Resume Builder · ${planLabel} plan` : 'Resume Builder'}</strong><p>{aiUsage ? `${aiUsage.remaining} of ${aiUsage.allocated} AI credits left · Resets ${new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Dhaka'}).format(new Date(aiUsage.resets))}` : 'Building, standard import and export use no AI credits.'}</p></div><div className="career-usage-links"><Link href={applicationUrl('/membership?view=usage')}>AI usage</Link><Link href={applicationUrl('/membership?view=plans')}>Compare plans</Link></div></aside>
-            {toolbar}
+            {toolbar}</>}
             {careerView === 'start' ? <>
                 <ResumeStartPanel fields={profile.fields} document={profile.document} hasDraft={Boolean(draft)} onEdit={()=>navigateStage('editor')} onImport={()=>navigateStage('import')} onFreshDraft={openFreshDraft} busy={editorBusy || !!exporting}/>
             </> : careerView === 'import' ? (extracted && !busy ? <ResumeImportReview fileName={uploadFile?.name??''} rows={rows} onRows={next=>{setRows(next);setUploadError('');}} choices={importChoices} keys={source.keys} warnings={extracted.warnings} sourceText={extracted.source_text} creditsCharged={extracted.credits_charged} busy={editorBusy} error={uploadError} onApply={applyExtracted} onAnother={()=>{setUploadFile(null);setExtracted(null);setRows([]);setUploadError('');}} onBack={()=>navigateStage('start')}/> : <section className="career-panel career-import-entry" aria-labelledby="career-import-entry">
                 <h2 id="career-import-entry">Import a resume</h2><p id="career-file-formats">Readable PDF, DOCX and TXT files up to 5 MB and 30,000 characters. For scanned PDFs, paste text after OCR. Nothing is added to your draft or profile until you approve it.</p>
                 {aiExtractionEnabled&&<label className="pm-account-check"><input type="checkbox" checked={useAiExtraction} disabled={editorBusy} onChange={event=>setUseAiExtraction(event.target.checked)}/><span>Organise with AI. By selecting this, you consent to sending extracted résumé text to the configured AI provider. {aiExtractionCreditRate===null?'Uses shared AI credits.':`${aiExtractionCreditRate} ${aiExtractionCreditRate===1?'credit':'credits'} per 1,000 tokens.`}</span></label>}
-                {busy&&uploadFile&&<p role="status">{importStage==='queued'?'Waiting for AI':importStage==='running'?'Extracting résumé with AI…':'Reading your document…'}</p>}
+                {busy&&uploadFile&&<p role="status" className="pm-resume-import-status"><LoaderCircle className="pm-activity-spin" aria-hidden="true"/>{importStage==='queued'?'Waiting for AI':importStage==='running'?'Extracting résumé with AI…':'Reading your document…'}</p>}
                 {uploadError&&uploadFile&&<div role="alert" className="pm-error">{uploadError}{uploadReference!==null&&<small> Support reference: #{uploadReference}</small>}{importMode==='ai'&&<button type="button" className="career-secondary" disabled={editorBusy} onClick={()=>void upload(uploadFile,false)}>Import without AI</button>}</div>}
                 <div className="career-import-grid">
                 <div className={`career-import-source career-dropzone${dragging?' is-dragging':''}`} onDragOver={event=>{event.preventDefault();if(!editorBusy)setDragging(true);}} onDragLeave={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node))setDragging(false);}} onDrop={event=>{event.preventDefault();setDragging(false);selectFile(event.dataTransfer.files);}}>
@@ -358,13 +376,12 @@ export default function ResumeAssistant({ profile, draft, templates, resumes, fe
                 {errors.upload && <p role="alert" className="pm-error">{errors.upload}</p>}
                 <p>Prefer typing? <button type="button" className="career-textlink" disabled={editorBusy} onClick={()=>navigateStage('editor')}>Enter details manually</button></p>
             </section>) : <>
-            <div className="career-workbar">
-            <div className="career-nav career-work-tools" role="group" aria-label="Résumé workspace">
+            <ResumeStudioBar templateName={template.name} saved={Boolean(draft)} locked={sample} busy={editorBusy} exporting={exporting==='pdf'} exportDisabled={!!exporting} onBack={()=>navigateStage('start')} onSave={()=>save('draft')} onTemplate={openPicker} onHistory={()=>setHistoryOpen(true)} onExport={()=>void exportCurrent('pdf')} tabs={<div className="career-nav career-work-tools" role="group" aria-label="Résumé workspace">
                 <button type="button" disabled={editorBusy || reviewBusy} aria-current={!previewOnly&&aiSection!=='analysis'?'page':undefined} onClick={()=>navigateStage('editor')}>Edit</button>
                 {(canAnalyze || canRewrite) && <button type="button" disabled={editorBusy||sample} aria-current={aiSection==='analysis'?'page':undefined} onClick={()=>navigateStage('review')}>AI Review</button>}
                 <button type="button" disabled={editorBusy || reviewBusy} aria-current={previewOnly?'page':undefined} onClick={()=>navigateStage('preview')}>Preview</button>
-            </div>
-            </div>
+            </div>}/>
+            {exportError&&!previewOnly&&<p className="pm-error" role="alert">{exportError}</p>}
             {sample && <div className="pm-resume-builder-notice" role="status"><Info aria-hidden="true"/>Demo workspace · Fictional sample data. Changes stay in this browser.<button type="button" className="pm-button pm-button-outline" onClick={()=>{setAiSection(null);setData(realDraft.current?.fields??profile.fields);setCv(realDraft.current?.document??profile.document);setCompleted(realDraft.current?.completed??[]);setStarted(realDraft.current?.started??[]);setTemplateId(realDraft.current?.templateId??templateId);realDraft.current=null;setSample(false);setErrors({});setMessage('');}}>Return to my resume</button></div>}
             {stale && !sample && <div className="pm-resume-builder-notice" role="alert">Your saved draft predates a profile update. <button type="button" className="pm-button pm-button-outline" disabled={editorBusy || !!exporting} onClick={openFreshDraft}>Reload profile details</button></div>}
             {previewOnly ? <div className="pm-resume-preview-only career-preview-layout" id="resume-full-preview">
@@ -381,12 +398,13 @@ export default function ResumeAssistant({ profile, draft, templates, resumes, fe
                     {exportError&&<p className="pm-error" role="alert">{exportError}</p>}
                     {profileResumeImportsVisible && <Link href={applicationUrl("/settings/profile?tab=imports")} className="pm-resume-suggest">Manage uploaded résumé</Link>}
                 </aside>
-                <ResumeDraftPreview data={data} document={committedPreviewCv} template={template} fullscreen onFullscreen={()=>navigateStage('editor')} onWordExport={sample?undefined:()=>exportCurrent('word')} onTemplate={openPicker} onExport={()=>exportCurrent('pdf')} exportDisabled={editorBusy||sample||!!exporting} controlsDisabled={editorBusy}/>
+                <ResumeDraftPreview data={data} document={committedPreviewCv} template={template} fullscreen layout={layoutControl} onSection={editLongSection} onFullscreen={()=>navigateStage('editor')} onWordExport={sample?undefined:()=>exportCurrent('word')} onTemplate={openPicker} onExport={()=>exportCurrent('pdf')} exportDisabled={editorBusy||sample||!!exporting} controlsDisabled={editorBusy}/>
             </div> : <>
                 <div className="pm-resume-builder-grid">
                 <div className="pm-resume-editor-column">
                 {aiSection==='analysis' && !sample ? <section className="career-panel career-review-panel"><div><h2>AI review</h2><p>Review your experience and wording without changing your draft. Verify suggested details before applying them.</p></div>{message.startsWith('Résumé draft updated') && <div className="career-usage career-savebar" role="status"><p>{message}</p><button type="button" className="career-secondary" disabled={editorBusy} onClick={()=>navigateStage('preview')}>View change</button></div>}{reviewExperiencePanel}{canAnalyze && !reviewField && <ResumeAiReview key="analysis" resumes={resumes} features={features} onBusyChange={setReviewBusy} initialReceipt={reviewReceipt} onReceiptChange={setReviewReceipt} reviewRequestKey={reviewRequestKey} initialSource={reviewSource} onSourceChange={setReviewSource} onClose={()=>navigateStage('editor')} currentDraft={resumeAnalysisContext(data,cv,features.find(feature=>feature.code==='resume_analyze')?.max_input_chars??18000)}/>}</section> : <div className="pm-resume-builder-card pm-resume-editor">
                     <div className="career-editor-heading"><h2 ref={resumeEditorHeading} tabIndex={-1}>Edit your resume</h2><p>Same fields as your profile. Your edits are saved in the draft only and appear in the preview.</p><p className="pm-resume-keys">Press Enter for the next field, or Ctrl+S to save the draft.</p></div>
+                    <ResumeSectionNav sections={formSections} onSelect={editLongSection}/>
                     <div ref={formScroll} className="pm-resume-form-scroll" onKeyDown={focusNextField} role="region" aria-label="Resume form" onFocusCapture={event=>{const id=(event.target as HTMLElement).closest('.pm-resume-editor-section')?.id.replace('resume-','');if(jumpSections.some(s=>s.id===id))setActiveSection(id as BuilderSection);}}>
                     <>{message.startsWith('Extracted details')&&<p role="status" className="pm-resume-builder-meta">{message}</p>}
                     <EditorSection id="basic" icon={<UserRound aria-hidden="true"/>}><div className="pm-resume-field-grid">{resumeIdentityFields.filter(([key])=>!template.basicFields||template.basicFields.includes(key)||key==='email'||(key==='role'&&template.basicFields.includes('headline'))).map(([key])=>field(key,false,key==='email'?'Change your account email in Edit profile.':key==='location'?'City, Country':undefined))}{contactFields.filter(([key])=>!template.basicFields||template.basicFields.includes(key)||(key==='headline'&&template.basicFields.includes('role'))).map(([key,label])=><FormField key={key} label={label} htmlFor={`resume-contact-${key}`} error={errors[`document.${key}`]}><input id={`resume-contact-${key}`} className="pm-input" maxLength={255} disabled={editorBusy} value={cv[key]??''} onChange={e=>updateContact(key,e.target.value)}/></FormField>)}</div></EditorSection>
@@ -398,15 +416,14 @@ export default function ResumeAssistant({ profile, draft, templates, resumes, fe
                 </div>}
                 </div>
                 <aside className="pm-resume-builder-aside career-live-preview" aria-label="Résumé preview and actions">
-                    <div className="career-live-heading"><div><strong>Live résumé preview</strong><p>Updates as you edit. Template: {template.name}</p></div><button type="button" className="career-secondary" disabled={editorBusy} onClick={()=>navigateStage('preview')}>Full preview</button></div>
-                    <ResumeDraftPreview data={previewData} document={previewCv} template={template} onTemplate={openPicker} activeSection={suggestionPreview!==null&&aiSection&&aiSection!=='analysis'?(aiSection.kind==='summary'?'summary':aiSection.section):activeSection} suggesting={suggestionPreview!==null} onFullscreen={()=>{if(reviewBusy)return;setAiSection(null);setSuggestionPreview(null);editorScroll.current=window.scrollY;setExportError('');navigateStage('preview');}} onExport={()=>exportCurrent('pdf')} exportDisabled={editorBusy||sample||!!exporting} controlsDisabled={editorBusy || reviewBusy}/>
+                    <ResumeDraftPreview data={previewData} document={previewCv} template={template} layout={layoutControl} onSection={editLongSection} activeSection={suggestionPreview!==null&&aiSection&&aiSection!=='analysis'?(aiSection.kind==='summary'?'summary':aiSection.section):activeSection} suggesting={suggestionPreview!==null} onFullscreen={()=>{if(reviewBusy)return;setAiSection(null);setSuggestionPreview(null);editorScroll.current=window.scrollY;setExportError('');navigateStage('preview');}} onExport={()=>exportCurrent('pdf')} exportDisabled={editorBusy||sample||!!exporting} controlsDisabled={editorBusy || reviewBusy}/>
                 </aside>
             </div></>}
             </>}
                         </div>
         </div>
         {historyOpen&&<ResumeHistoryDialog onClose={()=>setHistoryOpen(false)} onRestore={(content,savedAt)=>{restoreVersion(content,savedAt);if(careerView!=='editor')navigateStage('editor');}}/>}
-        {pickerOpen&&<ResumeTemplatePicker templates={templates} active={template.id} data={data} document={cv} busy={busy} onClose={()=>setPickerOpen(false)} onApply={selected=>{if(selected.id===templateId){setPickerOpen(false);return;}if(sample){setTemplateId(selected.id);setCompleted([]);selectGroup('personal');setPickerOpen(false);}else save('draft',false,selected);}}/>}
+        {pickerOpen&&<ResumeTemplatePicker templates={templates} active={template.id} data={data} document={cv} busy={busy} layout={layoutControl} onClose={()=>setPickerOpen(false)} onApply={selected=>{if(selected.id===templateId){setPickerOpen(false);return;}if(sample){setTemplateId(selected.id);setCompleted([]);selectGroup('personal');setPickerOpen(false);}else save('draft',false,selected);}}/>}
         <Dialog open={freshDraftOpen} onOpenChange={setFreshDraftOpen}>
             <DialogContent className="pmw-prototype pm-resume-builder-dialog" onOpenAutoFocus={event=>{event.preventDefault();cancelFreshDraft.current?.focus();}} onCloseAutoFocus={event=>{event.preventDefault();(freshDraftTrigger.current ?? resumeEditorHeading.current)?.focus();}}>
                 <DialogHeader><DialogTitle>Start a fresh draft from your profile?</DialogTitle><DialogDescription>This replaces the details currently open in the editor. Your saved draft stays as it is until you save, and your profile will not change.</DialogDescription></DialogHeader>

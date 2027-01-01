@@ -35,5 +35,5 @@ foreach (['lesson_ai_assistant', 'course_starting_point', 'resume_analyze', 'res
     $check($feature, ['slot' => 'daily_challenge_api_key'], 'Different routing pool');
 }
 $check('resume_extract', ['slot' => 'resume_extract_api_key', 'health_code' => 'PROVIDER_MODEL_NOT_FOUND'], null);
-$check('resume_extract', [], 'Different routing pool');
+$check('resume_extract', [], null);
 echo "Passed {$count} credential selection checks.\n";

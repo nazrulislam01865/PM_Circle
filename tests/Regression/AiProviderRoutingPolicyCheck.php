@@ -27,7 +27,7 @@ foreach (array_keys(AiFeatureCatalog::FEATURES) as $feature) {
         verify(in_array($slot, AiFeatureRouting::compatibleSlots($feature), true));
     }
 }
-verify(AiFeatureRouting::compatibleSlots('resume_extract') === ['resume_extract_api_key']);
+verify(AiFeatureRouting::compatibleSlots('resume_extract') === ['resume_extract_api_key', 'api_key']);
 verify(!AiFeatureRouting::supportsAdapter('resume_extract','gemini'));
 verify(!AiFeatureRouting::supportsAdapter('resume_extract','anthropic'));
 verify(!AiFeatureRouting::supportsAdapter('unknown_feature','openai'));

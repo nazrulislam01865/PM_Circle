@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, ChevronLeft, ChevronRight, Eye, Palette } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import type { ResumeLayoutControl } from './useResumeLayout';
 import { ResumeDraftPreview, type ResumeFields } from './ResumeDraftPreview';
 import { ResumeTemplateCatalogThumbnail } from './ResumeTemplateCatalogThumbnail';
 import { visibleResumeDocument, type ResumeBuilderTemplate } from './resumeBuilderTemplates';
@@ -8,7 +9,8 @@ import type { ResumeDocument } from './resumeFieldSchema';
 
 const PAGE_SIZE = 6;
 
-export function ResumeTemplatePicker({ templates, active, data, document, busy, onClose, onApply }: {
+export function ResumeTemplatePicker({ templates, active, data, document, busy, layout, onClose, onApply }: {
+    layout?: ResumeLayoutControl;
     templates: ResumeBuilderTemplate[];
     active: string;
     data: ResumeFields;
@@ -48,7 +50,7 @@ export function ResumeTemplatePicker({ templates, active, data, document, busy, 
             <div className="pm-resume-template-content" key={large ? 'large' : `${category}-${currentPage}`}>
                 {large && selected && previewDocument ? <>
                     <button type="button" className="pm-resume-suggest" disabled={busy} onClick={() => setLarge(false)}><ChevronLeft aria-hidden="true"/> Back to gallery</button>
-                    <ResumeDraftPreview data={data} document={previewDocument} template={selected}/>
+                    <ResumeDraftPreview data={data} document={previewDocument} template={selected} layout={layout}/>
                 </> : <>
                     <p className="pm-resume-builder-meta pm-resume-template-gallery-hint">Layout previews use sample content. Select Preview Large to see your résumé.</p>
                     <div className="pm-resume-template-grid">

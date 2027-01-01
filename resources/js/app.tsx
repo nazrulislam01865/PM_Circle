@@ -6,6 +6,8 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AuthLayout from '@/layouts/auth-layout';
 import { NavigationSkeleton } from '@/components/loading/NavigationSkeleton';
+import { ActivityLoader } from '@/components/loading/ActivityLoader';
+import { watchActivity } from '@/lib/activity';
 import { ensureFullPageStyles } from '@/lib/homepageStyles';
 import { prepareMemberPublicLayout, prepareMemberSiteHeader } from '@/layouts/pm/memberPublicLayoutLoader';
 import { revealActiveTabSoon } from '@/lib/reveal-active-tab';
@@ -18,6 +20,8 @@ const pages = import.meta.glob<{ default: ComponentType }>('./pages/**/*.tsx');
 
 // Apply the saved appearance before any page mounts.
 initializeTheme();
+// Every upload and save on every page shows a loader.
+watchActivity();
 
 // Inertia retains <html> across visits, including browser back/forward.
 // Sync only on navigation, not prefetch, to keep the admin boundary intact.
@@ -84,6 +88,7 @@ void createInertiaApp({
             <TooltipProvider delayDuration={0}>
                 {app}
                 <NavigationSkeleton />
+                <ActivityLoader />
                 <Toaster />
                 <ShareHost />
             </TooltipProvider>

@@ -29,21 +29,21 @@ final class GrowthConversationsTest extends TestCase
         $author = User::factory()->create(['onboarding_step' => 3]);
         $reader = User::factory()->create(['onboarding_step' => 3]);
         $this->actingAs($author)->post('/posts', ['title' => 'Decision log', 'body' => 'Share a decision log.',
-            'topic' => 'Question', 'growth_topic' => 'Leadership', 'return_to' => 'community'])->assertRedirect(route('community.index'));
+            'topic' => 'Question', 'growth_topic' => 'Leadership & People Management', 'return_to' => 'community'])->assertRedirect(route('community.index'));
         $post = Post::where('title', 'Decision log')->sole();
-        $this->assertSame(['Leadership'], $post->tags);
-        $this->patchJson('/posts/'.$post->id, ['title' => 'Decision journal', 'body' => 'Updated details.', 'topic' => 'Experience', 'growth_topic' => 'Agile'])->assertOk()->assertJsonPath('topic', 'Experience');
-        $this->assertSame(['Agile'], $post->refresh()->tags);
-        $this->patchJson('/posts/'.$post->id, ['title' => 'Decision log', 'body' => 'Share a decision log.', 'topic' => 'Question', 'growth_topic' => 'Leadership'])->assertOk();
-        $this->getJson('/community/post-options')->assertOk()->assertJsonPath('topics.3', 'Leadership');
+        $this->assertSame(['Leadership & People Management'], $post->tags);
+        $this->patchJson('/posts/'.$post->id, ['title' => 'Decision journal', 'body' => 'Updated details.', 'topic' => 'Experience', 'growth_topic' => 'Agile & Scrum'])->assertOk()->assertJsonPath('topic', 'Experience');
+        $this->assertSame(['Agile & Scrum'], $post->refresh()->tags);
+        $this->patchJson('/posts/'.$post->id, ['title' => 'Decision log', 'body' => 'Share a decision log.', 'topic' => 'Question', 'growth_topic' => 'Leadership & People Management'])->assertOk();
+        $this->getJson('/community/post-options')->assertOk()->assertJsonPath('topics.4', 'Leadership & People Management');
         $author->profile()->updateOrCreate([], ['visibility' => 'public']);
         $this->actingAs($reader)->postJson('/members/'.$author->id.'/follow')->assertOk()->assertJsonPath('following', true);
         $this->get('/community?tab=following&view=latest')->assertOk()->assertInertia(fn ($p) => $p->where('posts.data.0.id', $post->id));
         $this->deleteJson('/members/'.$author->id.'/follow')->assertOk()->assertJsonPath('following', false);
         $this->get('/community?tab=following&view=latest')->assertOk()->assertInertia(fn ($p) => $p->has('posts.data', 0));
-        $this->actingAs($reader)->get('/community?topic=Question&tag=Leadership')->assertOk()->assertInertia(fn ($p) => $p
+        $this->actingAs($reader)->get('/community?topic=Question&tag=Leadership+%26+People+Management')->assertOk()->assertInertia(fn ($p) => $p
             ->component('community/Feed')->where('growthClapEnabled', true)->has('posts.data', 1)->where('posts.data.0.id', $post->id));
-        $this->get('/community?tag=Communication')->assertOk()->assertInertia(fn ($p) => $p->has('posts.data', 0));
+        $this->get('/community?tag=General+Discussion')->assertOk()->assertInertia(fn ($p) => $p->has('posts.data', 0));
         $this->postJson('/posts/'.$post->id.'/reactions', ['type' => 'clap'])->assertOk()->assertJsonPath('reaction', 'clap')->assertJsonPath('breakdown.clap', 1);
         $this->postJson('/posts/'.$post->id.'/save')->assertSuccessful();
         $this->get('/saved-posts')->assertOk()->assertInertia(fn ($p) => $p->component('community/SavedPosts')->where('posts.data.0.viewer_saved', true)->where('posts.data.0.viewer_reaction', 'clap'));
@@ -58,18 +58,18 @@ final class GrowthConversationsTest extends TestCase
         $reader = User::factory()->create(['onboarding_step' => 3]);
         for ($i = 0; $i < 24; $i++) {
             $p = Post::create(['author_id' => $author->id, 'title' => "Discussion $i", 'body' => 'Details', 'topic' => 'Discussion',
-                'tags' => ['Agile'], 'status' => 'published', 'visibility' => 'public', 'published_at' => now()->subDays(30 - $i)]);
+                'tags' => ['Agile & Scrum'], 'status' => 'published', 'visibility' => 'public', 'published_at' => now()->subDays(30 - $i)]);
             if ($i < 2) {
                 DB::table('post_reactions')->insert(['post_id' => $p->id, 'user_id' => $reader->id, 'type' => 'like', 'created_at' => now(), 'updated_at' => now()]);
             }
             $ids[] = $p->id;
         }
-        $this->get('/community?sort=liked&tag=Agile')->assertOk()->assertInertia(function ($p) use (&$cursor, $ids) {
+        $this->get('/community?sort=liked&tag=Agile+%26+Scrum')->assertOk()->assertInertia(function ($p) use (&$cursor, $ids) {
             $p->where('posts.data.0.id', $ids[1])->where('posts.data.1.id', $ids[0])->has('posts.data', 20);
             $cursor = $p->toArray()['props']['posts']['next_cursor'];
         });
-        $this->getJson('/community/feed-page?'.http_build_query(['sort' => 'liked', 'tag' => 'Agile', 'cursor' => $cursor]))->assertOk()->assertJsonCount(4, 'data');
-        $this->getJson('/community/feed-page?'.http_build_query(['sort' => 'liked', 'tag' => 'Leadership', 'cursor' => $cursor]))->assertUnprocessable();
+        $this->getJson('/community/feed-page?'.http_build_query(['sort' => 'liked', 'tag' => 'Agile & Scrum', 'cursor' => $cursor]))->assertOk()->assertJsonCount(4, 'data');
+        $this->getJson('/community/feed-page?'.http_build_query(['sort' => 'liked', 'tag' => 'Leadership & People Management', 'cursor' => $cursor]))->assertUnprocessable();
     }
 
     public function test_owner_settings_highlights_and_comments_are_persistent_and_scoped(): void

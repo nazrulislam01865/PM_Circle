@@ -256,18 +256,18 @@ html[data-pm-brand="growth"] .pm-insights .pm-insight-prose :is(h2,h3,h4),
 html[data-pm-brand="growth"] .nl-newsroom-detail .nl-article :is(h1,.nl-article-body) { font-family: var(--pmw-font); }
 /* A shared role bridge covers legacy app headings; a feature may still use a
    distinct hero role or a true document/print role instead of a page title. */
-html[data-pm-brand="growth"] :is(.pm-page-shell,.pm-dashboard,.growth-ui) main :is(h1,h2,h3,h4):not(.co-cert-print *) {
+html[data-pm-brand="growth"] :is(.pm-page-shell,.pm-dashboard,.growth-ui) main :is(h1,h2,h3,h4):not(.co-cert-print *, .pm-resume-paper *) {
     font-family: var(--pmw-font);
 }
 html[data-pm-brand="growth"] :is(.pm-page-shell,.pm-dashboard) main h1:not(.gr-hero *, .pm-v2-hero *, .aip-hero *, .career-hero *, .growth-auth-intro *, .pmw-type-hero, .co-cert-print *) {
     font-size: var(--pmw-type-h1);
     font-weight: var(--pmw-weight-bold);
 }
-html[data-pm-brand="growth"] :is(.pm-page-shell,.pm-dashboard) main h2:not(.co-cert-print *) {
+html[data-pm-brand="growth"] :is(.pm-page-shell,.pm-dashboard) main h2:not(.co-cert-print *, .pm-resume-paper *) {
     font-size: var(--pmw-type-h2);
     font-weight: var(--pmw-weight-bold);
 }
-html[data-pm-brand="growth"] :is(.pm-page-shell,.pm-dashboard) main h3:not(.co-cert-print *) {
+html[data-pm-brand="growth"] :is(.pm-page-shell,.pm-dashboard) main h3:not(.co-cert-print *, .pm-resume-paper *) {
     font-size: var(--pmw-type-h3);
     font-weight: var(--pmw-weight-semibold);
 }

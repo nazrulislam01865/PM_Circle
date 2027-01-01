@@ -3,6 +3,7 @@ require __DIR__.'/../../app/Domain/Identity/Services/ResumeDocument.php';
 require __DIR__.'/../../app/Domain/Identity/Services/ResumeBuilderTemplates.php';
 require __DIR__.'/../../app/Domain/Identity/Services/ResumeExport.php';
 require __DIR__.'/../../app/Domain/Identity/Services/ResumeWordDocument.php';
+require __DIR__.'/../../app/Domain/Identity/Services/ResumeLayout.php';
 require __DIR__.'/../../app/Services/Resume/ResumeTemplateParser.php';
 require __DIR__.'/../../app/Services/Resume/ResumeCatalogTemplateImport.php';
 require __DIR__.'/../../app/Services/Resume/ResumeTextExtractor.php';

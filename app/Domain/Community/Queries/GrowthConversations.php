@@ -14,7 +14,26 @@ final class GrowthConversations
 
     public const LEGACY = ['Questions', 'I learned', 'From my project', 'Ask the community', 'Poll'];
 
-    public const TOPICS = ['Project Management', 'Career Growth', 'AI & Technology', 'Leadership', 'Communication', 'Business Analysis', 'Product Management', 'Agile'];
+    public const TOPICS = [
+        'Project & Program Management',
+        'Business Analysis & Requirements',
+        'Product Management',
+        'Agile & Scrum',
+        'Leadership & People Management',
+        'Workplace Challenges',
+        'Career & Professional Development',
+        'Communication & Stakeholder Management',
+        'Technology, AI & Innovation',
+        'Business & Entrepreneurship',
+        'Certifications & Professional Exams',
+        'Learning & Knowledge Sharing',
+        'Job Opportunities & Career Advice',
+        'Productivity & Personal Development',
+        'Industry Trends & Insights',
+        'Ethics & Professional Practices',
+        'General Discussion',
+        'Other',
+    ];
 
     public const CATEGORY = 'community_growth_topic';
 

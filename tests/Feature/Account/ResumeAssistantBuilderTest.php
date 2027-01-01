@@ -46,7 +46,7 @@ final class ResumeAssistantBuilderTest extends TestCase
         $this->actingAs($user)->post('/dashboard/resume-assistant', $payload)->assertRedirect()->assertSessionHasNoErrors();
         $this->get('/dashboard/resume-assistant')->assertInertia(fn ($page) => $page->has('templates', 6)->where('draft.template_id', 'essential-minimal')->where('draft.completed_groups', ['experience', 'additional'])->where('draft.document.research.0.title', 'Hidden research sentinel'));
         $this->assertNull($user->fresh()->profile?->private_resume_document);
-        $this->postJson('/dashboard/resume-assistant/export', [...$payload, 'format' => 'pdf'])->assertOk()->assertDontSee('Hidden research sentinel')->assertDontSee('Hidden skill sentinel')->assertSee('Company');
+        $this->postJson('/dashboard/resume-assistant/export', [...$payload, 'format' => 'pdf'])->assertOk()->assertSee('Hidden research sentinel')->assertSee('Hidden skill sentinel')->assertSee('Company');
         $this->postJson('/dashboard/resume-assistant/export', [...$payload, 'format' => 'pdf', 'template_id' => 'oxford-classic'])->assertOk()->assertSee('Hidden research sentinel');
         $this->post('/dashboard/resume-assistant', [...$payload, 'template_id' => 'unknown'])->assertSessionHasErrors('template_id');
         $document['experience'] = [['description' => 'Incomplete entry']];

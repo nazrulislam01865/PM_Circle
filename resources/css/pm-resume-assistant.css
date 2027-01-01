@@ -40,33 +40,36 @@
 .pm-resume-preview-card > header { padding: var(--s3) var(--s4); }
 /* A4 document uses its own centrally defined template roles, not application headings. */
 .pm-resume-paper-frame { background: var(--track); padding: var(--s3); container-type: inline-size; position: relative; display: grid; gap: var(--s3); }
-.pm-resume-paper { box-sizing: border-box; background: var(--surface); color: var(--pm-cv-ink); min-height: 141.4286cqi; padding: 3cqi 5.5cqi 5cqi; box-shadow: var(--pm-guide-shadow); font: var(--regular) var(--pm-resume-paper-body)/1.35 var(--resume-font, var(--pm-cv-font)); overflow-wrap: anywhere; display: flex; flex-direction: column; min-width: 0; }
+.pm-resume-paper { box-sizing: border-box; background: var(--surface); color: var(--pm-cv-ink); min-height: 141.4286cqi; padding: var(--resume-top, 3.333cqi) var(--resume-side, 5.714cqi) var(--resume-bottom, 3.81cqi); box-shadow: var(--pm-guide-shadow); font: var(--regular) var(--pm-resume-paper-body)/var(--resume-line, 1.25) var(--resume-font, var(--pm-cv-font)); overflow-wrap: anywhere; display: flex; flex-direction: column; min-width: 0; }
 .pm-cv-measure { position: absolute; visibility: hidden; pointer-events: none; inset: 0 0 auto; margin: var(--s3); min-height: 0; box-shadow: none; }
 .pm-cv-page-content { flex: 1; }
-.pm-resume-paper-header { text-align: center; padding-bottom: 2cqi; }
-.pm-resume-paper-frame .pm-resume-paper h2 { color: var(--resume-accent, var(--resume-default-accent, var(--pm-cv-ink))); font: var(--regular) var(--pm-resume-paper-name)/1.15 var(--resume-font, var(--pm-cv-font)); margin: 0; letter-spacing: normal; }
+.pm-resume-paper-header { text-align: center; padding-bottom: calc(2.38cqi * var(--resume-gap, .7)); }
+/* .pm-cv-block keeps the site's page heading and paragraph sizes out of the document. */
+.pm-resume-paper-frame .pm-resume-paper .pm-cv-block h2 { color: var(--resume-accent, var(--resume-default-accent, var(--pm-cv-ink))); font: var(--regular) var(--pm-resume-paper-name)/1.15 var(--resume-font, var(--pm-cv-font)); margin: 0; letter-spacing: normal; }
 .pm-resume-paper-header > strong { display: block; color: var(--pm-cv-muted); font-size: var(--pm-cv-subtitle); font-style: italic; }
 .pm-resume-paper-header > .pm-cv-current-role { display:block; color:var(--pm-cv-secondary); font-weight:600; }
 .pm-resume-paper-header > p { color: var(--pm-cv-muted); font-style: italic; }
-.pm-cv-contact { display: flex; justify-content: center; flex-wrap: wrap; gap: .4cqi 1.1cqi; margin-top: 2cqi; font-size: var(--pm-cv-small); }
+.pm-cv-contact { display: flex; justify-content: center; flex-wrap: wrap; gap: .4cqi 1.1cqi; margin-top: calc(1.9cqi * var(--resume-gap, .7)); font-size: var(--pm-cv-small); }
 .pm-cv-contact span { display: inline-flex; align-items: center; gap: .35cqi; max-width: 100%; overflow-wrap: anywhere; }
 .pm-cv-contact span + span { border-inline-start: 1px solid var(--pm-cv-muted); padding-inline-start: 1cqi; }
 .pm-cv-contact svg { width: 1.3cqi; height: 1.3cqi; flex: none; }
-.pm-resume-paper-frame .pm-resume-paper h3 { display: flex; align-items: baseline; gap: .8cqi; color: var(--resume-accent, var(--resume-default-accent, var(--pm-cv-ink))); font: var(--bold) var(--pm-resume-paper-section)/1.25 var(--resume-font, var(--pm-cv-font)); margin: 1.7cqi 0 .9cqi; }
+.pm-resume-paper-frame .pm-resume-paper .pm-cv-block h3 { letter-spacing: normal; display: flex; align-items: baseline; gap: .8cqi; color: var(--resume-accent, var(--resume-default-accent, var(--pm-cv-ink))); font: var(--bold) var(--pm-resume-paper-section)/1.25 var(--resume-font, var(--pm-cv-font)); margin: max(.95cqi, calc(1.9cqi * var(--resume-gap, .7))) 0 calc(.95cqi * var(--resume-gap, .7)); }
 .pm-resume-paper h3::after { content: ''; flex: 1; border-bottom: 1px solid currentColor; }
-.pm-resume-paper-frame .pm-resume-paper p { margin: 0; white-space: pre-wrap; }
+.pm-resume-paper-frame .pm-resume-paper .pm-cv-block p { margin: 0; white-space: pre-wrap; line-height: inherit; letter-spacing: normal; }
 .pm-cv-block { display: flow-root; }
-.pm-resume-paper-entry { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,36%); gap:1.2cqi; align-items:start; padding-top: .8cqi; padding-bottom: .45cqi; break-inside:avoid; }
+.pm-resume-paper-entry { display:grid; grid-template-columns:minmax(0,1fr) fit-content(36%); gap:1.2cqi; align-items:start; padding-top: max(.5cqi, calc(1.05cqi * var(--resume-gap, .7))); padding-bottom: calc(.48cqi * var(--resume-gap, .7)); break-inside:avoid; }
 .pm-resume-paper-entry:not(:has(.pm-resume-paper-entry-side)) { grid-template-columns:minmax(0,1fr); }
 .pm-resume-paper-entry-main { min-width:0; }
+.pm-cv-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:3cqi; align-items:start; }
+.pm-cv-pair > * { min-width:0; }
 .pm-resume-paper-entry-main > strong { display:block; font-size:var(--pm-cv-entry); }
 .pm-resume-paper-entry-main > p { color:var(--pm-cv-secondary); }
 .pm-resume-paper-entry-side { min-width:0; display:grid; justify-items:end; gap:.35cqi; text-align:right; overflow-wrap:anywhere; }
 .pm-resume-paper-entry-side > em { display:block; font-size:var(--pm-cv-small); }
-.pm-resume-paper .pm-cv-bullet { position: relative; padding-inline-start: 1.4cqi; padding-bottom: .15cqi; }
+.pm-resume-paper .pm-cv-bullet { position: relative; padding-inline-start: 1.9cqi; padding-bottom: calc(.19cqi * var(--resume-gap, .7)); }
 .pm-cv-bullet::before { content: '•'; position: absolute; inset-inline-start: 0; }
-.pm-cv-label-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,3fr); gap: 1cqi; padding-block: .3cqi; }
-.pm-cv-achievement { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,5fr) minmax(0,1fr); gap: .6cqi; padding-block: .3cqi; }
+.pm-cv-label-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,3fr); gap: 1cqi; padding-block: calc(.29cqi * var(--resume-gap, .7)); }
+.pm-cv-achievement { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,5fr) minmax(0,1fr); gap: .6cqi; padding-block: calc(.29cqi * var(--resume-gap, .7)); }
 .pm-cv-achievement > :last-child { text-align: end; }
 .pm-cv-footer { display: flex; justify-content: space-between; color: var(--pm-cv-muted); font-size: var(--pm-cv-small); margin-top: 1cqi; }
 .pm-resume-entry-editor { display: grid; gap: var(--s3); padding: var(--s3); border: 1px solid var(--border); border-radius: var(--radius-control); }
@@ -296,7 +299,7 @@
 .pm-resume-paper-frame.resume-modern .pm-resume-paper-header { border-block-start:.55cqi solid var(--resume-accent, var(--resume-default-accent)); padding-block-start:1.3cqi; }
 .pm-resume-paper-frame.resume-modern .pm-resume-paper h2 { font-weight:var(--bold); }
 .pm-resume-paper-frame.resume-minimal .pm-resume-paper h2 { font-weight:var(--bold); }
-.pm-resume-paper-frame.resume-minimal .pm-resume-paper h3 { font-size:calc(var(--pm-resume-paper-section) * .8125); letter-spacing:.07em; text-transform:uppercase; }
+.pm-resume-paper-frame.resume-minimal .pm-resume-paper h3 { font-size:calc(var(--pm-resume-paper-section) * .85); letter-spacing:.07em; text-transform:uppercase; }
 .pm-resume-paper-frame.resume-minimal .pm-resume-paper h3::after { display:none; }
 .pm-resume-ai-options { display:grid; gap:var(--s2); }
 .pm-resume-ai-options button[aria-pressed="true"] { background:var(--blue-soft); border-color:var(--blue); color:var(--blue); }
@@ -653,16 +656,16 @@
 .pm-resume-admin-tile-actions > button:last-child[aria-label^="Delete"] { color:var(--danger, #b42318); }
 .pm-resume-paper-frame.resume-amber-sidebar .pm-resume-paper { padding:0 0 3cqi; }
 .pm-resume-paper-frame.resume-amber-sidebar .pm-cv-page-content { display:grid; grid-template-columns:minmax(0, 33%) minmax(0, 67%); align-items:stretch; }
-.pm-resume-paper-frame.resume-amber-sidebar .pm-cv-sidebar { background:var(--resume-sidebar, var(--gx-bg-fcb11c)); color:var(--gx-text-161616); padding:4cqi 2.4cqi; min-width:0; }
-.pm-resume-paper-frame.resume-amber-sidebar .pm-cv-main { padding:4cqi 3cqi; min-width:0; }
+.pm-resume-paper-frame.resume-amber-sidebar .pm-cv-sidebar { background:var(--resume-sidebar, var(--gx-bg-fcb11c)); color:var(--gx-text-161616); padding:calc(var(--resume-top, 3.333cqi) + .48cqi) calc(var(--resume-side, 5.714cqi) * 5 / 12); min-width:0; }
+.pm-resume-paper-frame.resume-amber-sidebar .pm-cv-main { padding:calc(var(--resume-top, 3.333cqi) + .48cqi) calc(var(--resume-side, 5.714cqi) * 5 / 12); min-width:0; }
 .pm-resume-paper-frame.resume-amber-sidebar .pm-resume-paper-header { text-align:left; }
-.pm-resume-paper-frame.resume-amber-sidebar .pm-resume-paper h2 { font-size:3cqi; font-weight:var(--bold); }
-.pm-resume-paper-frame.resume-amber-sidebar .pm-resume-paper h3 { font-size:2.2cqi; text-transform:uppercase; }
+.pm-resume-paper-frame.resume-amber-sidebar .pm-resume-paper h2 { font-weight:var(--bold); }
+.pm-resume-paper-frame.resume-amber-sidebar .pm-resume-paper h3 { font-size:calc(var(--pm-resume-paper-section) * .85); text-transform:uppercase; }
 .pm-resume-paper-frame.resume-amber-sidebar .pm-cv-contact { display:grid; justify-content:start; gap:.5cqi; }
 .pm-resume-paper-frame.resume-amber-sidebar .pm-cv-contact span { white-space:normal; overflow-wrap:anywhere; }
 .pm-resume-paper-frame.resume-amber-sidebar .pm-cv-sidebar :is(strong,em,p) { color:inherit; }
-.pm-resume-paper-frame.resume-amber-sidebar .pm-resume-paper-entry { grid-template-columns:minmax(0,1fr); gap:.35cqi; }
-.pm-resume-paper-frame.resume-amber-sidebar .pm-resume-paper-entry-side { justify-items:start; text-align:left; }
+.pm-resume-paper-frame.resume-amber-sidebar .pm-cv-sidebar .pm-resume-paper-entry { grid-template-columns:minmax(0,1fr); gap:.35cqi; }
+.pm-resume-paper-frame.resume-amber-sidebar .pm-cv-sidebar .pm-resume-paper-entry-side { justify-items:start; text-align:left; }
 .pm-resume-paper-frame.resume-amber-sidebar .pm-cv-sidebar :is(.pm-cv-label-row,.pm-cv-achievement) { display:block; }
 .pm-resume-paper-frame.resume-amber-sidebar .pm-cv-footer { padding-inline:3cqi; }
 
@@ -677,3 +680,35 @@
 .pm-resume-admin-preview-dialog .pm-resume-native-pdf { height:65dvh; }
 
 .pm-resume-builder .pm-resume-review-action.has-score { background:var(--warning-soft); color:var(--warning); border-color:currentColor; }
+
+.pm-resume-import-status { display:flex; align-items:center; gap:var(--s2); font-weight:var(--semibold); }
+.pm-resume-import-status svg { width:1.25rem; height:1.25rem; flex:none; color:var(--blue); }
+/* Résumé length: page count, one-tap fit and the layout settings. */
+.pm-resume-length { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s2); min-width:0; color:var(--ink); font-size:var(--text-sm); }
+.pm-career-surface .pm-resume-length :is(.career-primary,.career-secondary),.pm-resume-length-toggle { display:inline-flex; align-items:center; gap:var(--s1); min-height:2.25rem; padding:0 var(--s3); font-size:var(--text-sm); border-radius:var(--radius-control); white-space:nowrap; }
+.pm-resume-length-toggle { border:1px solid var(--border); background:var(--surface); color:var(--ink); cursor:pointer; }
+.pm-resume-length-toggle:hover,.pm-resume-length-toggle[aria-expanded="true"] { border-color:var(--blue); background:var(--blue-soft); }
+.pm-resume-length-toggle strong { font-variant-numeric:tabular-nums; }
+.pm-resume-length-word { color:var(--muted); }
+.pm-resume-length-toggle.is-over strong { color:var(--red, #b42318); }
+.pm-resume-length-toggle[aria-expanded="true"] svg:last-child { transform:rotate(180deg); }
+.pm-resume-length :is(button,.pm-resume-length-toggle):focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
+.pm-resume-length button svg { width:1rem; height:1rem; flex:none; }
+/* Floats over the document, so opening it never shrinks the résumé. */
+.pm-resume-preview-controls { position:relative; z-index:6; }
+.pm-resume-length-panel { position:absolute; z-index:6; top:calc(100% + var(--s2)); left:var(--s3); display:grid; gap:var(--s3); width:min(25rem,calc(100% - 2 * var(--s3))); max-height:min(70dvh,32rem); overflow:auto; box-sizing:border-box; padding:var(--s4); border:1px solid var(--border); border-radius:var(--pm-guide-radius-card); background:var(--surface); box-shadow:0 18px 44px rgb(28 23 58 / .18); }
+.pm-resume-length-choice { display:grid; gap:var(--s1); min-width:0; }
+.pm-resume-length-choice > span { font-weight:var(--semibold); }
+.pm-resume-length-choice > div { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:2px; padding:3px; border-radius:var(--radius-control); background:var(--track); }
+.pm-resume-length-choice button { min-width:0; min-height:2.125rem; padding:0 var(--s1); border:0; border-radius:calc(var(--radius-control) - 2px); background:transparent; color:var(--ink); font:inherit; cursor:pointer; }
+.pm-resume-length-choice button[aria-pressed="true"] { background:var(--surface); color:var(--blue); font-weight:var(--semibold); box-shadow:0 1px 3px rgb(28 23 58 / .2); }
+.pm-resume-length-advice { padding:var(--s3); border-radius:var(--radius-control); background:var(--canvas); }
+.pm-resume-length-advice p { margin:0 0 var(--s2); }
+.pm-resume-length-advice ul { display:flex; flex-wrap:wrap; gap:var(--s2); margin:0; padding:0; list-style:none; }
+.pm-resume-length-advice small { color:var(--muted); }
+.pm-resume-length-foot { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s2); }
+.pm-resume-length-foot > p { flex:1 1 12rem; margin:0; color:var(--muted); }
+.pm-resume-length-foot > span { display:inline-flex; align-items:center; gap:var(--s1); }
+.pm-resume-length-foot > span svg { width:1rem; height:1rem; }
+@media (max-width:47.99rem) { .pm-career-surface .pm-resume-length :is(.career-primary,.career-secondary),.pm-resume-length-toggle,.pm-resume-length-choice button { min-height:var(--control-touch); } }
+@media print { .pm-resume-length { display:none; } }

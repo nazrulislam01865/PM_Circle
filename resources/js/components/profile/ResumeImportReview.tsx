@@ -2,7 +2,7 @@ import { privateResumeSections, type ResumeDocument, type ResumeEntry } from './
 import type { ResumeFields } from './ResumeDraftPreview';
 import type { resumeImportChoices } from './resumeImportChoices';
 
-const scalars = {name:'Name',role:'Role',company:'Company',location:'Location',summary:'Summary',period:'Employment period',responsibilities:'Responsibilities',skills:'Skills',degree:'Degree',institution:'Institution',certification:'Certification'} as const;
+const scalars = {name:'Name',role:'Role',company:'Company',location:'Location',summary:'Summary',period:'Employment period',responsibilities:'Responsibilities',skillList:'Skill list',degree:'Degree',institution:'Institution',certification:'Certification'} as const;
 const contacts = {headline:'Headline',phone:'Phone',portfolio:'Portfolio',github:'GitHub',linkedin:'LinkedIn'} as const;
 const sections = Object.fromEntries(privateResumeSections.map(s=>[s.id,s.title])) as Record<string,string>;
 const entryLabels: Record<string,string> = {title:'Title',subtitle:'Subtitle',location:'Location',period:'Period',description:'Description',courses:'Courses',technical:'Technical skills',soft:'Soft skills',team:'Team',employment_type:'Employment type'};
@@ -10,13 +10,16 @@ const entryLabels: Record<string,string> = {title:'Title',subtitle:'Subtitle',lo
 export type ImportRow = { id: number; kind: string; value: string; entry: ResumeEntry; add: boolean };
 type Choice = ReturnType<typeof resumeImportChoices>[number];
 
+// The single skills text box shares its field name with the Skills section, so its rows go by another kind.
+const fieldOf = (kind: string) => kind === 'skillList' ? 'skills' : kind;
+
 const isScalar = (kind: string) => kind in scalars || kind in contacts;
 
 /** One editable row for every value the extraction found. */
 export function importRows(fields: Partial<ResumeFields>, doc: Partial<ResumeDocument>): ImportRow[] {
     const rows: ImportRow[] = [];
     const push = (kind: string, value: string, entry: ResumeEntry = {}) => rows.push({id:rows.length,kind,value,entry,add:false});
-    for (const key of Object.keys(scalars)) { const v=fields[key as keyof ResumeFields]; if (v?.trim()) push(key,v); }
+    for (const key of Object.keys(scalars)) { const v=fields[fieldOf(key) as keyof ResumeFields]; if (v?.trim()) push(key,v); }
     for (const key of Object.keys(contacts)) { const v=doc[key as keyof typeof contacts]; if (v?.trim()) push(key,v); }
     for (const s of privateResumeSections) for (const entry of doc[s.id] ?? []) push(s.id,'',{...entry});
     return rows;
@@ -26,7 +29,7 @@ export function importRows(fields: Partial<ResumeFields>, doc: Partial<ResumeDoc
 export function importSource(rows: ImportRow[]) {
     const fields: Record<string,string> = {}, document: Record<string,unknown> = {}, keys = new Map<number,string>();
     for (const row of rows) {
-        if (row.kind in scalars) { fields[row.kind]=row.value; keys.set(row.id,'basic:'+row.kind); }
+        if (row.kind in scalars) { fields[fieldOf(row.kind)]=row.value; keys.set(row.id,'basic:'+fieldOf(row.kind)); }
         else if (row.kind in contacts) { document[row.kind]=row.value; keys.set(row.id,'contact:'+row.kind); }
         else { const list=(document[row.kind] ??= []) as ResumeEntry[]; keys.set(row.id,`entry:${row.kind}:${list.length}`); list.push(row.entry); }
     }

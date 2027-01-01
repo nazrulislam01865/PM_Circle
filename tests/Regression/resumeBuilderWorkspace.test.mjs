@@ -45,7 +45,7 @@ test('native scrolling and sticky action zones, save-success completion, and sha
     assert.doesNotMatch(page+read('resources/js/components/profile/ResumeDraftPreview.tsx'),/onWheel|ctrlKey/);
     assert.match(page,/onSuccess:page=>\{[\s\S]*setCompleted\(nextCompleted\)[\s\S]*if\(advance&&activeIndex/);
     assert.match(page,/document:cv,version,action,[^}]*completed_groups:nextCompleted/);
-    assert.match(page,/exportResumeDraft\(data,cv,format,template.id\)/);
+    assert.match(page,/exportResumeDraft\(data,cv,format,template.id,layoutControl.value\)/);
     assert.match(page,/suggestionPreview!==null/);
 });
 
@@ -78,8 +78,8 @@ test('compact icon tools retain descriptive labels, zoom actions and explicit sa
     assert.match(button,/aria-label=\{label\}/);
     assert.match(button,/<TooltipContent>\{label\}<\/TooltipContent>/);
     for(const label of ['Zoom out','Zoom in','Fit width','Fit to Page','Fullscreen preview','Export PDF']) assert.ok(preview.includes(`label="${label}"`));
-    assert.match(preview,/aria-pressed=\{zoom==='width'\}/);
-    assert.match(preview,/aria-pressed=\{zoom==='fit'\}/);
+    // One button that always offers the other view.
+    assert.match(preview,/zoom==='width'\?<ResumeIconButton label="Fit to Page"/);
     assert.match(preview,/onClick=\{\(\)=>setZoom\(100\)\}/);
     assert.match(preview,/className="pm-resume-template-name"/);
     assert.match(fields,/label=\{`Remove \$\{section.title\} entry \$\{index\+1\}`\}/);
@@ -158,7 +158,7 @@ test('live completeness reflects existing profile, imports and edits without mar
     const page=read('resources/js/pages/account/ResumeAssistant.tsx');
     assert.match(page,/resumeCompleteGroups\(data, cv, template, completed\)/);
     assert.match(read('resources/js/components/profile/ResumeToolbar.tsx'),/aria-label="Résumé content completeness" max=\{total\} value=\{done\}/);
-    assert.match(page,/\{toolbar\}\s*\{careerView === 'start'/);
+    assert.match(page,/\{toolbar\}<\/>\}\s*\{careerView === 'start'/);
 });
 test('split workspace shows two cards and preserves the paper and scroll regions',()=>{
     const css=read('resources/css/pm-resume-assistant.css');

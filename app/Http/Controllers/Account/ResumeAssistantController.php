@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use App\Http\Requests\Settings\ResumeAssistantRequest;
 use App\Domain\Identity\Services\ResumeAssistantProfile;
 use App\Domain\Identity\Services\ResumeHistory;
+use App\Domain\Identity\Services\ResumeLayout;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -34,7 +35,7 @@ final class ResumeAssistantController extends Controller
         if ($encrypted = $request->session()->get('resume_assistant.'.$request->user()->id)) {
             try { $draft = json_decode(Crypt::decryptString($encrypted), true, flags: JSON_THROW_ON_ERROR); } catch (\Throwable) { $request->session()->forget('resume_assistant.'.$request->user()->id); }
         }
-        return Inertia::render('account/ResumeAssistant', ['aiUsage' => rescue(function () use ($request) { $usage = app(\App\Domain\AI\Services\MemberAiUsage::class)->summary($request->user(), includeActivity: false); return isset($usage['remaining'], $usage['allocated'], $usage['periodEnd']) ? ['remaining' => (int) $usage['remaining'], 'allocated' => (int) $usage['allocated'], 'resets' => $usage['periodEnd']] : null; }, null, false), 'profile' => $snapshot, 'draft' => $draft, 'templates' => \App\Domain\Identity\Services\ResumeBuilderTemplates::catalog(), 'resumes' => $request->user()->resumes()->latest('id')->limit(30)->get(['id', 'original_name']), 'features' => $features, 'aiExtractionEnabled' => MemberFeatureAccess::resumeAi($plan) && app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->enabled(), 'aiExtractionCreditRate' => MemberFeatureAccess::resumeAi($plan) && app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->enabled() ? app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->creditRate() : null]);
+        return Inertia::render('account/ResumeAssistant', ['aiUsage' => rescue(function () use ($request) { $usage = app(\App\Domain\AI\Services\MemberAiUsage::class)->summary($request->user(), includeActivity: false); return isset($usage['remaining'], $usage['allocated'], $usage['periodEnd']) ? ['remaining' => (int) $usage['remaining'], 'allocated' => (int) $usage['allocated'], 'resets' => $usage['periodEnd']] : null; }, null, false), 'profile' => $snapshot, 'layout' => ResumeLayout::forUser($request->user()), 'draft' => $draft, 'templates' => \App\Domain\Identity\Services\ResumeBuilderTemplates::catalog(), 'resumes' => $request->user()->resumes()->latest('id')->limit(30)->get(['id', 'original_name']), 'features' => $features, 'aiExtractionEnabled' => MemberFeatureAccess::resumeAi($plan) && app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->enabled(), 'aiExtractionCreditRate' => MemberFeatureAccess::resumeAi($plan) && app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->enabled() ? app(\App\Domain\AI\Services\ResumeExtractionSettings::class)->creditRate() : null]);
     }
     public function extract(Request $request, \App\Services\Resume\ResumeTextExtractor $reader, \App\Services\Resume\ResumeTemplateParser $parser): \Illuminate\Http\JsonResponse
     {
@@ -127,7 +128,15 @@ final class ResumeAssistantController extends Controller
     {
         $data = $request->validated();
         // Export the reviewed editor snapshot only; never save or modify a profile.
-        return $exports->render(array_intersect_key($data, array_flip(['name', 'email', 'role', 'location', 'summary'])), $data['document'], $data['format'], $data['template_id'] ?? null);
+        return $exports->render(array_intersect_key($data, array_flip(['name', 'email', 'role', 'location', 'summary'])), $data['document'], $data['format'], $data['template_id'] ?? null, $data['layout'] ?? ResumeLayout::forUser($request->user()));
+    }
+
+    /** Remembers the member's length and spacing choices for the preview, PDF and Word. */
+    public function saveLayout(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $data = $request->validate(ResumeLayout::rules('layout', 'required'));
+
+        return response()->json(['layout' => ResumeLayout::saveFor($request->user(), $data['layout'])])->header('Cache-Control', 'private, no-store');
     }
 
     public function history(Request $request, ResumeHistory $history): \Illuminate\Http\JsonResponse

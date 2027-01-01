@@ -441,7 +441,7 @@ function AdminFrame({ children, active, selectedHomeSection, onSelectHomeSection
                         <item.icon size={18} aria-hidden="true"/><span>{item.title}</span>
                     </Link>)}
                 </div>}
-                <Link href={applicationUrl("/admin/newsletter")} aria-current={active === '/admin/newsletter' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin/newsletter' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><Newspaper size={18} aria-hidden="true"/><span>Newsletter</span></Link>
+                <Link href={applicationUrl("/admin/newsletter/review")} aria-current={active === '/admin/newsletter' ? 'page' : undefined} className={`pm-admin-nav-link ${active === '/admin/newsletter' ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}><Newspaper size={18} aria-hidden="true"/><span>Newsletter</span></Link>
                 <h2 className="pm-admin-nav-label pm-admin-nav-label-separate">Website &amp; navigation</h2>
                 <Link href={applicationUrl("/admin/branding")} aria-current={isBranding ? 'page' : undefined}
                     className={`pm-admin-nav-link ${isBranding ? 'is-active' : ''}`} onClick={() => setMobileOpen(false)}>

@@ -22,6 +22,7 @@ final class NewsletterReview
     public static function words(string $markdown): int
     {
         // Chart markup and table rules are not prose, so they do not count towards the length.
+        $markdown = NewsletterPictures::strip($markdown);
         $markdown = preg_replace('~<svg\b.*?</svg>~is', ' ', $markdown) ?? $markdown;
 
         return count(preg_split('/\s+/u', trim(preg_replace('/[#*_>`~|:\-]+/', ' ', strip_tags($markdown)) ?? ''), -1, PREG_SPLIT_NO_EMPTY) ?: []);
@@ -32,15 +33,19 @@ final class NewsletterReview
      * visual is a separate, server-controlled pipeline). Raw HTML -- GFM tables and a small inline-SVG
      * allow-list for statistics charts/graphs -- passes through {@see NewsletterArticleSanitizer}, which
      * fails closed: unparseable or unrecognized markup is removed rather than ever published unsanitized.
+     *
+     * @param  array<int, string>  $pictures  web address of each picture that may be shown; any other picture is left out
      */
-    public static function html(string $markdown): string
+    public static function html(string $markdown, array $pictures = []): string
     {
+        [$markdown, $figures] = NewsletterPictures::mark($markdown, $pictures);
         $markdown = self::prepare($markdown);
         $html = NewsletterArticleSanitizer::clean(Str::markdown($markdown, ['html_input' => 'allow', 'allow_unsafe_links' => false]));
         if ($html === null) {
             // The raw HTML in this revision could not be parsed safely: fall back to the strict baseline.
             $html = Str::markdown($markdown, ['html_input' => 'strip', 'allow_unsafe_links' => false]);
         }
+        $html = NewsletterPictures::place($html, $figures);
         $section = 0;
 
         return preg_replace_callback('/<h2>/', static function () use (&$section): string {
@@ -101,6 +106,11 @@ final class NewsletterReview
                 'cover_status' => $settings['hero'] ? 'queued' : 'none', 'cover_queued_at' => $settings['hero'] ? now() : null, 'publication_at' => $publication, 'created_at' => now(), 'updated_at' => now(),
             ]);
             DB::table('newsletter_sources')->whereIn('id', array_column($plan['sources'], 'id'))->update(['used_at' => now(), 'updated_at' => now()]);
+            $body = NewsletterPictures::assign($id, $fields['body_markdown']);
+            if ($body !== $fields['body_markdown']) {
+                $fields['body_markdown'] = $body;
+                DB::table('newsletter_issues')->where('id', $id)->update(['body_markdown' => $body]);
+            }
             $this->version($id, 1, $fields, null);
 
             return $id;
@@ -159,7 +169,7 @@ final class NewsletterReview
                 throw ValidationException::withMessages(['slug' => 'This web address is empty or already used.']);
             }
             $fields = ['category' => $data['category'], 'title' => $data['title'], 'slug' => $slug, 'summary' => $data['summary'], 'meta_description' => $data['meta_description'],
-                'takeaways' => json_encode(array_values($data['takeaways']), JSON_THROW_ON_ERROR), 'body_markdown' => $data['body_markdown']];
+                'takeaways' => json_encode(array_values($data['takeaways']), JSON_THROW_ON_ERROR), 'body_markdown' => NewsletterPictures::assign($id, $data['body_markdown'])];
             $before = self::payload($issue);
             foreach (['editorial_type', 'geography'] as $classification) {
                 $fields[$classification] = array_key_exists($classification, $data) ? $data[$classification] : ($before[$classification] ?? null);
@@ -224,6 +234,9 @@ final class NewsletterReview
             && ! NewsletterCallout::hasRenderableVisual($issue->body_markdown)) {
             $warnings[] = 'No usable body visual is present. Add an appropriate visual or explicitly confirm this editorial exception.';
         }
+        $pictures = NewsletterPictures::problems($issue);
+        $blocking = [...$blocking, ...$pictures['blocking']];
+        $warnings = [...$warnings, ...$pictures['warnings']];
         if ($issue->confidence < $settings['confidence']) {
             $warnings[] = "Confidence $issue->confidence% is below the $settings[confidence]% gate.";
         }
@@ -449,6 +462,9 @@ final class NewsletterReview
                         return 0;
                     }
                     $cover = ['cover_status' => $issue->cover_path ? 'ready' : ($settings['cover_fallback'] ? 'fallback' : 'failed'), 'cover_error' => 'IMAGE_PROVIDER_STATUS_UNKNOWN'];
+                }
+                if (! $cover && NewsletterPictures::holds($issue, self::COVER_WAIT_MINUTES)) {
+                    return 0;
                 }
                 if (in_array($cover['cover_status'] ?? $issue->cover_status, ['failed', 'unknown'], true)) {
                     DB::table('newsletter_issues')->where('id', $id)->update([...$cover, 'status' => 'pending_review', 'publication_at' => null, 'review_reasons' => json_encode([...(json_decode($issue->review_reasons ?? '[]', true) ?: []), 'The hero image could not be created.']), 'updated_at' => now()]);

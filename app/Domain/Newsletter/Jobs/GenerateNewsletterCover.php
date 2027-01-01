@@ -11,6 +11,7 @@ use App\Domain\AI\Support\AiFailure;
 use App\Domain\AI\Support\AiHttp;
 use App\Domain\Newsletter\Services\NewsletterAi;
 use App\Domain\Newsletter\Services\NewsletterCoverPrompt;
+use App\Domain\Newsletter\Services\NewsletterPictures;
 use App\Domain\Newsletter\Services\NewsletterReview;
 use App\Domain\Newsletter\Services\NewsletterSettings;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -52,11 +53,10 @@ final class GenerateNewsletterCover implements ShouldQueue
             if (! config('newsletter.enabled') || ! $connection->ready()) {
                 throw new AiFailure('IMAGE_PROVIDER_NOT_CONFIGURED', 503);
             }
-            ['model' => $model, 'size' => $size] = $connection->configuration();
-            // The image connection is shared with other modules, so its size is checked and never changed here.
-            if (! EditorialImageConnection::ratioMatches($size, '16:9')) {
-                throw new AiFailure('IMAGE_RATIO_NOT_SUPPORTED', 422);
-            }
+            ['model' => $model, 'size' => $shared] = $connection->configuration();
+            // Other modules share this connection, so the cover asks for its own 16:9 size.
+            $size = EditorialImageConnection::widescreen($model, $shared)
+                ?? throw new AiFailure('IMAGE_RATIO_NOT_SUPPORTED', 422);
             $key = $runtime->credential($slot);
             $account = $runtime->credentialAccounting($slot);
             $price = EditorialImageConnection::price($model);
@@ -121,6 +121,8 @@ final class GenerateNewsletterCover implements ShouldQueue
             $this->release($unknown ? 'IMAGE_PROVIDER_STATUS_UNKNOWN' : ($failure instanceof AiFailure ? $failure->safeCode : 'IMAGE_PROCESSING_FAILED'));
         } finally {
             $runtime->clearCredentialSelection($slot);
+            // Pictures inside the article follow the cover, so they start once it is settled.
+            rescue(fn () => NewsletterPictures::start($this->issueId));
         }
     }
 
@@ -136,5 +138,6 @@ final class GenerateNewsletterCover implements ShouldQueue
             app(AiDirectUsage::class)->unknown((int) $request);
         }
         $this->release('IMAGE_PROVIDER_STATUS_UNKNOWN');
+        NewsletterPictures::start($this->issueId);
     }
 }

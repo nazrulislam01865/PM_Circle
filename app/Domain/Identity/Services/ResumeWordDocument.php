@@ -69,7 +69,7 @@ final class ResumeWordDocument
         return $tables;
     }
 
-    public static function parts(array $fields, array $document, string $date, ?array $sections = null, string $templateStyle = 'classic', array $design = [], ?array $metrics = null): array
+    public static function parts(array $fields, array $document, string $date, ?array $sections = null, string $templateStyle = 'classic', array $design = [], ?array $metrics = null, ?array $arrangement = null): array
     {
         $metrics ??= ResumeLayout::metrics(null);
         $gap = fn (float $twips): int => (int) round($twips * $metrics['gap']);
@@ -91,13 +91,20 @@ final class ResumeWordDocument
         if ($contacts) $body .= self::text(implode($amber ? "\n" : ' | ', $contacts), 'Contacts');
         $sidebar = $amber ? $body : '';
         if ($amber) $body = '';
-        $narrow = $amber ? ResumeLayout::sidebarSections($fields, $document, array_keys($sections ?? ResumeExport::SECTIONS)) : [];
+        $titles = $sections ?? ResumeExport::SECTIONS;
+        $arrangement ??= ResumeLayout::arrange($fields, $document, array_keys($titles), null, $amber);
+        $narrow = $arrangement['side'];
         // Where dates line up on the right of the sidebar layout's main column.
         $dateStop = (int) round(7062 * (11906 - 2 * $metrics['side'] * 5 / 12 * 56.7) / 10540) - 480;
-        if (trim((string) ($fields['summary'] ?? '')) !== '') {
-            $body .= self::text($amber ? 'Resume Objective' : 'Personal Profile', 'Section').self::text((string) $fields['summary']);
-        }
-        foreach (($sections ?? ResumeExport::SECTIONS) as $section => $title) {
+        foreach ($arrangement['order'] as $section) {
+            if ($section === 'summary') {
+                if (trim((string) ($fields['summary'] ?? '')) === '') continue;
+                $content = self::text($amber ? 'Resume Objective' : 'Personal Profile', 'Section').self::text((string) $fields['summary']);
+                if ($amber && in_array($section, $narrow, true)) $sidebar .= $content;
+                else $body .= $content;
+                continue;
+            }
+            $title = $titles[$section];
             $rows = ResumeExport::rows($document, $section);
             if (!$rows) continue;
             if ($amber) {

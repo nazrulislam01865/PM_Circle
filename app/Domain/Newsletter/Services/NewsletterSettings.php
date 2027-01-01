@@ -60,6 +60,8 @@ final class NewsletterSettings
             'fallback' => 'evergreen', 'confidence' => 75,
             'word_range' => '600-850', 'headline_max' => 85, 'auto_seo' => true, 'verified_urls' => true, 'ai_layout' => true,
             'tags' => true, 'references' => true, 'visuals' => 'always',
+            // Most pictures AI may add inside one article, each drawn to match the cover.
+            'pictures' => 1,
             'hero' => true, 'hero_style' => 'varied', 'cover_fallback' => true,
             'image_rules' => null, 'image_instructions' => '',
             'max_retries' => 2, 'monthly_cap' => 15,
@@ -93,7 +95,7 @@ final class NewsletterSettings
             'confidence' => ['required', 'integer', 'between:50,100'],
             'word_range' => ['required', Rule::in(self::WORD_RANGES)], 'headline_max' => ['required', 'integer', 'between:40,120'],
             'auto_seo' => ['required', 'boolean'], 'verified_urls' => ['required', 'boolean'], 'ai_layout' => ['required', 'boolean'],
-            'tags' => ['required', 'boolean'], 'references' => ['required', 'boolean'], 'visuals' => ['required', Rule::in(self::VISUALS)],
+            'tags' => ['required', 'boolean'], 'references' => ['required', 'boolean'], 'visuals' => ['required', Rule::in(self::VISUALS)], 'pictures' => ['sometimes', 'integer', 'between:0,'.NewsletterPictures::MAX],
             'hero' => ['required', 'boolean'], 'hero_style' => ['required', Rule::in(self::HERO_STYLES)], 'cover_fallback' => ['required', 'boolean'],
             ...ImageRules::validation('image_rules', 'nullable'), 'image_instructions' => ['nullable', 'string', 'max:4000'],
             'max_retries' => ['required', 'integer', 'between:0,3'], 'monthly_cap' => ['required', 'numeric', 'between:1,500'],

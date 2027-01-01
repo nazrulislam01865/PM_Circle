@@ -28,10 +28,9 @@ export function TopicsStep({
     return (
         <>
             <div className="nl-step-heading">
-                <h2>2. Topics, audience &amp; freshness</h2>
+                <h2>2. Topics and readers</h2>
                 <p>
-                    Define your editorial beats, target readers, and
-                    anti-boredom rotation rules.
+                    What AI writes about, and who it writes for.
                 </p>
             </div>
             <section>
@@ -87,7 +86,7 @@ export function TopicsStep({
             <Panel>
                 <div className="nl-row">
                     <div>
-                        <h3>Smart topic rotation (round-robin)</h3>
+                        <h3>Take turns between topics</h3>
                         <p>
                             Avoids publishing the same category on consecutive
                             days.
@@ -156,16 +155,16 @@ export function DedupeStep({
     return (
         <>
             <div className="nl-step-heading">
-                <h2>3. Deduplication, safety &amp; zero-failure fallbacks</h2>
+                <h2>3. Avoiding repeats and safety</h2>
                 <p>
-                    Prevent repeated topics for 30+ days and guarantee a 0%
-                    pipeline crash rate.
+                    Keep articles fresh, skip unwanted subjects, and decide what
+                    happens on quiet news days.
                 </p>
             </div>
             <Panel>
                 <div className="nl-row">
                     <div>
-                        <h3>Topic cooldown &amp; 3-layer deduplication</h3>
+                        <h3>Do not repeat a topic</h3>
                         <p>
                             Never repeat the same topic or sub-topic within{' '}
                             {settings.cooldown_days} days.
@@ -186,18 +185,17 @@ export function DedupeStep({
                 <div className="nl-layers">
                     <div>
                         <small className="nl-mono is-green">
-                            Layer 1 • 0 tokens
+                            Check 1 • Always on
                         </small>
-                        <strong>Hard URL &amp; keyword</strong>
+                        <strong>Same link or subject</strong>
                         <p>
-                            Instant DB check blocks identical URLs &amp; entity
-                            slugs.
+                            Blocks a story or subject you already covered. Free.
                         </p>
                     </div>
                     <div>
                         <span className="nl-row is-tight">
                             <small className="nl-mono is-blue">
-                                Layer 2 • Semantic
+                                Check 2 • Similar story
                             </small>
                             <b className="nl-mono">{settings.similarity}%</b>
                         </span>
@@ -212,10 +210,10 @@ export function DedupeStep({
                         />
                     </div>
                     <div>
-                        <small className="nl-mono">Layer 3 • Exception</small>
+                        <small className="nl-mono">Exception</small>
                         <strong>Breaking update</strong>
                         <span className="nl-row is-tight">
-                            <p>Allow major news</p>
+                            <p>Allow big news about a recent topic</p>
                             <Switch
                                 small
                                 label="Allow major news"
@@ -228,10 +226,9 @@ export function DedupeStep({
             </Panel>
             <Panel>
                 <div>
-                    <h3>Lightweight content safety exclusions</h3>
+                    <h3>Subjects to avoid</h3>
                     <p>
-                        Soft exclusion filter — skips unsafe sources silently
-                        without crashing the pipeline.
+                        Stories about these subjects are skipped.
                     </p>
                 </div>
                 <ChipGroup
@@ -250,7 +247,7 @@ export function DedupeStep({
                 />
             </Panel>
             <Panel>
-                <h3>Zero-failure fallbacks (0% crash guarantee)</h3>
+                <h3>When there is no fresh news</h3>
                 <div>
                     <h4 className="nl-overline">
                         If no fresh news passes cooldown:
@@ -263,17 +260,17 @@ export function DedupeStep({
                             {
                                 value: 'evergreen',
                                 title: 'Generate evergreen guide',
-                                detail: 'Recommended • Never misses schedule',
+                                detail: 'Recommended. Every planned time still gets an article',
                             },
                             {
                                 value: 'skip',
                                 title: 'Skip schedule & log',
-                                detail: 'Graceful skip with audit entry',
+                                detail: 'Nothing is published; the skip is recorded in History',
                             },
                             {
                                 value: 'notify',
                                 title: 'Notify admin only',
-                                detail: 'Holds slot & sends alert',
+                                detail: 'Nothing is published and admins are told',
                             },
                         ]}
                     />
@@ -313,14 +310,14 @@ export function QualityStep({
     return (
         <>
             <div className="nl-step-heading">
-                <h2>4. Editorial quality, visuals &amp; token optimizer</h2>
+                <h2>4. Quality and images</h2>
                 <p>
-                    Keep CNN/BBC presentation crisp while capping token spend
-                    and image timeouts.
+                    How articles look, what they carry, and how much AI may
+                    spend.
                 </p>
             </div>
             <Panel>
-                <h3 className="nl-overline">Layout &amp; SEO hygiene</h3>
+                <h3 className="nl-overline">Length &amp; search</h3>
                 <div className="nl-columns">
                     <SelectField
                         label="Target word range"
@@ -433,6 +430,32 @@ export function QualityStep({
                         },
                     ]}
                 />
+                {settings.visuals === 'always' && (
+                    <ChoiceCards
+                        label="Pictures inside the article"
+                        value={String(settings.pictures)}
+                        onChange={(pictures) =>
+                            update({ pictures: Number(pictures) })
+                        }
+                        options={[
+                            {
+                                value: '1',
+                                title: 'Up to 1 picture inside (recommended)',
+                                detail: 'AI adds a picture only where a scene helps. It is drawn to match the cover',
+                            },
+                            {
+                                value: '2',
+                                title: 'Up to 2 pictures inside',
+                                detail: 'For longer stories. Each picture costs one more image request',
+                            },
+                            {
+                                value: '0',
+                                title: 'No pictures inside',
+                                detail: 'Only the cover. You can still add pictures in the Review Queue',
+                            },
+                        ]}
+                    />
+                )}
                 <p className="nl-note">
                     The story sets the structure. Comparisons, trends, shares and
                     relationships can use different visuals; numerical claims
@@ -442,10 +465,10 @@ export function QualityStep({
             <Panel>
                 <div className="nl-row">
                     <div>
-                        <h3>AI hero image &amp; visual fallback</h3>
+                        <h3>Cover image</h3>
                         <p>
-                            16:9 editorial artwork • Enforces: No embedded text,
-                            no watermarks, no brand logos.
+                            AI draws a wide cover for each article, without text
+                            or logos.
                         </p>
                     </div>
                     <Switch
@@ -477,7 +500,7 @@ export function QualityStep({
                 </div>
                 <div className="nl-box nl-row">
                     <h4>
-                        Auto fallback cover on API timeout (never halts publish)
+                        Use a backup cover if the image fails
                     </h4>
                     <Switch
                         small
@@ -492,37 +515,37 @@ export function QualityStep({
             </Panel>
             <Panel>
                 <h3 className="nl-overline">
-                    Low-token 2-stage pipeline &amp; circuit breaker
+                    AI use and spending
                 </h3>
                 <div className="nl-columns">
                     <div className="nl-box">
                         <div className="nl-row is-tight nl-mono">
-                            <b className="is-blue">Stage 1: cheap scan</b>
+                            <b className="is-blue">Step 1: find news</b>
                             <span>
                                 ~{estimate.scan.toLocaleString('en-US')} tokens
                             </span>
                         </div>
                         <p>
-                            Lightweight model scans headlines + 2-line snippets
-                            and filters duplicates BEFORE writing.
+                            Reads headlines and skips repeats before any writing
+                            is paid for.
                         </p>
                     </div>
                     <div className="nl-box">
                         <div className="nl-row is-tight nl-mono">
-                            <b>Stage 2: single-pass write</b>
+                            <b>Step 2: write</b>
                             <span>
                                 ~{estimate.write.toLocaleString('en-US')} tokens
                             </span>
                         </div>
                         <p>
-                            Writes full editorial + Key takeaways + SEO JSON in
-                            one structured call.
+                            Writes the article, takeaways and search details in
+                            one request.
                         </p>
                     </div>
                 </div>
                 <div className="nl-columns">
                     <SelectField
-                        label="Max retries (circuit breaker)"
+                        label="Retries when AI fails"
                         mono
                         value={String(settings.max_retries)}
                         options={[0, 1, 2, 3].map((count) => ({
@@ -534,7 +557,7 @@ export function QualityStep({
                         }
                     />
                     <NumberInput
-                        label="Monthly cost cap (auto-pause)"
+                        label="Monthly spending limit (pauses at the limit)"
                         prefix="$"
                         min={1}
                         max={500}

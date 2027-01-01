@@ -1,6 +1,6 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Printer, Share2, Sparkles } from 'lucide-react';
+import { ArrowUpRight, Printer, Share2, Sparkles } from 'lucide-react';
 import type { Article } from '@/components/admin/newsletter/ArticleView';
 import { InsightActions, useInsightBookmark, type EngagedArticle } from '@/components/trends/InsightActions';
 import { GrowthNewsDiscussion, type NewsComments } from '@/components/newsroom/GrowthNewsDiscussion';
@@ -46,6 +46,20 @@ function PublicReadingProgress() {
         return () => { window.removeEventListener('scroll', track); window.removeEventListener('resize', track); };
     }, []);
     return <div className="progressline" ref={bar} aria-hidden="true" />;
+}
+/** Sources carry a plain date; anything else is shown as it was supplied. */
+const sourceDate = (date: string) =>
+    shortDate(/^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00:00Z` : date, true) || date;
+function SourceLink({ url, children }: { url?: string | null; children: string }) {
+    return url && /^https?:\/\//i.test(url) ? (
+        <a href={url} target="_blank" rel="noopener noreferrer nofollow">
+            {children}
+            <ArrowUpRight size={15} aria-hidden="true" />
+            <span className="sr-only"> (opens in a new tab)</span>
+        </a>
+    ) : (
+        <strong>{children}</strong>
+    );
 }
 function Reader({ issue, comments, related, pageCopy: c }: Props) {
     const href = storyPath(issue.slug);
@@ -94,6 +108,7 @@ function Reader({ issue, comments, related, pageCopy: c }: Props) {
         ),
         body: <div className="growth-news-body" dangerouslySetInnerHTML={{ __html: issue.html }} />,
     };
+    const tags = issue.tags.filter((tag) => publicEditorialLabel(tag));
     return (
         <>
             <Head title={issue.title}>
@@ -156,54 +171,48 @@ function Reader({ issue, comments, related, pageCopy: c }: Props) {
                                 contents}
                         </div>
                     ))}
-                <h2>{c.reader.sources}</h2>
-                {issue.sources.length > 0 ? (
-                    <ul>
-                        {issue.sources.map((src, i) => (
-                            <li key={i}>
-                                {/^https?:\/\//i.test(src.url) ? (
-                                    <a href={src.url} target="_blank" rel="noopener noreferrer nofollow">
-                                        {src.title}
-                                    </a>
-                                ) : (
-                                    src.title
-                                )}
-                                {src.publisher && ' · ' + src.publisher}
-                                {src.date && ' · ' + src.date}
-                            </li>
-                        ))}
-                    </ul>
-                ) : (
-                    <p>{c.reader.empty}</p>
-                )}
-                {issue.references.length > 0 && (
-                    <>
-                        <h3>{c.reader.references}</h3>
-                        <ul>
-                            {issue.references.map((r) => (
-                                <li key={r.key}>
-                                    {r.url ? (
-                                        <a href={r.url} target="_blank" rel="noopener noreferrer nofollow">
-                                            {r.label}
-                                        </a>
-                                    ) : (
-                                        r.label
-                                    )}
-                                    {' · ' + r.publisher}
+                <footer className="growth-news-sources">
+                    <h2>{c.reader.sources}</h2>
+                    {issue.sources.length > 0 ? (
+                        <ul className="growth-news-source-list">
+                            {issue.sources.map((src, i) => (
+                                <li key={i}>
+                                    <SourceLink url={src.url}>{src.title}</SourceLink>
+                                    <small>
+                                        {[src.publisher, src.date && sourceDate(src.date)].filter(Boolean).join(' · ')}
+                                    </small>
                                 </li>
                             ))}
                         </ul>
-                    </>
-                )}
-                {issue.tags.length > 0 && (
-                    <div className="chiprow">
-                        {issue.tags.filter(t => publicEditorialLabel(t)).map((t) => (
-                            <span className="tag ink" key={t}>
-                                {t}
-                            </span>
-                        ))}
-                    </div>
-                )}
+                    ) : (
+                        <p>{c.reader.empty}</p>
+                    )}
+                    {issue.references.length > 0 && (
+                        <>
+                            <h3>{c.reader.references}</h3>
+                            <ul className="growth-news-reference-list">
+                                {issue.references.map((r) => (
+                                    <li key={r.key}>
+                                        <SourceLink url={r.url}>{r.label}</SourceLink>
+                                        <small>{r.publisher}</small>
+                                    </li>
+                                ))}
+                            </ul>
+                        </>
+                    )}
+                    {tags.length > 0 && (
+                        <>
+                            <h3>Topics</h3>
+                            <div className="chiprow">
+                                {tags.map((t) => (
+                                    <span className="tag ink" key={t}>
+                                        {t}
+                                    </span>
+                                ))}
+                            </div>
+                        </>
+                    )}
+                </footer>
             </article>
             <div className="growth-news-engagement">
                 <InsightActions
@@ -214,10 +223,8 @@ function Reader({ issue, comments, related, pageCopy: c }: Props) {
                     subject="article"
                     count={count}
                     detail
+                    print={c.reader.print}
                 />
-                <button type="button" className="pm-home-action" onClick={() => window.print()}>
-                    <Printer size={16} aria-hidden="true" /> {c.reader.print}
-                </button>
             </div>
             <GrowthNewsDiscussion title={c.reader.discussion} empty={c.reader.discussionEmpty} href={href} initial={comments} onCount={setCount} />
             {related.length > 0 && (

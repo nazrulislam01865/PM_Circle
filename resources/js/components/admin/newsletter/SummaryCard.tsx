@@ -1,5 +1,4 @@
 import { useStudioActions } from './NewsletterStudio';
-import { useAdminAccess } from '@/lib/admin-access';
 import type { Automation, Estimate, NewsletterSettings } from './types';
 
 /** Articles a month: the planned slots in Auto Mode, or the drafts really started in the last 30 days. */
@@ -64,13 +63,7 @@ export function SummaryCard({
     estimate: Estimate;
     automation: Automation;
 }) {
-    const {
-        simulate,
-        automation: openAutomation,
-        simulating,
-        draftTokens,
-    } = useStudioActions();
-    const { can } = useAdminAccess();
+    const { automation: openAutomation, draftTokens } = useStudioActions();
     const topics = settings.topics.filter((topic) => topic.active).length;
     const total = estimate.scan + estimate.write;
     const each = articleCost(settings, estimate);
@@ -86,127 +79,20 @@ export function SummaryCard({
     return (
         <aside
             className="nl-card nl-summary"
-            aria-label="Configuration and token summary"
+            aria-label="Cost this month"
         >
             <div className="nl-summary-title">
-                <h2>Configuration &amp; token summary</h2>
-                <span
-                    className="nl-mono"
-                    title="Share of the last 100 runs that failed"
-                >
-                    {estimate.runs
-                        ? `${Math.ceil((100 * estimate.failed) / estimate.runs)}% Fail`
-                        : 'No runs'}
-                </span>
+                <h2>Cost this month</h2>
             </div>
-            <dl>
-                <div>
-                    <dt>Mode</dt>
-                    <dd>
-                        {settings.mode === 'auto'
-                            ? 'Auto mode (scheduled)'
-                            : 'Manual (Research & Review)'}
-                    </dd>
-                </div>
-                <div>
-                    <dt>Active topics</dt>
-                    <dd>
-                        {topics} {topics === 1 ? 'topic' : 'topics'}
-                        {settings.rotation ? ' (Round-Robin)' : ''}
-                    </dd>
-                </div>
-                <div>
-                    <dt>Cooldown window</dt>
-                    <dd className="is-blue">
-                        {settings.cooldown_days} Days ({settings.breaking ? 3 : 2}
-                        -Layer)
-                    </dd>
-                </div>
-                <div>
-                    <dt>Zero-failure protections</dt>
-                    <dd
-                        className="is-green"
-                        title={protections.join(', ')}
-                    >
-                        {protections.length} active safeguards
-                    </dd>
-                </div>
-                <div>
-                    <dt>Monthly cap</dt>
-                    <dd className="nl-mono">${settings.monthly_cap} / mo</dd>
-                </div>
-                <div>
-                    <dt>Spent this month</dt>
-                    <dd className="nl-mono">
-                        {/* One article costs about a cent, so small totals need more digits to show a change. */}
-                        {estimate.spent > 0 && estimate.spent < 10
-                            ? `$${estimate.spent.toFixed(4)}`
-                            : money(estimate.spent)}
-                    </dd>
-                </div>
-                <div>
-                    <dt>Tokens this month</dt>
-                    <dd
-                        className="nl-mono"
-                        title="Articles, cover images and connection tests"
-                    >
-                        {estimate.monthTokens.toLocaleString('en-US')}
-                    </dd>
-                </div>
-                <div>
-                    <dt>
-                        {draftTokens === null ? 'Last article' : 'Current Draft'}
-                    </dt>
-                    <dd
-                        className={`nl-mono${draftTokens === null ? '' : ' is-blue'}`}
-                    >
-                        {draftTokens !== null
-                            ? `${draftTokens.toLocaleString('en-US')} tokens...`
-                            : estimate.lastTokens === null
-                              ? 'None yet'
-                              : `${estimate.lastTokens.toLocaleString('en-US')} tokens`}
-                    </dd>
-                </div>
-            </dl>
-            <div className="nl-estimate">
-                <div>
-                    <strong>Est. tokens / article</strong>
-                    <span
-                        className="nl-mono"
-                        title={
-                            estimate.measured
-                                ? 'Average of recent runs'
-                                : 'Calculated from your prompts, lists and word range until real runs are measured'
-                        }
-                    >
-                        ~{total.toLocaleString('en-US')}
-                    </span>
-                </div>
-                <div>
-                    <strong>Est. cost / article</strong>
-                    <span className="nl-mono">
-                        {each === null
-                            ? 'Price not set'
-                            : `~${money(each)}${imagesUnknown ? ' + image' : ''}`}
-                    </span>
-                </div>
-                <div>
-                    <strong>Est. monthly cost</strong>
-                    <span
-                        className="nl-mono is-blue"
-                        title={
-                            settings.mode === 'manual'
-                                ? `${articles} manual drafts started in the last 30 days`
-                                : `About ${Math.round(articles)} planned slots a month`
-                        }
-                    >
-                        {costText}
-                    </span>
-                </div>
+            <div className="nl-spend">
+                <p>
+                    <strong className="nl-mono">{money(estimate.spent)}</strong>{' '}
+                    of ${settings.monthly_cap} limit
+                </p>
                 <div
                     className="nl-bar"
                     role="img"
-                    aria-label={`${used.toFixed(1)}% of the monthly cap is spent`}
+                    aria-label={`${used.toFixed(1)}% of the monthly limit is spent`}
                 >
                     <span
                         style={{
@@ -214,38 +100,125 @@ export function SummaryCard({
                         }}
                     />
                 </div>
+            </div>
+            <dl>
+                <div>
+                    <dt>About per article</dt>
+                    <dd className="nl-mono">
+                        {each === null
+                            ? 'Price not set'
+                            : `~${money(each)}${imagesUnknown ? ' + image' : ''}`}
+                    </dd>
+                </div>
+                <div>
+                    <dt>About per month</dt>
+                    <dd
+                        className="nl-mono"
+                        title={
+                            settings.mode === 'manual'
+                                ? `${articles} articles started by hand in the last 30 days`
+                                : `About ${Math.round(articles)} planned articles a month`
+                        }
+                    >
+                        {costText}
+                    </dd>
+                </div>
+            </dl>
+            <details className="nl-more">
+                <summary>All figures</summary>
+                <dl>
+                    <div>
+                        <dt>Recent runs finished</dt>
+                        <dd>
+                            {estimate.runs
+                                ? `${estimate.runs - estimate.failed} of ${estimate.runs}`
+                                : 'None yet'}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Mode</dt>
+                        <dd>
+                            {settings.mode === 'auto'
+                                ? 'Automatic'
+                                : 'You start each article'}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Active topics</dt>
+                        <dd>
+                            {topics} {topics === 1 ? 'topic' : 'topics'}
+                            {settings.rotation ? ' (taking turns)' : ''}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Topic not repeated for</dt>
+                        <dd className="is-blue">
+                            {settings.cooldown_days} days
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Safety checks on</dt>
+                        <dd
+                            className="is-green"
+                            title={protections.join(', ')}
+                        >
+                            {protections.length}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Monthly limit</dt>
+                        <dd className="nl-mono">${settings.monthly_cap} / mo</dd>
+                    </div>
+                    <div>
+                        <dt>Spent this month</dt>
+                        <dd className="nl-mono">
+                            {/* One article costs about a cent, so small totals need more digits to show a change. */}
+                            {estimate.spent > 0 && estimate.spent < 10
+                                ? `$${estimate.spent.toFixed(4)}`
+                                : money(estimate.spent)}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Tokens this month</dt>
+                        <dd
+                            className="nl-mono"
+                            title="Articles, cover images and connection tests"
+                        >
+                            {estimate.monthTokens.toLocaleString('en-US')}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>
+                            {draftTokens === null ? 'Last article' : 'Writing now'}
+                        </dt>
+                        <dd
+                            className={`nl-mono${draftTokens === null ? '' : ' is-blue'}`}
+                        >
+                            {draftTokens !== null
+                                ? `${draftTokens.toLocaleString('en-US')} tokens...`
+                                : estimate.lastTokens === null
+                                  ? 'None yet'
+                                  : `${estimate.lastTokens.toLocaleString('en-US')} tokens`}
+                        </dd>
+                    </div>
+                </dl>
                 <p>
                     {estimate.measured
-                        ? `Measured from recent runs.`
+                        ? 'Measured from recent articles.'
                         : estimate.writeMeasured
-                          ? 'Writing is measured from recent runs. The news scan is calculated until one runs.'
-                          : 'Calculated from your saved settings until real runs are measured.'}{' '}
-                    Stage 1 skips duplicates at ~
-                    {estimate.scan.toLocaleString('en-US')} tokens—saving{' '}
-                    {Math.floor(100 * (1 - estimate.scan / total))}% on skipped
-                    runs.
+                          ? 'Writing is measured from recent articles. Finding news is calculated until one runs.'
+                          : 'Calculated from your settings until real articles are measured.'}{' '}
+                    An article uses about {total.toLocaleString('en-US')} tokens.
+                    A repeated story is skipped after about{' '}
+                    {estimate.scan.toLocaleString('en-US')}, which saves{' '}
+                    {Math.floor(100 * (1 - estimate.scan / total))}%.
                 </p>
-            </div>
-            {can('newsletter.manage') && (
-                <button
-                    type="button"
-                    className="nl-button is-blue is-wide"
-                    aria-disabled={simulating}
-                    onClick={simulate}
-                >
-                    {draftTokens !== null
-                        ? 'View Draft Progress'
-                        : can('newsletter.create')
-                        ? 'Generate draft'
-                        : 'Simulate pipeline run'}{' '}
-                    →
-                </button>
-            )}
+            </details>
             {settings.mode === 'auto' && (
                 <p className="nl-automation-state">
-                    Automation is {automation.active ? 'running' : 'off'}.{' '}
+                    Automatic publishing is {automation.active ? 'on' : 'off'}.{' '}
                     <button type="button" onClick={openAutomation}>
-                        {automation.active ? 'Manage' : 'Start automation'}
+                        {automation.active ? 'Manage' : 'Turn it on'}
                     </button>
                 </p>
             )}

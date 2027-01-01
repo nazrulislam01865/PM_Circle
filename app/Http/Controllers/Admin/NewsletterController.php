@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\AI\Services\EditorialImageConnection;
 use App\Domain\AI\Services\GenerationUsage;
 use App\Domain\AI\Services\AiAdminAccess;
 use App\Domain\AI\Support\AiFailure;
@@ -13,6 +14,7 @@ use App\Domain\Newsletter\Services\NewsletterMessages;
 use App\Domain\Newsletter\Services\NewsletterPipeline;
 use App\Domain\Newsletter\Services\NewsletterPresentation;
 use App\Domain\Newsletter\Services\NewsletterReadiness;
+use App\Domain\Newsletter\Services\NewsletterPictures;
 use App\Domain\Newsletter\Services\NewsletterReview;
 use App\Domain\Newsletter\Services\NewsletterSchedule;
 use App\Domain\Newsletter\Services\NewsletterSettings;
@@ -22,6 +24,8 @@ use App\Domain\Trends\InsightEngagement;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveNewsletterSettingsRequest;
 use App\Support\Admin\StaffAccess;
+use App\Support\ApplicationPath;
+use App\Support\WorkerHeartbeat;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -35,6 +39,9 @@ use Inertia\Response;
 /** AI Insights Studio: the newsletter pipeline workspace. Separate from the Insights newsroom. */
 final class NewsletterController extends Controller
 {
+    /** Filters of the Review Queue and the status each one shows. */
+    private const SHOWN = ['all' => null, 'review' => 'pending_review', 'scheduled' => 'approved', 'published' => 'published', 'rejected' => 'rejected'];
+
     public function __construct(private readonly NewsletterSettings $settings, private readonly NewsletterEstimate $estimate) {}
 
     public function setup(): Response
@@ -126,12 +133,16 @@ final class NewsletterController extends Controller
 
     public function review(Request $request): Response
     {
-        $selected = $request->validate(['issue' => ['nullable', 'integer']])['issue'] ?? null;
-        $issues = DB::table('newsletter_issues')->orderByRaw('COALESCE(published_at, publication_at, created_at) DESC')->orderByDesc('id')->paginate(12)->withQueryString();
+        $filters = $request->validate(['issue' => ['nullable', 'integer'], 'show' => ['nullable', Rule::in(array_keys(self::SHOWN))]]);
+        $selected = $filters['issue'] ?? null;
+        $show = $filters['show'] ?? 'all';
+        $issues = DB::table('newsletter_issues')->when(self::SHOWN[$show], fn ($query, string $status) => $query->where('status', $status))
+            // Work that waits for a person comes first.
+            ->orderByRaw("CASE WHEN status = 'pending_review' THEN 0 ELSE 1 END")->orderByRaw('COALESCE(published_at, publication_at, created_at) DESC')->orderByDesc('id')->paginate(12)->withQueryString();
         $issue = $selected ? DB::table('newsletter_issues')->where('id', $selected)->first() : ($issues->items()[0] ?? null);
         $gate = $this->settings->get()['confidence'];
 
-        return Inertia::render('admin/NewsletterReviewQueue', [...$this->studio(), 'issue' => $issue ? $this->issueData($issue) : null,
+        return Inertia::render('admin/NewsletterReviewQueue', [...$this->studio(), 'show' => $show, 'issue' => $issue ? $this->issueData($issue) : null,
             'issues' => ['data' => array_map(function (object $row) use ($gate): array {
                 $draft = NewsletterReview::draft($row);
 
@@ -158,7 +169,7 @@ final class NewsletterController extends Controller
             'layout' => ['sometimes', Rule::in(['standard', ...NewsletterPresentation::LAYOUTS])],
             'tags' => ['sometimes', 'array', 'max:'.\App\Domain\Newsletter\Services\NewsletterTags::MAX], 'tags.*' => ['string', 'max:'.\App\Domain\Newsletter\Services\NewsletterTags::LENGTH],
             'references' => ['sometimes', 'array'], 'references.*' => ['string', 'distinct', Rule::in(\App\Domain\Newsletter\Services\NewsletterReferences::keys())],
-        ], ['category.in' => 'Choose a topic from Backend Setup.', 'title.max' => 'Keep the headline within :max characters.', 'takeaways.*.required' => 'Fill in all three takeaways.', 'takeaways.*.max' => 'Keep each takeaway within :max characters.', 'tags.max' => 'Use at most :max tags.', 'tags.*.max' => 'Keep each tag within :max characters.', 'references.max' => 'Choose at most three references.'],
+        ], ['category.in' => 'Choose a topic from Settings.', 'title.max' => 'Keep the headline within :max characters.', 'takeaways.*.required' => 'Fill in all three takeaways.', 'takeaways.*.max' => 'Keep each takeaway within :max characters.', 'tags.max' => 'Use at most :max tags.', 'tags.*.max' => 'Keep each tag within :max characters.', 'references.max' => 'Choose at most three references.'],
             ['category' => 'topic badge', 'title' => 'headline', 'summary' => 'standfirst', 'body_markdown' => 'article body', 'slug' => 'SEO slug']);
         if (! $review->update($issue, $data, (int) $data['revision'], $request->user()->id)) {
             return $this->conflict();
@@ -177,7 +188,14 @@ final class NewsletterController extends Controller
     /** Render unsaved text for the private preview. Nothing is stored. */
     public function render(Request $request): JsonResponse
     {
-        $html = NewsletterReview::html($request->validate(['body_markdown' => ['present', 'nullable', 'string', 'max:30000']])['body_markdown'] ?? '');
+        $data = $request->validate(['body_markdown' => [$request->has('blocks') ? 'sometimes' : 'present', 'nullable', 'string', 'max:30000'], 'issue' => ['sometimes', 'integer'],
+            // The editor shows each visual in place, so it asks for several blocks at once.
+            'blocks' => ['sometimes', 'array', 'max:40'], 'blocks.*' => ['string', 'max:30000']]);
+        $pictures = isset($data['issue']) ? self::pictureUrls((int) $data['issue']) : [];
+        if (isset($data['blocks'])) {
+            return response()->json(['blocks' => array_map(static fn (string $block): string => NewsletterReview::html($block, $pictures), array_values($data['blocks']))]);
+        }
+        $html = NewsletterReview::html($data['body_markdown'] ?? '', $pictures);
 
         return response()->json(['html' => $html, 'contents' => NewsletterPresentation::contents($html)]);
     }
@@ -244,6 +262,43 @@ final class NewsletterController extends Controller
         }
 
         return $this->issueResponse($issue);
+    }
+
+    /**
+     * Make a picture for the article, a new version of one, or an AI change to one. The editor puts the returned
+     * number in the text, so the article itself changes only through a normal save.
+     */
+    public function picture(Request $request, int $issue): JsonResponse
+    {
+        $data = $request->validate(['description' => ['required', 'string', 'min:5', 'max:'.NewsletterPictures::DESCRIPTION], 'from' => ['nullable', 'integer'], 'change' => ['nullable', 'string', 'min:3', 'max:500']],
+            ['description.required' => 'Describe what the picture shows.', 'description.min' => 'Describe what the picture shows.']);
+        $row = DB::table('newsletter_issues')->where('id', $issue)->first();
+        abort_unless($row, 404);
+        abort_unless(NewsletterPictures::available(), 409, 'Run the database migrations first, then make pictures.');
+        abort_unless(in_array($row->status, ['pending_review', 'published'], true), 409, 'Pictures cannot be changed right now.');
+        abort_unless(config('newsletter.enabled'), 409, NewsletterMessages::describe('NEWSLETTER_DISABLED'));
+        abort_unless(app(EditorialImageConnection::class)->ready(), 409, NewsletterMessages::describe('IMAGE_PROVIDER_NOT_CONFIGURED'));
+        $id = NewsletterPictures::request($row, trim(preg_replace('/\s+/u', ' ', $data['description']) ?? $data['description']), $data['from'] ?? null, $data['change'] ?? null);
+
+        return response()->json(['id' => $id, ...$this->issueResponse($issue)->getData(true)], 202);
+    }
+
+    public function pictureImage(int $issue, int $picture)
+    {
+        $path = NewsletterPictures::file($issue, $picture) ?? abort(404);
+
+        return Storage::disk('local')->response($path, null, ['Content-Type' => 'image/webp', 'Cache-Control' => 'private, max-age=3600', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    private static function pictureUrl(int $issue, int $picture): string
+    {
+        return ApplicationPath::url("/admin/newsletter/issues/$issue/pictures/$picture");
+    }
+
+    /** @return array<int, string> */
+    private static function pictureUrls(int $issue): array
+    {
+        return NewsletterPictures::sources($issue, static fn (int $picture): string => self::pictureUrl($issue, $picture));
     }
 
     public function preview(Request $request, ?int $issue = null): Response
@@ -364,7 +419,26 @@ final class NewsletterController extends Controller
         $record = $this->settings->record();
 
         return ['settings' => $this->settings->get($record), 'version' => (int) $record->version, ...$this->automation(), 'estimate' => $this->estimate->get(),
-            'pendingReviews' => DB::table('newsletter_issues')->where('status', 'pending_review')->count()];
+            'pendingReviews' => DB::table('newsletter_issues')->where('status', 'pending_review')->count(), 'overview' => $this->overview()];
+    }
+
+    /** What is happening now, so every screen can say what to do next. */
+    private function overview(): array
+    {
+        $issues = DB::table('newsletter_issues');
+        $counts = (clone $issues)->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status');
+        $run = DB::table('newsletter_runs')->where('kind', '!=', 'simulation')->orderByDesc('id')->first();
+        $queue = (string) config('pm-ai.editorial_queue');
+
+        return [
+            // A run that stopped without an ending must not look busy for ever, and an old failure is no longer news.
+            'writing' => $run !== null && in_array($run->status, ['queued', 'running'], true) && $run->created_at > now()->subHour()->toDateTimeString(),
+            'failure' => $run?->status === 'failed' && $run->created_at > now()->subDay()->toDateTimeString() ? NewsletterMessages::describe($run->error_code) : null,
+            'reviewIssue' => (clone $issues)->where('status', 'pending_review')->orderByDesc('created_at')->orderByDesc('id')->value('id'),
+            'scheduled' => (int) ($counts['approved'] ?? 0), 'published' => (int) ($counts['published'] ?? 0),
+            'nextPublication' => (clone $issues)->where('status', 'approved')->min('publication_at'),
+            'worker' => config('queue.connections.'.config('queue.default').'.driver') === 'sync' || WorkerHeartbeat::alive($queue), 'queue' => $queue,
+        ];
     }
 
     private function automation(): array
@@ -389,15 +463,15 @@ final class NewsletterController extends Controller
         return response()->json(['issue' => $this->issueData(DB::table('newsletter_issues')->where('id', $issue)->first())]);
     }
 
-    /** Wording for the real workflow state. "Held" names the confidence only when confidence is the reason. */
+    /** Wording for the real workflow state. The badge names the confidence only when confidence is the reason. */
     private static function badge(object $issue, int $gate): array
     {
         return match (true) {
             $issue->status === 'published' => ['label' => $issue->cover_status === 'fallback' ? 'Published (Fallback Cover)' : 'Published', 'tone' => 'green'],
-            $issue->status === 'approved' => ['label' => 'Ready / Scheduled', 'tone' => 'green'],
+            $issue->status === 'approved' => ['label' => 'Scheduled', 'tone' => 'plain'],
             $issue->status === 'rejected' => ['label' => 'Rejected', 'tone' => 'red'],
-            $issue->mode === 'manual' => ['label' => 'Manual Draft', 'tone' => 'blue'],
-            default => ['label' => $issue->confidence < $gate ? "Held: Confidence $issue->confidence%" : 'Held: Needs Review', 'tone' => 'amber'],
+            $issue->mode === 'manual' => ['label' => 'Needs review', 'tone' => 'amber'],
+            default => ['label' => $issue->confidence < $gate ? 'Needs review: low confidence' : 'Needs review', 'tone' => 'amber'],
         };
     }
 
@@ -405,7 +479,7 @@ final class NewsletterController extends Controller
     private function issueData(object $row): array
     {
         $issue = NewsletterReview::draft($row);
-        $html = NewsletterReview::html($issue->body_markdown);
+        $html = NewsletterReview::html($issue->body_markdown, self::pictureUrls((int) $issue->id));
 
         return [
             ...array_intersect_key((array) $issue, array_flip(['id', 'mode', 'kind', 'status', 'category', 'geography', 'editorial_type', 'title', 'slug', 'summary', 'meta_description', 'body_markdown', 'confidence', 'hero_alt', 'hero_style', 'reject_reason', 'revision', 'publication_at', 'published_at', 'created_at', 'updated_at', 'has_changes'])),
@@ -415,6 +489,8 @@ final class NewsletterController extends Controller
             'reference_options' => \App\Domain\Newsletter\Services\NewsletterReferences::options(), 'tags' => json_decode($issue->tags ?? '[]', true) ?: [], 'review_reasons' => json_decode($issue->review_reasons ?? '[]', true) ?: [],
             'html' => $html, 'contents' => NewsletterPresentation::contents($html), 'presentation' => NewsletterPresentation::view($issue->presentation, $issue->body_markdown), 'badge' => self::badge($row, $this->settings->get()['confidence']), 'cover_status' => $issue->cover_progress,
             'cover' => self::coverUrl($issue, '/admin/newsletter/issues/'.$issue->id.'/cover?v='.crc32((string) $issue->cover_path), growth: true), 'cover_message' => NewsletterMessages::describe($issue->cover_error) ?: null,
+            'pictures' => NewsletterPictures::view($issue, static fn (int $picture): string => self::pictureUrl((int) $issue->id, $picture)),
+            'pictures_available' => NewsletterPictures::available(),
             'cover_usage' => GenerationUsage::forSubjects(['newsletter_image'], [$issue->id])[$issue->id] ?? null,
         ];
     }

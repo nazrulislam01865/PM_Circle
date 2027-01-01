@@ -4,6 +4,8 @@ import { Check, RotateCw } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useAdminAccess } from '@/lib/admin-access';
 import { applicationUrl } from '@/lib/application-url';
+import { BodyEditor } from './BodyEditor';
+import { pictureMaking } from './PictureCard';
 import { ago, api, ApiError, dateTime, errorText } from './api';
 import { ApproveDialog, EditorPreview, UnsavedDialog } from './ReviewDialogs';
 import type { Issue, NewsletterSettings, PageLayout } from './types';
@@ -28,33 +30,6 @@ const tagList = (text: string) =>
         .split(',')
         .map((tag) => tag.trim())
         .filter(Boolean);
-/** Starting points an editor can drop into the body and then fill with the article's own content. */
-const snippets = {
-    table: '| Step | Purpose | Who owns it |\n|---|---|---|\n| Replace | with the | article content |\n| Replace | with the | article content |',
-    chart: [
-        '<svg viewBox="0 0 320 170" role="img" aria-label="Replace with what the chart compares">',
-        '<line x1="30" y1="135" x2="305" y2="135" stroke="#94a3b8" />',
-        '<rect x="55" y="55" width="50" height="80" fill="#1d4ed8" />',
-        '<rect x="135" y="85" width="50" height="50" fill="#3b82f6" />',
-        '<rect x="215" y="35" width="50" height="100" fill="#60a5fa" />',
-        '<text x="80" y="155" text-anchor="middle" font-size="12" fill="#334155">Label A</text>',
-        '<text x="160" y="155" text-anchor="middle" font-size="12" fill="#334155">Label B</text>',
-        '<text x="240" y="155" text-anchor="middle" font-size="12" fill="#334155">Label C</text>',
-        '</svg>',
-    ].join('\n'),
-    diagram: [
-        '<svg viewBox="0 0 360 90" role="img" aria-label="Replace with the process this shows">',
-        '<rect x="10" y="25" width="90" height="40" rx="8" fill="#1d4ed8" />',
-        '<text x="55" y="50" text-anchor="middle" font-size="12" fill="#ffffff">Step one</text>',
-        '<line x1="100" y1="45" x2="135" y2="45" stroke="#334155" stroke-width="2" />',
-        '<rect x="135" y="25" width="90" height="40" rx="8" fill="#2563eb" />',
-        '<text x="180" y="50" text-anchor="middle" font-size="12" fill="#ffffff">Step two</text>',
-        '<line x1="225" y1="45" x2="260" y2="45" stroke="#334155" stroke-width="2" />',
-        '<rect x="260" y="25" width="90" height="40" rx="8" fill="#3b82f6" />',
-        '<text x="305" y="50" text-anchor="middle" font-size="12" fill="#ffffff">Step three</text>',
-        '</svg>',
-    ].join('\n'),
-};
 const layouts: [PageLayout, string][] = [
     ['standard', 'Standard'],
     ['feature', 'Feature story'],
@@ -89,13 +64,12 @@ export function ReviewEditor({
         enabled: boolean;
     } | null>(null);
     const allowLeave = useRef(false);
-    const body = useRef<HTMLTextAreaElement>(null);
     const timezone = settings.timezone;
     const live = issue.status === 'published';
     const dirty = !same(fields, contentOf(issue));
-    // Once published (or scheduled), the article is final from this editor;
-    // unpublish/cancel the schedule first to make further changes.
-    const open = issue.status === 'pending_review';
+    // A published article stays editable: saved changes wait, and readers see them only after "Publish update".
+    // A scheduled one is about to go out, so its schedule is cancelled first.
+    const open = issue.status === 'pending_review' || live;
     const editable = open && can('newsletter.edit_all');
     const coverBusy = ['queued', 'running'].includes(issue.cover_status);
     const set = (changes: Partial<Fields>) => {
@@ -129,6 +103,8 @@ export function ReviewEditor({
     // Follow a running image job. Edits made meanwhile are kept; text changed by someone else is a conflict.
     const base = useRef(issue);
     base.current = issue;
+    const latest = useRef(fields);
+    latest.current = fields;
     useEffect(() => {
         if (!coverBusy) return;
         let checks = 0;
@@ -151,7 +127,7 @@ export function ReviewEditor({
                     );
                 setIssue(next);
                 setNotice(
-                    next.cover_message ? '' : 'The hero visual is ready.',
+                    next.cover_message ? '' : 'The new cover is ready.',
                 );
                 router.reload({ only: ['issues'] });
             } catch {
@@ -161,7 +137,31 @@ export function ReviewEditor({
         return () => clearInterval(timer);
     }, [coverBusy, issue.id]);
 
+    // Follow pictures that are being made. Only their status is taken over, so typing is never interrupted.
+    const picturesBusy = issue.pictures.some((picture) =>
+        pictureMaking(picture, coverBusy),
+    );
+    useEffect(() => {
+        if (!picturesBusy || coverBusy) return;
+        let checks = 0;
+        const timer = setInterval(async () => {
+            if (++checks > 90) return clearInterval(timer);
+            try {
+                const { pictures } = (
+                    await api<{ issue: Issue }>(`/issues/${issue.id}`)
+                ).issue;
+                setIssue((current) => ({ ...current, pictures }));
+            } catch {
+                // A missed check is repeated on the next tick.
+            }
+        }, 4000);
+        return () => clearInterval(timer);
+    }, [picturesBusy, coverBusy, issue.id]);
+
     const adopt = (next: Issue, message: string) => {
+        // The next request in a row must not wait for a render to know the new revision.
+        base.current = next;
+        latest.current = contentOf(next);
         setIssue(next);
         setFields(contentOf(next));
         setProblems({});
@@ -224,6 +224,49 @@ export function ReviewEditor({
             { ...fields, tags: tagList(fields.tags), revision: issue.revision },
             'Saved.',
         );
+    /** Ask for a picture, then save the article text that names it, so a reload cannot lose a paid picture. */
+    async function makePicture(
+        description: string,
+        from: number | null,
+        change: string | null,
+        place: (id: number) => string,
+    ): Promise<number | null> {
+        if (busy) return null;
+        setBusy('picture');
+        setError('');
+        setNotice('');
+        let made: number;
+        try {
+            const result = await api<{ id: number; issue: Issue }>(
+                `/issues/${issue.id}/pictures`,
+                'POST',
+                { description, from, change },
+            );
+            made = result.id;
+            setIssue((current) => ({
+                ...current,
+                pictures: result.issue.pictures,
+            }));
+        } catch (failure) {
+            setError(errorText(failure));
+            setBusy('');
+            return null;
+        }
+        const body_markdown = place(made);
+        await act(
+            'save',
+            '',
+            'PUT',
+            {
+                ...latest.current,
+                body_markdown,
+                tags: tagList(latest.current.tags),
+                revision: base.current.revision,
+            },
+            'The picture is being made. You can keep working.',
+        );
+        return made;
+    }
     /** Actions on the server use saved text, so pending edits are saved first. */
     const settled = async () => !dirty || (await save());
 
@@ -261,17 +304,6 @@ export function ReviewEditor({
         </label>
     );
     const length = [...fields.title].length;
-    /** Put a table or chart at the cursor, on its own lines, so Markdown reads it as one block. */
-    const insert = (snippet: string) => {
-        const area = body.current;
-        const text = fields.body_markdown;
-        const at = area ? area.selectionStart : text.length;
-        const before = text.slice(0, at).replace(/\s*$/, '');
-        const after = text.slice(at).replace(/^\s*/, '');
-        set({
-            body_markdown: `${before}${before ? '\n\n' : ''}${snippet}\n\n${after}`.trimEnd(),
-        });
-    };
     const toggleReference = (key: string) =>
         set({
             references: fields.references.includes(key)
@@ -279,6 +311,30 @@ export function ReviewEditor({
                 : [...fields.references, key],
         });
     const shown = fallbackTest?.cover ?? issue.cover;
+    function hold() {
+        if (
+            window.confirm(
+                live
+                    ? 'Remove this article from the website and return it to review?'
+                    : 'Cancel the schedule and return this article to review?',
+            )
+        )
+            void act('hold', '/hold', 'POST', {}, 'Returned to review.');
+    }
+    const scheduled = issue.status === 'approved';
+    const step = !editable
+        ? issue.status === 'approved'
+            ? `Goes live ${dateTime(issue.publication_at, timezone)} (${timezone}). Cancel the schedule to change it.`
+            : issue.status === 'rejected'
+              ? 'This article was rejected.'
+              : 'You can read this article. Editing needs edit access.'
+        : coverBusy
+          ? 'AI is making the cover. You can keep editing.'
+          : live
+            ? dirty || issue.has_changes
+                ? 'Readers still see the old version. Press Publish update to replace it.'
+                : 'This article is live. Change anything, then publish the update.'
+            : 'Read it and change anything you want, then approve it.';
 
     return (
         <section className="nl-card nl-editor" aria-label="Article editor">
@@ -288,24 +344,31 @@ export function ReviewEditor({
                         {issue.badge.label}
                     </span>
                     <span className="nl-badge is-plain nl-mono">
-                        Confidence: {issue.confidence}%
+                        AI confidence {issue.confidence}%
                     </span>
                     {live && issue.has_changes && (
                         <span className="nl-badge is-amber">
                             Edits not live
                         </span>
                     )}
+                    <p className="nl-editor-step">{step}</p>
                 </div>
-                {!live && (
+                {(!live || editable || can('newsletter.publish')) && (
                     <div>
-                        <button
-                            type="button"
-                            className="nl-button"
-                            disabled={!editable || !!busy}
-                            onClick={save}
-                        >
-                            {busy === 'save' ? 'Saving...' : 'Save draft'}
-                        </button>
+                        {!scheduled && (
+                            <button
+                                type="button"
+                                className="nl-button"
+                                disabled={!editable || !!busy}
+                                onClick={save}
+                            >
+                                {busy === 'save'
+                                    ? 'Saving...'
+                                    : live
+                                      ? 'Save changes'
+                                      : 'Save draft'}
+                            </button>
+                        )}
                         <button
                             type="button"
                             className="nl-button"
@@ -313,27 +376,43 @@ export function ReviewEditor({
                         >
                             Preview
                         </button>
-                        <button
-                            type="button"
-                            className="nl-button is-green-solid"
-                            disabled={
-                                !open ||
-                                // While saving, the button keeps focus for when the dialog closes.
-                                (!!busy && busy !== 'save') ||
-                                !can('newsletter.publish')
-                            }
-                            title={
-                                can('newsletter.publish')
-                                    ? undefined
-                                    : 'You need publish access.'
-                            }
-                            onClick={async () => {
-                                if (await settled()) setDialog('approve');
-                            }}
-                        >
-                            <Check size={13} aria-hidden="true" />
-                            Approve &amp; publish
-                        </button>
+                        {scheduled ? (
+                            can('newsletter.publish') && (
+                                <button
+                                    type="button"
+                                    className="nl-button"
+                                    disabled={!!busy}
+                                    onClick={hold}
+                                >
+                                    {busy === 'hold'
+                                        ? 'Cancelling...'
+                                        : 'Cancel Schedule'}
+                                </button>
+                            )
+                        ) : (
+                            <button
+                                type="button"
+                                className="nl-button is-green-solid"
+                                disabled={
+                                    !open ||
+                                    (live && !dirty && !issue.has_changes) ||
+                                    // While saving, the button keeps focus for when the dialog closes.
+                                    (!!busy && busy !== 'save') ||
+                                    !can('newsletter.publish')
+                                }
+                                title={
+                                    can('newsletter.publish')
+                                        ? undefined
+                                        : 'You need publish access.'
+                                }
+                                onClick={async () => {
+                                    if (await settled()) setDialog('approve');
+                                }}
+                            >
+                                <Check size={13} aria-hidden="true" />
+                                {live ? 'Publish update' : 'Approve & publish'}
+                            </button>
+                        )}
                     </div>
                 )}
             </header>
@@ -386,19 +465,13 @@ export function ReviewEditor({
                             </ul>
                         </div>
                     )}
-                {issue.status === 'approved' && (
-                    <p className="nl-note">
-                        Publishes {dateTime(issue.publication_at, timezone)} (
-                        {timezone}). Cancel the schedule to edit it.
-                    </p>
-                )}
                 {issue.reject_reason && issue.status === 'rejected' && (
                     <p className="nl-note">Rejected: {issue.reject_reason}</p>
                 )}
                 <div className="nl-hero">
                     <div className="nl-hero-bar">
                         <p>
-                            <b>16:9 editorial hero visual</b> (No text/logos)
+                            <b>Cover image</b>
                         </p>
                         <div>
                             <button
@@ -412,14 +485,14 @@ export function ReviewEditor({
                                             '/cover',
                                             'POST',
                                             { action: 'retry' },
-                                            'The new hero visual is queued.',
+                                            'AI is making a new cover.',
                                         );
                                 }}
                             >
                                 <RotateCw size={12} aria-hidden="true" />
                                 {coverBusy
-                                    ? 'Creating Visual...'
-                                    : 'Regenerate editorial visual'}
+                                    ? 'Making the cover...'
+                                    : 'Make a new cover'}
                             </button>
                             <button
                                 type="button"
@@ -427,7 +500,7 @@ export function ReviewEditor({
                                 disabled={!editable || !!busy}
                                 onClick={testFallback}
                             >
-                                Test fallback cover
+                                Try the backup cover
                             </button>
                         </div>
                     </div>
@@ -442,14 +515,14 @@ export function ReviewEditor({
                         ) : (
                             <span>
                                 {coverBusy
-                                    ? 'Creating the hero visual...'
-                                    : 'No hero visual yet'}
+                                    ? 'Making the cover...'
+                                    : 'No cover yet'}
                             </span>
                         )}
                     </div>
                     {coverBusy ? (
                         <GenerationProgress
-                            title="Creating the hero visual"
+                            title="Making the cover"
                             queued={issue.cover_status === 'queued'}
                             usage={issue.cover_usage}
                         />
@@ -462,7 +535,7 @@ export function ReviewEditor({
                             {fallbackTest.cover
                                 ? fallbackTest.enabled
                                     ? 'This cover is available and is used when the image service fails.'
-                                    : 'This cover is available, but the automatic fallback is switched off in Backend Setup.'
+                                    : 'This cover is available, but the automatic fallback is switched off in Settings.'
                                 : 'The fallback cover file is missing.'}{' '}
                             The article was not changed.
                             <span className="nl-actions">
@@ -501,9 +574,10 @@ export function ReviewEditor({
                         </p>
                     )}
                 </div>
+                <h3 className="nl-section-title">Headline and summary</h3>
                 <div className="nl-topic-headline">
                     <div className="nl-field">
-                        {label('category', 'Topic badge')}
+                        {label('category', 'Topic')}
                         <input
                             {...common('category')}
                             className="nl-input is-strong"
@@ -573,7 +647,7 @@ export function ReviewEditor({
                     {problem('tags')}
                 </div>
                 <div className="nl-field">
-                    {label('summary', 'Subheadline / standfirst')}
+                    {label('summary', 'Short summary under the headline')}
                     <textarea
                         {...common('summary')}
                         className="nl-input"
@@ -588,7 +662,7 @@ export function ReviewEditor({
                 </div>
                 <fieldset className="nl-field">
                     <legend className="nl-overline">
-                        Key takeaways (3 bullets)
+                        Key takeaways (3 short points)
                     </legend>
                     {fields.takeaways.map((item, index) => (
                         <div key={index}>
@@ -619,57 +693,28 @@ export function ReviewEditor({
                     ))}
                 </fieldset>
                 <div className="nl-field">
-                    {label(
-                        'body_markdown',
-                        'Article body (separate paragraphs with blank line)',
-                    )}
-                    {editable && (
-                        <div
-                            className="nl-body-tools"
-                            role="toolbar"
-                            aria-label="Insert into the article body"
-                        >
-                            <span>Insert:</span>
-                            <button
-                                type="button"
-                                className="nl-button is-small"
-                                onClick={() => insert(snippets.table)}
-                            >
-                                Table
-                            </button>
-                            <button
-                                type="button"
-                                className="nl-button is-small"
-                                onClick={() => insert(snippets.chart)}
-                            >
-                                Bar chart
-                            </button>
-                            <button
-                                type="button"
-                                className="nl-button is-small"
-                                onClick={() => insert(snippets.diagram)}
-                            >
-                                Flow diagram
-                            </button>
-                            <small>
-                                Replace the sample labels and values with the
-                                article&rsquo;s real content before publishing.
-                            </small>
-                        </div>
-                    )}
-                    <textarea
-                        {...common('body_markdown')}
-                        ref={body}
-                        className="nl-input"
-                        rows={7}
-                        maxLength={30000}
+                    <h3 className="nl-section-title" id={`${id}-body`}>
+                        Article
+                    </h3>
+                    <p className="nl-hint">
+                        Leave an empty line between paragraphs.
+                    </p>
+                    <BodyEditor
+                        issue={issue}
                         value={fields.body_markdown}
-                        onChange={(event) =>
-                            set({ body_markdown: event.target.value })
-                        }
+                        editable={editable}
+                        labelledBy={`${id}-body`}
+                        describedBy={problems.body_markdown ? `${id}-body_markdown-error` : undefined}
+                        busy={!!busy}
+                        coverBusy={coverBusy}
+                        onChange={(body_markdown) => set({ body_markdown })}
+                        onMake={makePicture}
                     />
                     {problem('body_markdown')}
                 </div>
+                <h3 className="nl-section-title">
+                    Page layout, search and sources
+                </h3>
                 <div className="nl-field">
                     {label('layout', 'Details page layout')}
                     <select
@@ -828,7 +873,7 @@ export function ReviewEditor({
                     {problem('references')}
                 </fieldset>
                 {((issue.status === 'pending_review' && editable) ||
-                    (['approved', 'published'].includes(issue.status) &&
+                    (live &&
                         can('newsletter.publish'))) && (
                     <footer className="nl-editor-footer">
                         {issue.status === 'pending_review' ? (
@@ -880,24 +925,9 @@ export function ReviewEditor({
                                 type="button"
                                 className="nl-button"
                                 disabled={!!busy || dirty}
-                                onClick={() => {
-                                    if (
-                                        window.confirm(
-                                            live
-                                                ? 'Remove this article from the website and return it to review?'
-                                                : 'Cancel the schedule and return this article to review?',
-                                        )
-                                    )
-                                        void act(
-                                            'hold',
-                                            '/hold',
-                                            'POST',
-                                            {},
-                                            'Returned to review.',
-                                        );
-                                }}
+                                onClick={hold}
                             >
-                                {live ? 'Unpublish' : 'Cancel Schedule'}
+                                Unpublish
                             </button>
                         )}
                     </footer>
@@ -932,6 +962,7 @@ export function ReviewEditor({
                         hero_alt: issue.hero_alt,
                         published_at: issue.published_at,
                     }}
+                    issue={issue.id}
                     body={fields.body_markdown}
                     timezone={timezone}
                     unsaved={dirty}

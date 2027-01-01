@@ -7,6 +7,9 @@ final class NewsletterCallout
 {
     public const LABELS = ['TIP' => 'Practical tip', 'NOTE' => 'Context', 'CAUTION' => 'Watch out', 'STAT' => 'Evidence in numbers'];
 
+    /** Longest title shown above a chart, diagram or list. */
+    public const TITLE = 120;
+
     public const INSTRUCTIONS = <<<'PROMPT'
 Reader presentation policy (supersedes any earlier fixed section count, template or mandatory visual pairing): choose sections, headings, block order and emphasis for the article's purpose and evidence. No heading quota. Preserve editorial scope, word range, published limits, sources and disclosure rules. Use specific topic tags, never the editorial fallback label Evergreen as a topic tag.
 enrichment.visuals: "always" requires at least one meaningful IN-BODY visual in every article. Select the best visual form(s) for THIS topic; use more than one only if each adds different value, in context near the relevant paragraph. A cover image, table of contents, takeaway list or plain prose alone does not satisfy this setting. Do not routinely pair a table and a flowchart; adapt structure and form to the story.
@@ -14,6 +17,16 @@ If source data supports a meaningful number, comparison, trend or share, choose 
 Use these reader-owned Markdown conventions. Every value is supplied as text, not HTML or CSS, no external assets. For "> [!STAT]", give a quoted paragraph with one supported number in bold. For "> [!BAR]" (category comparisons) or "> [!LINE]" (time series), use 2–8 quoted rows "Measure and unit | 42" with numeric signed decimals and a common unit. For "> [!PIE]", use 2–8 distinct mutually exclusive exhaustive rows "Category (%) | 42" totalling 100 within rounding tolerance. For "> [!MAP]", use 2–6 quoted "Concept | Related concept" pairs for real relationships. For "> [!FLOW]", use 2–6 quoted single-line step names, each at most 32 characters, no row numbering or pipes, in actual process order. For "> [!CHECKLIST]", use 2–6 quoted single-line actionable points, each at most 100 characters, no row numbering or pipes. For a precise multi-attribute comparison use a Markdown table, keeping all entries concise. Put each visual in its own standalone block separated by blank lines. Never invent figures, dates, categories, cases or quotations. Attribute source, time period, unit and denominator when applicable. Use qualitative visuals when numerical evidence is insufficient; do not fabricate quantitative evidence or request extra evidence calls.
 When layout selection is enabled, the AI owns the editorial arrangement for this story. The site supplies the title, byline, disclosure and sources. Include the article body exactly once; every other presentation block (summary, hero, takeaways, contents, highlight) is optional, can be omitted, and may be placed in any chosen order. Do not repeat a takeaway panel or opening summary if the article already does that work. Keep summary and takeaways in the output JSON as list/SEO/editor metadata even when not selected for display. A highlight must be an exact body quotation. Inside body_markdown, decide the number, names, order and structure of sections and visual blocks freely for the specific story; do not use a permanent section structure. This runtime rule supersedes earlier templates that mandate any other presentation blocks.
 PROMPT;
+
+    /**
+     * AI often reads "quoted lines" as quotation marks and wraps every line of a visual in them, which readers then see.
+     * Only a pair around a whole line is removed, so a real quotation inside a sentence stays.
+     */
+    public static function unquote(string $markdown): string
+    {
+        return preg_replace_callback('/^[ ]{0,3}>[ \t]*\[!(?:BAR|LINE|PIE|MAP|FLOW|CHECKLIST|OUTLINE|KEYPOINTS|PICTURE)\][^\r\n]*(?:\R|\z)(?:[ ]{0,3}>[^\r\n]*(?:\R|\z))*/mi',
+            static fn (array $block): string => preg_replace('/^([ ]{0,3}>[ \t]*)(?:"([^"\r\n]*)"|“([^“”\r\n]*)”)[ \t]*(?=\r?$)/mu', '$1$2$3', $block[0]) ?? $block[0], $markdown) ?? $markdown;
+    }
 
     public static function decorate(\DOMElement $root): void
     {
@@ -23,12 +36,14 @@ PROMPT;
                 continue;
             }
             $text = $paragraph->textContent;
-            if (preg_match('/^\[!(BAR|LINE|PIE|MAP|FLOW|CHECKLIST|OUTLINE|KEYPOINTS)\]\s*\R/', $text, $visual)) {
+            // The rest of the marker line is an optional title.
+            if (preg_match('/^\[!(BAR|LINE|PIE|MAP|FLOW|CHECKLIST|OUTLINE|KEYPOINTS)\][ \t]*([^\r\n]*)\R\s*/', $text, $visual)) {
+                $title = mb_substr(trim($visual[2]), 0, self::TITLE);
                 $body = substr($text, strlen($visual[0]));
                 if (in_array($visual[1], ['FLOW', 'CHECKLIST', 'OUTLINE', 'KEYPOINTS'], true)) {
-                    self::renderListVisual($quote, $visual[1], $body);
+                    self::renderListVisual($quote, $visual[1], $body, $title);
                 } else {
-                    self::renderVisual($quote, $visual[1], $body);
+                    self::renderVisual($quote, $visual[1], $body, $title);
                 }
                 continue;
             }
@@ -51,7 +66,7 @@ PROMPT;
     }
 
     /** Trusted text-only process and qualitative visual lists. */
-    private static function renderListVisual(\DOMElement $quote, string $kind, string $body): void
+    private static function renderListVisual(\DOMElement $quote, string $kind, string $body, string $title = ''): void
     {
         $items = array_map('trim', preg_split('/\R/u', trim($body)) ?: []);
         $limit = $kind === 'FLOW' ? 60 : 100;
@@ -61,12 +76,12 @@ PROMPT;
         }
         $doc = $quote->ownerDocument;
         if ($kind === 'FLOW') {
-            $figure = NewsletterFlowDiagram::render($doc, $items, max(array_map('mb_strlen', $items)) > NewsletterFlowDiagram::LABEL_LIMIT, 'Process at a glance');
+            $figure = NewsletterFlowDiagram::render($doc, $items, max(array_map('mb_strlen', $items)) > NewsletterFlowDiagram::LABEL_LIMIT, $title ?: 'Process at a glance');
         } else {
             $figure = $doc->createElement('figure');
             $figure->setAttribute('class', 'newsletter-visual newsletter-visual-'.strtolower($kind));
             $caption = $doc->createElement('figcaption');
-            $caption->appendChild($doc->createTextNode(match ($kind) {'CHECKLIST' => 'Practical checklist', 'KEYPOINTS' => 'Key points', default => 'Article roadmap'}));
+            $caption->appendChild($doc->createTextNode($title ?: match ($kind) {'CHECKLIST' => 'Practical checklist', 'KEYPOINTS' => 'Key points', default => 'Article roadmap'}));
             $figure->appendChild($caption);
             $list = $figure->appendChild($doc->createElement('ul'));
             foreach ($items as $item) {
@@ -149,7 +164,7 @@ PROMPT;
     }
 
     /** Use the supplied labels as text nodes and generate every visual element ourselves. */
-    private static function renderVisual(\DOMElement $quote, string $kind, string $body): void
+    private static function renderVisual(\DOMElement $quote, string $kind, string $body, string $title = ''): void
     {
         $rows = [];
         foreach (preg_split('/\R/u', trim($body)) ?: [] as $line) {
@@ -173,7 +188,7 @@ PROMPT;
         $figure = $doc->createElement('figure');
         $figure->setAttribute('class', 'newsletter-visual newsletter-visual-'.strtolower($kind));
         $caption = $doc->createElement('figcaption');
-        $caption->appendChild($doc->createTextNode(match ($kind) {'BAR' => 'Comparison', 'LINE' => 'Trend over time', 'PIE' => 'Share of the whole (%)', default => 'How the concepts connect'}));
+        $caption->appendChild($doc->createTextNode($title ?: match ($kind) {'BAR' => 'Comparison', 'LINE' => 'Trend over time', 'PIE' => 'Share of the whole (%)', default => 'How the concepts connect'}));
         $figure->appendChild($caption);
         if ($kind === 'MAP') {
             $list = $doc->createElement('ul');
@@ -261,8 +276,9 @@ PROMPT;
     private static function visualClaims(string $markdown): array
     {
         $visuals = [];
-        preg_match_all('/^\s*>\s*\[!(STAT|BAR|LINE|PIE|MAP|FLOW|CHECKLIST|OUTLINE|KEYPOINTS)\]\s*\R((?:[ \t]*>.*(?:\R|$))*)/m', $markdown, $blocks, PREG_SET_ORDER);
-        foreach ($blocks as [, $kind, $body]) {
+        preg_match_all('/^\s*>\s*\[!(STAT|BAR|LINE|PIE|MAP|FLOW|CHECKLIST|OUTLINE|KEYPOINTS)\]([^\r\n]*)\R((?:[ \t]*>.*(?:\R|$))*)/m', $markdown, $blocks, PREG_SET_ORDER);
+        foreach ($blocks as [, $kind, $title, $body]) {
+            $body = '> '.trim($title)."\n".$body;
             // A percent column must match a percentage, not an unrelated raw count.
             $visuals[] = [$kind, preg_replace('/^(>[^\n]*%[^\n]*\|[ \t]*[-−+]?\d+(?:\.\d+)?)[ \t]*$/mu', '$1%', $body) ?? $body];
         }

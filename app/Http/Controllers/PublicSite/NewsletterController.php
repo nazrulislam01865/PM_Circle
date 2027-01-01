@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\PublicSite;
 
 use App\Domain\Newsletter\Services\NewsletterPresentation;
+use App\Domain\Newsletter\Services\NewsletterPictures;
 use App\Domain\Newsletter\Services\NewsletterReview;
 use App\Domain\Trends\InsightEngagement;
 use App\Domain\Trends\TrendReports;
 use App\Http\Controllers\Admin\NewsletterController as Studio;
 use App\Http\Controllers\Controller;
 use App\Support\Admin\PublicPageContent;
+use App\Support\ApplicationPath;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -84,7 +86,8 @@ final class NewsletterController extends Controller
     {
         $viewer = $request->user()?->id;
         $issue = InsightEngagement::hydrate(collect([$this->published($slug)]), $viewer, 'newsletter')->first();
-        $html = NewsletterReview::html($issue->body_markdown);
+        $html = NewsletterReview::html($issue->body_markdown, NewsletterPictures::sources((int) $issue->id,
+            static fn (int $picture): string => ApplicationPath::url('/newsroom/'.$issue->slug.'/pictures/'.$picture)));
         \App\Domain\Growth\GrowthArticleReads::record($request, (int) $issue->id);
 
         return Inertia::render('newsletter/Show', ['pageCopy' => PublicPageContent::load('newsroom'), 'issue' => [
@@ -111,6 +114,16 @@ final class NewsletterController extends Controller
         abort_unless(in_array($issue->cover_status, ['ready', 'queued', 'running'], true) && $issue->cover_path && Storage::disk('local')->exists($issue->cover_path), 404);
 
         return Storage::disk('local')->response($issue->cover_path, null, ['Content-Type' => 'image/webp', 'Cache-Control' => 'public, max-age=3600', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    /** Only a picture the published text shows. Versions that were never released stay private. */
+    public function picture(string $slug, int $picture)
+    {
+        $issue = $this->published($slug);
+        abort_unless(in_array($picture, array_column(NewsletterPictures::blocks($issue->body_markdown), 'id'), true), 404);
+        $path = NewsletterPictures::file((int) $issue->id, $picture) ?? abort(404);
+
+        return Storage::disk('local')->response($path, null, ['Content-Type' => 'image/webp', 'Cache-Control' => 'public, max-age=3600', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     private function published(string $slug): object

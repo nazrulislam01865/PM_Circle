@@ -148,8 +148,9 @@ final class NewsletterReadiness
             return $this->item('image', 'Hero image', 'ok', 'Switched off in step 4.');
         }
         $configuration = $this->images->ready() ? $this->images->configuration() : null;
-        if ($configuration && EditorialImageConnection::ratioMatches($configuration['size'], '16:9')) {
-            return $this->item('image', 'Hero image', 'ok', $configuration['model'].' at '.$configuration['size'].'.', $href);
+        $size = $configuration ? EditorialImageConnection::widescreen($configuration['model'], $configuration['size']) : null;
+        if ($size) {
+            return $this->item('image', 'Hero image', 'ok', $configuration['model'].' at '.$size.'.', $href);
         }
         $reason = NewsletterMessages::describe($configuration ? 'IMAGE_RATIO_NOT_SUPPORTED' : 'IMAGE_PROVIDER_NOT_CONFIGURED');
 
@@ -163,7 +164,7 @@ final class NewsletterReadiness
         $href = '/admin/newsletter/logs';
 
         return match (true) {
-            $feeds->isEmpty() => $this->item('feeds', 'News sources', 'warning', 'No feed is approved, so articles are written as general guides without sources. Add feeds in Memory & Logs.', $href),
+            $feeds->isEmpty() => $this->item('feeds', 'News sources', 'warning', 'No feed is approved, so articles are written as general guides without sources. Add feeds in History & sources.', $href),
             $failing === $feeds->count() => $this->item('feeds', 'News sources', 'warning', 'No approved feed could be read last time.', $href),
             default => $this->item('feeds', 'News sources', 'ok', $feeds->count().' approved '.($feeds->count() === 1 ? 'feed' : 'feeds').($failing ? ", $failing unavailable" : '').'.', $href),
         };

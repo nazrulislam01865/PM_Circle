@@ -24,13 +24,19 @@ export function useDraftRun() {
         setError('');
     }
 
-    async function start() {
+    /** A changed brief is a new request; the same one is never charged twice. */
+    const renew = () => {
+        key.current = requestKey();
+    };
+
+    async function start(topic: string | null = null, angle: string | null = null) {
         if (working) return;
         clear();
         setWorking(true);
         try {
             const started = await api<{ run: number }>('/drafts', 'POST', {
-                topic: null,
+                topic,
+                angle,
                 key: key.current,
             });
             const finished = await followRun(started.run, (current, stuck) => {
@@ -42,7 +48,7 @@ export function useDraftRun() {
             if (finished) key.current = requestKey();
             else if (mounted.current)
                 setError(
-                    'This is taking longer than usual. See Memory & Logs for the result.',
+                    'This is taking longer than usual. See History & sources for the result.',
                 );
         } catch (failure) {
             if (mounted.current) setError(errorText(failure));
@@ -50,7 +56,7 @@ export function useDraftRun() {
         if (mounted.current) setWorking(false);
     }
 
-    return { run, working, waiting, error, start, clear };
+    return { run, working, waiting, error, start, clear, renew };
 }
 
 export type DraftRun = ReturnType<typeof useDraftRun>;

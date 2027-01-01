@@ -10,7 +10,17 @@ import type {
 } from '@/components/admin/newsletter/types';
 import { applicationUrl } from '@/lib/application-url';
 
+const filters = [
+    { key: 'all', label: 'All' },
+    { key: 'review', label: 'To review' },
+    { key: 'scheduled', label: 'Scheduled' },
+    { key: 'published', label: 'Published' },
+    { key: 'rejected', label: 'Rejected' },
+] as const;
+type Show = (typeof filters)[number]['key'];
+
 type Props = StudioProps & {
+    show: Show;
     issue: Issue | null;
     issues: {
         data: {
@@ -26,9 +36,9 @@ type Props = StudioProps & {
         pages: number;
     };
 };
-const address = (page: number, issue?: number) =>
+const address = (show: Show, page: number, issue?: number) =>
     applicationUrl(
-        `/admin/newsletter/review?page=${page}${issue ? `&issue=${issue}` : ''}`,
+        `/admin/newsletter/review?show=${show}&page=${page}${issue ? `&issue=${issue}` : ''}`,
     );
 
 /** On narrow screens the editor sits below the list, so bring it into view. */
@@ -40,6 +50,7 @@ const showEditor = () =>
     });
 
 export default function NewsletterReviewQueue({
+    show,
     issue,
     issues,
     ...studio
@@ -53,19 +64,39 @@ export default function NewsletterReviewQueue({
     return (
         <NewsletterStudio
             tab="review"
-            title="Review & publish queue"
-            subtitle="Edit headlines, takeaways, prose, and SEO metadata inline before approving live."
+            title="Review & publish"
+            subtitle="Pick an article, edit anything you like, then approve it to go live."
             studio={studio}
+            viewing={issue?.id}
         >
             <div className="nl-review" aria-busy={loading}>
                 <section className="nl-card nl-queue" aria-label="Articles">
                     <header>
-                        <h2>Queued &amp; recent articles</h2>
+                        <h2>Articles</h2>
                         <span className="nl-mono">
                             {issues.total}{' '}
                             {issues.total === 1 ? 'item' : 'items'}
                         </span>
                     </header>
+                    <nav className="nl-show" aria-label="Show articles">
+                        {filters.map((item) => (
+                            <Link
+                                {...busy}
+                                key={item.key}
+                                preserveScroll
+                                href={address(item.key, 1)}
+                                aria-current={
+                                    item.key === show ? 'true' : undefined
+                                }
+                            >
+                                {item.label}
+                                {item.key === 'review' &&
+                                    studio.pendingReviews > 0 && (
+                                        <b>{studio.pendingReviews}</b>
+                                    )}
+                            </Link>
+                        ))}
+                    </nav>
                     {issues.data.length ? (
                         <ul>
                             {issues.data.map((row) => (
@@ -74,7 +105,7 @@ export default function NewsletterReviewQueue({
                                         {...busy}
                                         preserveScroll
                                         onSuccess={showEditor}
-                                        href={address(issues.page, row.id)}
+                                        href={address(show, issues.page, row.id)}
                                         aria-current={
                                             row.id === issue?.id
                                                 ? 'true'
@@ -87,8 +118,10 @@ export default function NewsletterReviewQueue({
                                             >
                                                 {row.badge.label}
                                             </span>
-                                            <span className="nl-mono">
-                                                {row.confidence}% conf
+                                            <span
+                                                title="How sure AI is about its own article. It is not a fact check."
+                                            >
+                                                AI confidence {row.confidence}%
                                             </span>
                                         </span>
                                         <strong>{row.title}</strong>
@@ -101,12 +134,16 @@ export default function NewsletterReviewQueue({
                             ))}
                         </ul>
                     ) : (
-                        <p>No articles yet.</p>
+                        <p>
+                            {show === 'all'
+                                ? 'No articles yet.'
+                                : 'No articles here.'}
+                        </p>
                     )}
                     {issues.pages > 1 && (
                         <nav className="nl-pager" aria-label="Article pages">
                             {issues.page > 1 && (
-                                <Link {...busy} href={address(issues.page - 1)}>
+                                <Link {...busy} href={address(show, issues.page - 1)}>
                                     ← Newer
                                 </Link>
                             )}
@@ -114,7 +151,7 @@ export default function NewsletterReviewQueue({
                                 Page {issues.page} of {issues.pages}
                             </span>
                             {issues.page < issues.pages && (
-                                <Link {...busy} href={address(issues.page + 1)}>
+                                <Link {...busy} href={address(show, issues.page + 1)}>
                                     Older →
                                 </Link>
                             )}
@@ -129,17 +166,15 @@ export default function NewsletterReviewQueue({
                     />
                 ) : (
                     <div className="nl-card nl-empty">
-                        <h2>Nothing to review yet</h2>
+                        <h2>
+                            {show === 'all'
+                                ? 'No articles yet'
+                                : 'Nothing here right now'}
+                        </h2>
                         <p>
-                            Drafts arrive from manual mode, and from auto mode
-                            when a check needs a person.
+                            Use Write an article at the top of the page. It
+                            appears here when AI has finished.
                         </p>
-                        <Link
-                            className="nl-button is-navy"
-                            href={applicationUrl('/admin/newsletter')}
-                        >
-                            Create a draft
-                        </Link>
                     </div>
                 )}
             </div>

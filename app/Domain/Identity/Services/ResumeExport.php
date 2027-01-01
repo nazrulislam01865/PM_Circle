@@ -102,8 +102,9 @@ final class ResumeExport
                 'Content-Disposition'=>$format === 'pdf' ? 'inline; filename="pmwaypoint-resume.pdf"' : 'attachment; filename="pmwaypoint-resume.docx"',
             ]);
         }
+        $arrangement = ResumeLayout::arrange($fields, $document, array_keys($sections), $layout, ($template['style'] ?? null) === 'amber-sidebar');
         if ($format === 'pdf') {
-            return response()->view('profile.resume-export', compact('fields', 'document', 'format', 'template', 'sections', 'metrics'), 200, $headers);
+            return response()->view('profile.resume-export', compact('fields', 'document', 'format', 'template', 'sections', 'metrics', 'arrangement'), 200, $headers);
         }
 
         abort_unless(class_exists(ZipArchive::class), 503, 'Word export is temporarily unavailable.');
@@ -114,7 +115,7 @@ final class ResumeExport
         try {
             abort_unless($zip->open($file, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true, 503, 'Word export is temporarily unavailable.');
             $opened = true;
-            foreach (ResumeWordDocument::parts($fields, $document, strtoupper(now()->format('M, Y')), $sections, $template['style'], $template['design'] ?? [], $metrics) as $name => $content) {
+            foreach (ResumeWordDocument::parts($fields, $document, strtoupper(now()->format('M, Y')), $sections, $template['style'], $template['design'] ?? [], $metrics, $arrangement) as $name => $content) {
                 abort_unless($zip->addFromString($name, $content), 503, 'Word export is temporarily unavailable.');
             }
             $closed = $zip->close();

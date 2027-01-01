@@ -24,7 +24,7 @@ final class NewsletterCoverPrompt
         // A revision's current article content outranks the writer's old or generic scene suggestion.
         // Cycle the framing suggestion by stable issue ID (same issue => same direction on retry).
         $direction = self::COMPOSITIONS[$issueId % count(self::COMPOSITIONS)];
-        $body = preg_replace('~<svg\b.*?</svg>~is', ' ', (string) ($article->body_markdown ?? '')) ?? '';
+        $body = preg_replace('~<svg\b.*?</svg>~is', ' ', NewsletterPictures::strip((string) ($article->body_markdown ?? ''))) ?? '';
         $reference = [
             'article_title' => self::excerpt($article->title ?? '', 250),
             'article_summary' => self::excerpt($article->summary ?? '', 600),

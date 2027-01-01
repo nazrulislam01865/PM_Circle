@@ -12,14 +12,14 @@ const pages = ['Setup', 'ReviewQueue', 'Preview', 'Logs']
     .map((name) => read(`resources/js/pages/admin/Newsletter${name}.tsx`))
     .join('\n');
 
-test('newsletter keeps every label from the twelve prototype screens', () => {
+test('newsletter screens keep every function under its plain label', () => {
     for (const label of [
-        'Backend Setup',
+        'Settings',
         'Review Queue',
         'Live Preview',
-        'Memory & Logs',
+        'History & sources',
         'Simulate Pipeline Run',
-        'Generate Draft',
+        'Write an article',
         'Auto Mode (Scheduled)',
         'Manual Mode (Research & Review)',
         'Schedule Builder',
@@ -28,28 +28,29 @@ test('newsletter keeps every label from the twelve prototype screens', () => {
         '+ Add Slot',
         'Max Posts Per Day',
         'Share Deduplication Memory',
-        'Topic / Headline Idea',
-        'Optional Focus Angle',
-        'Generate Draft to Review Queue',
+        'Topic or headline idea',
+        'What should it focus on?',
+        'Cancel Schedule',
+        'Unpublish',
         'Similarity Filter',
         'Breaking Update',
         '+ Exclude',
         'Auto-Publish Confidence Gate',
-        'Review & Publish Queue',
-        'Edit headlines, takeaways, prose, and SEO metadata inline before approving live.',
-        'Queued & Recent Articles',
+        'Review & publish',
+        'Pick an article, edit anything you like, then approve it to go live.',
+        'To review',
+        'Scheduled',
         'Save Draft',
         'Approve & Publish',
-        '16:9 Editorial Hero Visual',
-        'Regenerate Editorial Visual',
-        'Test Fallback Cover',
-        'Topic Badge',
-        'Subheadline / Standfirst',
-        'Key Takeaways (3 Bullets)',
-        'Pipeline Readiness',
+        'Cover image',
+        'Make a new cover',
+        'Try the backup cover',
+        'Short summary under the headline',
+        'Key takeaways (3 short points)',
+        'System check',
         'Details Page Layout',
         'AI-Arranged Details Page',
-        'Article Body (Separate Paragraphs With Blank Line)',
+        'Leave an empty line between paragraphs.',
         'SEO Slug',
         'Meta Description',
         'Verified Source Attribution (Live Grounded URLs)',
@@ -58,14 +59,13 @@ test('newsletter keeps every label from the twelve prototype screens', () => {
         'Mobile (390px)',
         'Published articles & intelligence',
         'Read full story',
-        'Simulate Zero-Failure Pipeline Run',
         'Normal Fresh News Run',
         'Duplicate News Detected',
         'No Fresh News Available',
         'Image API Timeout',
         'Live Tokens',
         'Run Simulation',
-        'Generate Real Draft',
+        'Write article',
     ]) {
         assert.ok(
             (sources + pages)
@@ -113,7 +113,7 @@ test('every newsletter admin route has a permission and its own rate limit', () 
         (match) => match[1],
     );
     const access = read('config/admin-access.php');
-    assert.equal(names.length, 25);
+    assert.equal(names.length, 27);
     for (const name of names)
         assert.ok(
             access.includes(`'admin.newsletter.${name}'`),
@@ -142,4 +142,10 @@ test('newsroom list and studio follow the central design guideline', () => {
         read(`${folder}ReviewEditor.tsx`),
         /slice\(0, 3\)|references\.length >= 3/,
     );
+});
+
+test('a published article stays editable, and its changes are published separately', () => {
+    const editor = read('resources/js/components/admin/newsletter/ReviewEditor.tsx');
+    assert.match(editor, /issue\.status === 'pending_review' \|\| live/);
+    assert.match(editor, /Publish update/);
 });

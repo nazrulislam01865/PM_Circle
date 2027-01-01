@@ -211,13 +211,15 @@ Route::middleware(['auth', 'pm.admin', 'verified'])->prefix(ApplicationPath::ADM
         Route::get('/review', 'review')->name('review');
         Route::put('/issues/{issue}', 'edit')->whereNumber('issue')->middleware('throttle:30,1,newsletter-issues-update')->name('issues.update');
         Route::get('/issues/{issue}', 'show')->whereNumber('issue')->middleware('throttle:60,1,newsletter-issues-show')->name('issues.show');
-        Route::post('/render', 'render')->middleware('throttle:30,1,newsletter-render')->name('render');
+        Route::post('/render', 'render')->middleware('throttle:60,1,newsletter-render')->name('render');
         Route::post('/issues/{issue}/check', 'check')->whereNumber('issue')->middleware('throttle:20,1,newsletter-issues-check')->name('issues.check');
         Route::post('/issues/{issue}/approve', 'approve')->whereNumber('issue')->middleware('throttle:20,1,newsletter-issues-approve')->name('issues.approve');
         Route::post('/issues/{issue}/reject', 'reject')->whereNumber('issue')->middleware('throttle:20,1,newsletter-issues-reject')->name('issues.reject');
         Route::post('/issues/{issue}/hold', 'hold')->whereNumber('issue')->middleware('throttle:20,1,newsletter-issues-hold')->name('issues.hold');
         Route::post('/issues/{issue}/cover', 'cover')->whereNumber('issue')->middleware('throttle:6,1,newsletter-issues-cover-update')->name('issues.cover.update');
         Route::get('/issues/{issue}/cover', 'coverImage')->whereNumber('issue')->name('issues.cover');
+        Route::post('/issues/{issue}/pictures', 'picture')->whereNumber('issue')->middleware('throttle:10,1,newsletter-issues-pictures-store')->name('issues.pictures.store');
+        Route::get('/issues/{issue}/pictures/{picture}', 'pictureImage')->whereNumber(['issue', 'picture'])->name('issues.pictures.show');
         Route::get('/preview/{issue?}', 'preview')->whereNumber('issue')->name('preview');
         Route::get('/logs', 'logs')->name('logs');
         Route::patch('/comment-reports/{report}', 'reviewCommentReport')->whereNumber('report')->middleware('throttle:20,1,newsletter-comment-reports')->name('comment-reports.review');
@@ -401,6 +403,7 @@ Route::get('/search', GrowthSearchController::class)->middleware('throttle:60,1,
 Route::get('/newsroom', [App\Http\Controllers\PublicSite\NewsletterController::class, 'index'])->middleware(EnforceModuleAccess::class.':trends')->name('newsroom.index');
 Route::get('/newsroom/{slug}', [App\Http\Controllers\PublicSite\NewsletterController::class, 'show'])->where('slug', '[a-z0-9-]+')->middleware(EnforceModuleAccess::class.':trends')->name('newsroom.show');
 Route::get('/newsroom/{slug}/cover', [App\Http\Controllers\PublicSite\NewsletterController::class, 'cover'])->where('slug', '[a-z0-9-]+')->name('newsroom.cover');
+Route::get('/newsroom/{slug}/pictures/{picture}', [App\Http\Controllers\PublicSite\NewsletterController::class, 'picture'])->where('slug', '[a-z0-9-]+')->whereNumber('picture')->name('newsroom.picture');
 Route::get('/newsroom/{slug}/comments', [NewsroomInteractionController::class, 'comments'])->where('slug', '[a-z0-9-]+')->middleware([EnforceModuleAccess::class.':trends', 'throttle:60,1,newsroom-comments'])->name('newsroom.comments');
 Route::middleware(['auth', 'pm.member', 'verified', 'pm.onboarded', EnforceModuleAccess::class.':trends', 'throttle:40,1,newsroom-engagement'])->prefix('newsroom/{slug}')->where(['slug' => '[a-z0-9-]+'])->name('newsroom.')
     ->controller(NewsroomInteractionController::class)->group(function (): void {

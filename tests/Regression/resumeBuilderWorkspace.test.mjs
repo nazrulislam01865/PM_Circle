@@ -66,7 +66,8 @@ test('live preview defaults to width fit, retains explicit full-page fit and cle
     assert.match(preview,/onClick=\{\(\)=>setZoom\('fit'\)\}/);
     assert.match(preview,/activeSection!=='basic'/);
     assert.match(preview,/resume-\$\{template\?\.style\?\?'classic'\}/);
-    assert.match(preview,/template\.sections\.flatMap/);
+    // Sections come from the template, in the member's own order.
+    assert.match(preview,/arrangeResume\([^;]*template\?\.sections/);
 });
 
 test('compact icon tools retain descriptive labels, zoom actions and explicit save/AI actions',()=>{

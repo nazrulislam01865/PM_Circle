@@ -25,11 +25,13 @@ const frame = {
 /** Shows the text in the editor, saved or not. The server only converts it to safe HTML. */
 export function EditorPreview({
     article,
+    issue,
     body,
     timezone,
     unsaved,
     onClose,
 }: {
+    issue: number;
     article: Omit<Article, 'html' | 'contents'>;
     body: string;
     timezone: string;
@@ -45,13 +47,13 @@ export function EditorPreview({
     const [error, setError] = useState('');
     useEffect(() => {
         let open = true;
-        api<Pick<Article, 'html' | 'contents'>>('/render', 'POST', { body_markdown: body })
+        api<Pick<Article, 'html' | 'contents'>>('/render', 'POST', { body_markdown: body, issue })
             .then((result) => open && setRendered(result))
             .catch((failure) => open && setError(errorText(failure)));
         return () => {
             open = false;
         };
-    }, [body]);
+    }, [body, issue]);
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
             <DialogContent

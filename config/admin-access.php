@@ -122,6 +122,8 @@ return [
         'admin.newsletter.issues.hold' => 'newsletter.publish',
         'admin.newsletter.issues.cover.update' => 'newsletter.edit_all',
         'admin.newsletter.issues.cover' => 'newsletter.view',
+        'admin.newsletter.issues.pictures.store' => 'newsletter.edit_all',
+        'admin.newsletter.issues.pictures.show' => 'newsletter.view',
         'admin.newsletter.preview' => 'newsletter.view',
         'admin.newsletter.logs' => 'newsletter.view',
         'admin.newsletter.comment-reports.review' => 'newsletter.manage',

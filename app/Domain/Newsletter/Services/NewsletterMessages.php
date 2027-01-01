@@ -40,7 +40,7 @@ final class NewsletterMessages
         'IMAGE_PROVIDER_STATUS_UNKNOWN' => 'The image provider did not confirm the result.',
         'IMAGE_FINGERPRINT_UNAVAILABLE' => 'The image uniqueness check was unavailable. No new cover was attached; the normal fallback policy applied.',
         'DUPLICATE_COVER_IMAGE' => 'The image provider returned an identical previous generated cover. No new cover was attached; the normal fallback policy applied.',
-        'IMAGE_RATIO_NOT_SUPPORTED' => 'Set the shared editorial image size to a 16:9 size, such as 1536x864.',
+        'IMAGE_RATIO_NOT_SUPPORTED' => 'The image could not be made at 16:9. Try again, and if it fails again, choose a newer image model in AI setup.',
     ];
 
     public static function describe(?string $code): string

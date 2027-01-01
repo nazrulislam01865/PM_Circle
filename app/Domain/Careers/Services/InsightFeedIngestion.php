@@ -67,7 +67,13 @@ final class InsightFeedIngestion
         $document = new \DOMDocument();
         $document->resolveExternals = false;
         $document->substituteEntities = false;
-        if (! @$document->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING) || $document->doctype !== null) throw new RuntimeException('Invalid feed XML.');
+        $flags = LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING;
+        $loaded = @$document->loadXML($xml, $flags);
+        // A publisher's stray control character must not lose the whole feed. UTF-16 is left alone: its bytes look like them.
+        if (! $loaded && ! str_starts_with($xml, "\xFF\xFE") && ! str_starts_with($xml, "\xFE\xFF")) {
+            $loaded = @$document->loadXML((string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $xml), $flags);
+        }
+        if (! $loaded || $document->doctype !== null) throw new RuntimeException('Invalid feed XML.');
         if (! in_array($document->documentElement?->localName, ['rss','feed','RDF'], true)) throw new RuntimeException('URL did not return an RSS or Atom feed.');
         $xpath = new \DOMXPath($document);
         $rows = [];

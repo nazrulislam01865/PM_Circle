@@ -1,8 +1,9 @@
 import { Link, router, usePoll } from '@inertiajs/react';
-import { Play } from 'lucide-react';
+import { PenLine } from 'lucide-react';
 import {
     createContext,
     useContext,
+    useEffect,
     useRef,
     useState,
     type MouseEvent,
@@ -20,18 +21,23 @@ import { applicationUrl } from '@/lib/application-url';
 import { api, dateTime, errorText } from './api';
 import { SimulationDialog } from './SimulationDialog';
 import type { StudioProps } from './types';
+import { WorkflowCard } from './WorkflowCard';
 import { useDraftRun } from './useDraftRun';
 
 const tabs = [
-    { key: 'setup', label: 'Backend Setup', href: '/admin/newsletter' },
-    { key: 'ai', label: 'AI Setup', href: '/admin/newsletter/ai-setup' },
     { key: 'review', label: 'Review Queue', href: '/admin/newsletter/review' },
     {
         key: 'preview',
         label: 'Newsroom',
         href: '/admin/newsletter/preview',
     },
-    { key: 'logs', label: 'Memory & Logs', href: '/admin/newsletter/logs' },
+    {
+        key: 'logs',
+        label: 'History & sources',
+        href: '/admin/newsletter/logs',
+    },
+    { key: 'setup', label: 'Settings', href: '/admin/newsletter' },
+    { key: 'ai', label: 'AI Setup', href: '/admin/newsletter/ai-setup' },
 ] as const;
 
 type Actions = {
@@ -57,6 +63,7 @@ export function NewsletterStudio({
     status,
     studio,
     flush,
+    viewing,
     children,
 }: {
     tab: (typeof tabs)[number]['key'];
@@ -66,6 +73,8 @@ export function NewsletterStudio({
     status?: ReactNode;
     studio: StudioProps;
     flush?: () => Promise<boolean>;
+    /** The article open in the Review Queue. */
+    viewing?: number;
     children: ReactNode;
 }) {
     const { can } = useAdminAccess();
@@ -78,8 +87,21 @@ export function NewsletterStudio({
     const draft = useDraftRun();
     // Scheduled runs finish in the background, so the figures on screen are refreshed while the page is open.
     usePoll(60_000, {
-        only: ['estimate', 'automation', 'pendingReviews', 'readiness'],
+        only: ['estimate', 'automation', 'pendingReviews', 'readiness', 'overview'],
     });
+    const writing = draft.working || studio.overview.writing;
+    // While an article is being written the page follows it closely, so the next step appears on its own.
+    useEffect(() => {
+        if (!studio.overview.writing) return;
+        const timer = setInterval(
+            () =>
+                router.reload({
+                    only: ['overview', 'pendingReviews', 'estimate', 'issues'],
+                }),
+            5000,
+        );
+        return () => clearInterval(timer);
+    }, [studio.overview.writing]);
     const opener = useRef<Element | null>(null);
     const openAutomation = () => {
         opener.current = document.activeElement;
@@ -96,7 +118,7 @@ export function NewsletterStudio({
         setError(
             saved
                 ? ''
-                : 'Your latest setup changes are not saved, so the simulation uses the last saved settings.',
+                : 'Your latest settings are not saved, so the last saved ones are used.',
         );
         setDialog('simulate');
     }
@@ -116,8 +138,6 @@ export function NewsletterStudio({
         }
         setBusy(false);
     }
-    const health =
-        estimate.uptime === null ? 'No runs yet' : `${estimate.uptime}% Uptime`;
     async function changeTab(event: MouseEvent<Element>, href: string) {
         if (!flush || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
         event.preventDefault();
@@ -171,13 +191,13 @@ export function NewsletterStudio({
                         <div className="nl-header-actions">
                             <button
                                 type="button"
-                                className={`nl-health${estimate.uptime !== null && estimate.uptime < 90 ? ' is-low' : ''}`}
-                                title="Share of recent runs that finished. Open automation."
+                                className={`nl-health${automation.active ? '' : ' is-off'}`}
+                                title="Open automatic publishing"
                                 onClick={openAutomation}
                             >
                                 <i aria-hidden="true" />
-                                {health} • Smart fallbacks{' '}
-                                {settings.cover_fallback ? 'On' : 'Partial'}
+                                Automatic publishing:{' '}
+                                {automation.active ? 'On' : 'Off'}
                             </button>
                             {can('newsletter.manage') && (
                                 <button
@@ -187,14 +207,23 @@ export function NewsletterStudio({
                                     aria-disabled={busy}
                                     onClick={simulate}
                                 >
-                                    <Play size={14} aria-hidden="true" />
+                                    <PenLine size={16} aria-hidden="true" />
                                     {can('newsletter.create')
-                                        ? 'Generate draft'
+                                        ? 'Write an article'
                                         : 'Simulate pipeline run'}
                                 </button>
                             )}
                         </div>
                     </div>
+                    {tab !== 'preview' && tab !== 'ai' && (
+                        <WorkflowCard
+                            studio={studio}
+                            writing={writing}
+                            following={draft.working}
+                            viewing={viewing}
+                            onWrite={simulate}
+                        />
+                    )}
                     {status}
                     <StudioActions.Provider
                         value={{
@@ -225,17 +254,17 @@ export function NewsletterStudio({
                         <>
                             <DialogTitle>
                                 {automation.active
-                                    ? 'Automation is running'
-                                    : 'Automation is off'}
+                                    ? 'Automatic publishing is on'
+                                    : 'Automatic publishing is off'}
                             </DialogTitle>
                             <DialogDescription>
                                 {automation.active
-                                    ? 'Issues that pass every check are published to the website newsletter page at each slot. No email is sent.'
-                                    : 'Starting it lets the pipeline make paid AI calls and publish passing issues to the website newsletter page at each slot. No email is sent.'}
+                                    ? 'AI writes an article for each time in your schedule and publishes it if it passes every check. The others wait for your review. No email is sent.'
+                                    : 'When it is on, AI writes an article for each time in your schedule, uses paid AI, and publishes it if it passes every check. No email is sent.'}
                             </DialogDescription>
                             <dl className="nl-facts">
                                 <div>
-                                    <dt>Next slot</dt>
+                                    <dt>Next article</dt>
                                     <dd>
                                         {automation.next
                                             ? `${dateTime(automation.next, settings.timezone)} (${settings.timezone})`
@@ -248,8 +277,14 @@ export function NewsletterStudio({
                                     <dt>Recent runs</dt>
                                     <dd>
                                         {estimate.runs
-                                            ? `${estimate.runs - estimate.failed} of ${estimate.runs} finished`
+                                            ? `${estimate.runs - estimate.failed} of ${estimate.runs} finished (${estimate.uptime}%)`
                                             : 'None yet'}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt>Backup cover if an image fails</dt>
+                                    <dd>
+                                        {settings.cover_fallback ? 'On' : 'Off'}
                                     </dd>
                                 </div>
                                 <div>
@@ -304,6 +339,7 @@ export function NewsletterStudio({
                         warning={error}
                         draft={draft}
                         estimate={estimate}
+                        settings={settings}
                         onClose={() => setDialog(null)}
                     />
                 )}

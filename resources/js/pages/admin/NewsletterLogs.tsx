@@ -166,17 +166,16 @@ export default function NewsletterLogs({
     return (
         <NewsletterStudio
             tab="logs"
-            title="Memory & Logs"
-            subtitle="Every run, the topics in cooldown, and the approved news feeds."
+            title="History & sources"
+            subtitle="What AI did, which topics were covered recently, and where news comes from."
             studio={studio}
         >
             <section className="nl-card nl-section">
                 <div>
-                    <h2>Pipeline runs</h2>
+                    <h2>What AI did</h2>
                     <p>
-                        Open a run to see what each stage decided. Simulations
-                        are dry runs and never count towards uptime, cost or
-                        memory.
+                        Open one to see each step. Tests are practice runs and
+                        cost nothing.
                     </p>
                 </div>
                 <form
@@ -336,7 +335,7 @@ export default function NewsletterLogs({
             </section>
             <section className="nl-card nl-section">
                 <div>
-                    <h2>Deduplication memory</h2>
+                    <h2>Recently covered topics</h2>
                     <p>
                         Topics used in the last {settings.cooldown_days} days.
                         Automatic runs will not repeat them

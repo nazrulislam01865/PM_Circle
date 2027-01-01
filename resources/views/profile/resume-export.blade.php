@@ -93,7 +93,9 @@
 @endphp
 <main class="cv-sheet resume-{{ $template['style'] ?? 'classic' }}" style="{{ $font ? '--resume-font:'.$font.';' : '' }}{{ isset($design['accent']) ? '--resume-accent:'.$design['accent'].';' : '' }}{{ isset($design['sidebar']) ? '--resume-sidebar:'.$design['sidebar'].';' : '' }}">
 @php($amber = ($template['style'] ?? 'classic') === 'amber-sidebar')
-@php($sidebar = $amber ? \App\Domain\Identity\Services\ResumeLayout::sidebarSections($fields, $document, array_keys($sections ?? \App\Domain\Identity\Services\ResumeExport::SECTIONS)) : [])
+@php($titles = $sections ?? \App\Domain\Identity\Services\ResumeExport::SECTIONS)
+@php($arrangement = $arrangement ?? \App\Domain\Identity\Services\ResumeLayout::arrange($fields, $document, array_keys($titles), null, $amber))
+@php($sidebar = $arrangement['side'])
 @if($amber)<div class="cv-sidebar-fill" aria-hidden="true"></div><div class="cv-columns"><div class="cv-page-top" aria-hidden="true"><div></div><div></div></div>@endif
 @foreach($amber ? ['sidebar', 'main'] : ['single'] as $lane)
 @if($amber)<div class="cv-column cv-{{ $lane === 'sidebar' ? 'sidebar' : 'column-main' }}">@endif
@@ -106,9 +108,13 @@
     <div class="contacts">@foreach(\App\Domain\Identity\Services\ResumeExport::contactValues($fields, $document) as $contact)@unless($loop->first)<span class="contact-separator" aria-hidden="true"> | </span>@endunless<span>{{ $contact }}</span>@endforeach</div>
 </header>
 @endif
-@if($lane !== 'sidebar' && !empty($fields['summary']))<h2>{{ $amber ? 'Resume Objective' : 'Personal Profile' }}</h2><p>{{ $fields['summary'] }}</p>@endif
-@foreach(($sections ?? \App\Domain\Identity\Services\ResumeExport::SECTIONS) as $section => $title)
+@foreach($arrangement['order'] as $section)
     @continue($amber && (($lane === 'sidebar') !== in_array($section, $sidebar, true)))
+    @if($section === 'summary')
+        @if(!empty($fields['summary']))<h2>{{ $amber ? 'Resume Objective' : 'Personal Profile' }}</h2><p>{{ $fields['summary'] }}</p>@endif
+        @continue
+    @endif
+    @php($title = $titles[$section])
     @php($rows = \App\Domain\Identity\Services\ResumeExport::rows($document, $section))
     @if(count($rows))
         <h2>{{ $title }}</h2>

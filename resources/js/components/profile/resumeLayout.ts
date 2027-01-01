@@ -2,7 +2,8 @@ import type { CSSProperties } from 'react';
 import type { PrivateResumeSectionId, ResumeDocument, ResumeEntry } from './resumeFieldSchema';
 
 /** Length and spacing of a résumé. The numbers match app/Domain/Identity/Services/ResumeLayout.php, which the PDF and Word files use. */
-export type ResumeLayout = { pages: 0 | 1 | 2 | 3; spacing: 'relaxed' | 'normal' | 'compact' | 'tight'; headings: 'large' | 'medium' | 'small'; margins: 'wide' | 'normal' | 'narrow' };
+export type ResumeLayout = { pages: 0 | 1 | 2 | 3; spacing: 'relaxed' | 'normal' | 'compact' | 'tight'; headings: 'large' | 'medium' | 'small'; margins: 'wide' | 'normal' | 'narrow'; order?: string[]; columns?: Record<string, ResumeColumn> };
+export type ResumeColumn = 'side' | 'main';
 export const defaultResumeLayout: ResumeLayout = { pages: 2, spacing: 'normal', headings: 'medium', margins: 'normal' };
 
 /** Gap multiplier and line height. */
@@ -77,6 +78,30 @@ export function sidebarSections(summary: string, document: ResumeDocument, secti
         main = rest;
     }
     return chosen;
+}
+
+/**
+ * The order of the résumé's parts and which of them sit in the side column, after the member's own choices.
+ * A part they never moved stays beside its usual neighbour. Mirrors ResumeLayout::arrange().
+ */
+export function arrangeResume(layout: ResumeLayout, summary: string, document: ResumeDocument, sections: readonly PrivateResumeSectionId[], twoColumns: boolean) {
+    const base: string[] = ['summary', ...sections];
+    const order = (layout.order ?? []).filter(id => base.includes(id));
+    base.forEach((id, index) => {
+        if (order.includes(id)) return;
+        order.splice(index ? order.indexOf(base[index - 1]) + 1 : 0, 0, id);
+    });
+    const side = twoColumns ? sidebarSections(summary, document, sections) : new Set<string>();
+    if (twoColumns) for (const [id, column] of Object.entries(layout.columns ?? {})) { if (column === 'side') side.add(id); else side.delete(id); }
+    return { order, side };
+}
+
+/** Moves a part next to another one, or to the end when there is no other. */
+export function moveResumePart(order: readonly string[], id: string, target: string | null, after: boolean): string[] {
+    const next = order.filter(item => item !== id);
+    const at = target === null ? -1 : next.indexOf(target);
+    next.splice(at < 0 ? next.length : at + (after ? 1 : 0), 0, id);
+    return next;
 }
 
 /** Whether a section's entries are short enough to sit two across. Mirrors ResumeLayout::pairsEntries(). */

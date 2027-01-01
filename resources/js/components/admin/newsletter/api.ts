@@ -93,7 +93,7 @@ export async function followRun(
             if (ended || run.tokens !== tokens) {
                 tokens = run.tokens;
                 router.reload({
-                    only: ['estimate', 'pendingReviews', 'readiness'],
+                    only: ['estimate', 'pendingReviews', 'readiness', 'overview', 'issues'],
                 });
             }
             if (ended) return run;

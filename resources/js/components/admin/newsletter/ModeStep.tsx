@@ -1,13 +1,9 @@
-import { GenerationProgress, GenerationUsage } from '@/components/admin/ai/GenerationUsage';
-import { router } from '@inertiajs/react';
 import { X } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useAdminAccess } from '@/lib/admin-access';
-import { applicationUrl } from '@/lib/application-url';
-import { requestKey } from '@/lib/request-key';
-import { api, errorText, followRun } from './api';
 import { Panel, SelectField, Switch } from './controls';
-import type { NewsletterSettings, Run } from './types';
+import { useStudioActions } from './NewsletterStudio';
+import type { NewsletterSettings } from './types';
 
 export type StepProps = {
     settings: NewsletterSettings;
@@ -264,146 +260,30 @@ function ScheduleBuilder({
     );
 }
 
-function ManualDraft({ flush }: { flush: () => Promise<boolean> }) {
-    const id = useId();
+function ManualNote() {
     const { can } = useAdminAccess();
-    const [topic, setTopic] = useState('');
-    const [angle, setAngle] = useState('');
-    const [waiting, setWaiting] = useState(false);
-    const [run, setRun] = useState<Run | null>(null);
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
-    const key = useRef(requestKey());
-    const mounted = useRef(true);
-    useEffect(() => {
-        mounted.current = true;
-        return () => {
-            mounted.current = false;
-        };
-    }, []);
-
-    async function generate() {
-        if (busy) return;
-        if (topic.trim().length < 8)
-            return setError('Describe the topic in at least 8 characters.');
-        setBusy(true);
-        setError('');
-        setRun(null);
-        setWaiting(false);
-        try {
-            if (!(await flush()))
-                throw new Error('Save your changes before generating.');
-            const started = await api<{ run: number }>('/drafts', 'POST', {
-                topic: topic.trim(),
-                angle: angle.trim() || null,
-                key: key.current,
-            });
-            const finished = await followRun(started.run, (current, stuck) => {
-                if (!mounted.current) return false;
-                setRun(current);
-                setWaiting(stuck);
-                return true;
-            });
-            if (finished) key.current = requestKey();
-        } catch (failure) {
-            if (mounted.current) setError(errorText(failure));
-        }
-        if (mounted.current) setBusy(false);
-    }
-    const message = !run
-        ? ''
-        : run.status === 'queued'
-          ? waiting
-              ? 'Still waiting. The editorial queue worker may not be running; see Pipeline readiness.'
-              : 'Waiting for the editorial queue...'
-          : run.status === 'running'
-            ? 'Researching and writing...'
-            : run.status === 'completed'
-              ? 'The draft is ready in the Review Queue.'
-              : '';
+    const { simulate, simulating } = useStudioActions();
     return (
         <Panel>
-            <div className="nl-field">
-                <label htmlFor={`${id}-topic`}>Topic / headline idea</label>
-                <input
-                    id={`${id}-topic`}
-                    className="nl-input"
-                    maxLength={200}
-                    placeholder="e.g. How mid-market ERP teams use AI copilots to cut go-live delays"
-                    value={topic}
-                    onChange={(event) => {
-                        setTopic(event.target.value);
-                        key.current = requestKey();
-                    }}
-                />
-            </div>
-            <div className="nl-field">
-                <label htmlFor={`${id}-angle`}>Optional focus angle</label>
-                <input
-                    id={`${id}-angle`}
-                    className="nl-input"
-                    maxLength={500}
-                    placeholder="e.g. Practical PMO risk governance and budget predictability"
-                    value={angle}
-                    onChange={(event) => {
-                        setAngle(event.target.value);
-                        key.current = requestKey();
-                    }}
-                />
-            </div>
             <div className="nl-row">
-                <p>
-                    Drafts directly into <b>Review Queue</b> for human editing
-                    &amp; approval.
-                </p>
+                <div>
+                    <h3>You start every article</h3>
+                    <p>
+                        Give AI a topic, or let it pick one. The draft waits in
+                        the <b>Review Queue</b> for you to edit and approve.
+                    </p>
+                </div>
                 {can('newsletter.create') && (
                     <button
                         type="button"
-                        className="nl-button is-blue"
-                        disabled={busy}
-                        onClick={generate}
+                        className="nl-button"
+                        aria-disabled={simulating}
+                        onClick={simulate}
                     >
-                        {busy
-                            ? 'Generating...'
-                            : 'Generate draft to Review Queue →'}
+                        Write an article
                     </button>
                 )}
             </div>
-            {busy ? (
-                <GenerationProgress
-                    title="Generating the draft"
-                    queued={!run || run.status === 'queued'}
-                    usage={run?.usage}
-                    typical={60}
-                />
-            ) : (
-                run && <GenerationUsage usage={run.usage} />
-            )}
-            {message && (
-                <p className="nl-note" role="status">
-                    {message}{' '}
-                    {run?.status === 'completed' && run.issue_id && (
-                        <button
-                            type="button"
-                            className="nl-link"
-                            onClick={() =>
-                                router.visit(
-                                    applicationUrl(
-                                        `/admin/newsletter/review?issue=${run.issue_id}`,
-                                    ),
-                                )
-                            }
-                        >
-                            Open draft
-                        </button>
-                    )}
-                </p>
-            )}
-            {(error || run?.status === 'failed') && (
-                <p className="nl-error" role="alert">
-                    {error || run?.message}
-                </p>
-            )}
         </Panel>
     );
 }
@@ -412,18 +292,16 @@ export function ModeStep({
     settings,
     update,
     timezones,
-    flush,
 }: StepProps & {
     timezones: { value: string; label: string }[];
-    flush: () => Promise<boolean>;
 }) {
     return (
         <>
             <div className="nl-step-heading">
-                <h2>1. Mode, schedule &amp; daily caps</h2>
+                <h2>1. How articles are published</h2>
                 <p>
-                    Choose automated scheduled publishing or on-demand manual
-                    research drafts.
+                    Let AI publish on a schedule, or start each article
+                    yourself.
                 </p>
             </div>
             <div
@@ -437,13 +315,13 @@ export function ModeStep({
                             'auto',
                             'Recommended',
                             'Auto mode (scheduled)',
-                            'Researches, deduplicates, writes, generates visual, and auto-publishes with safety confidence gate.',
+                            'AI finds news, writes it, adds a cover and publishes at the times you choose. Anything it is unsure about waits for your review.',
                         ],
                         [
                             'manual',
                             'On-demand',
                             'Manual mode (research & review)',
-                            'Enter a custom topic/angle anytime; AI drafts into the editable Review Queue for human approval.',
+                            'You start each article. AI writes a draft, and it goes live only after you approve it.',
                         ],
                     ] as const
                 ).map(([mode, tag, title, detail]) => (
@@ -480,14 +358,14 @@ export function ModeStep({
                     timezones={timezones}
                 />
             ) : (
-                <ManualDraft flush={flush} />
+                <ManualNote />
             )}
             <Panel plain>
                 <div className="nl-row">
                     <div className="nl-inline">
                         <div>
                             <h4>Max posts per day</h4>
-                            <p>Prevents auto + manual collision</p>
+                            <p>Counts automatic and manual articles together</p>
                         </div>
                         <div className="nl-counter">
                             <button
@@ -524,7 +402,7 @@ export function ModeStep({
                     <div className="nl-inline is-end">
                         <div>
                             <h4>Share deduplication memory</h4>
-                            <p>Auto skips topics published manually</p>
+                            <p>Automatic articles skip topics you already covered yourself</p>
                         </div>
                         <Switch
                             label="Share deduplication memory"

@@ -22,9 +22,9 @@ type Props = StudioProps & {
     timezones: { value: string; label: string }[];
 };
 const steps = [
-    'Mode & caps',
-    'Topics & freshness',
-    'Dedupe & fallbacks',
+    'Publishing',
+    'Topics & readers',
+    'Repeats & safety',
     'Quality & images',
 ];
 
@@ -61,7 +61,7 @@ export default function NewsletterSetup(props: Props) {
     };
     const status =
         state.status === 'saved'
-            ? 'Smart defaults active — zero rigid failing validators'
+            ? 'All changes are saved'
             : state.status === 'saving'
               ? 'Saving changes...'
               : state.message;
@@ -69,8 +69,8 @@ export default function NewsletterSetup(props: Props) {
     return (
         <NewsletterStudio
             tab="setup"
-            title="Backend pipeline setup"
-            subtitle="Zero-failure publishing with 30-day deduplication memory and low-token 2-stage generation."
+            title="Newsletter settings"
+            subtitle="Choose how articles are written, checked and published. Changes save on their own."
             studio={{ ...props, settings }}
             flush={flush}
             status={
@@ -124,13 +124,11 @@ export default function NewsletterSetup(props: Props) {
                                 access.
                             </p>
                         )}
-                        {/* Kept mounted, so a typed brief and a running draft survive a look at the other steps. */}
                         <div className={step === 1 ? 'contents' : 'hidden'}>
                             <ModeStep
                                 settings={settings}
                                 update={update}
                                 timezones={props.timezones}
-                                flush={flush}
                             />
                         </div>
                         {step === 2 && (

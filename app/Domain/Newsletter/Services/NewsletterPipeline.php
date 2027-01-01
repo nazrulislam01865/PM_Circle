@@ -3,6 +3,7 @@
 namespace App\Domain\Newsletter\Services;
 
 use App\Domain\AI\Support\AiFailure;
+use App\Domain\AI\Services\EditorialImageConnection;
 use App\Domain\Newsletter\Jobs\GenerateNewsletterCover;
 use App\Domain\Newsletter\Jobs\RunNewsletterPipeline;
 use Carbon\CarbonImmutable;
@@ -228,13 +229,15 @@ final class NewsletterPipeline
     /** Stage 2. One structured call, repeated only when the answer fails a check that a rewrite can fix. */
     private function write(object $run, array $settings, Collection $memory, array $plan, ?CarbonImmutable $slot, float $started): void
     {
+        // Never ask for pictures that cannot be made.
+        $pictures = app(EditorialImageConnection::class)->ready() ? NewsletterPictures::limit($settings) : 0;
         $context = [
             'kind' => $plan['kind'], 'category' => $plan['category'], 'word_range' => $settings['word_range'], 'headline_max_characters' => $settings['headline_max'],
             'audiences' => NewsletterSettings::active($settings, 'audiences'), 'regions' => NewsletterSettings::active($settings, 'regions'), 'today' => now($settings['timezone'])->toDateString(),
             'sources' => array_map(static fn ($source) => array_diff_key($source, ['id' => 1, 'url' => 1, 'live' => 1, 'checked_at' => 1]), $plan['sources']),
             'recent_titles' => $memory->take(25)->pluck('title')->all(), 'excluded_subjects' => NewsletterSettings::active($settings, 'exclusions'),
             // What this article must carry, from Backend Setup. The checks in problems() hold the model to it.
-            'enrichment' => ['tags' => $settings['tags'], 'references' => $settings['references'], 'visuals' => $settings['visuals']],
+            'enrichment' => ['tags' => $settings['tags'], 'references' => $settings['references'], 'visuals' => $settings['visuals'], 'pictures' => $pictures],
             ...($settings['references'] ? ['reference_options' => NewsletterReferences::options()] : []),
             ...array_filter(['requested_topic' => $plan['topic'], 'requested_angle' => $plan['angle']]),
         ];
@@ -255,6 +258,7 @@ final class NewsletterPipeline
                 break;
             }
             $draft = $response['result'];
+            $draft['body_markdown'] = NewsletterPictures::suggested(NewsletterCallout::unquote($draft['body_markdown']), $pictures);
             $problems = $this->problems($draft, $settings, $memory, $plan);
             // Missing tags or malformed visuals may merit a bounded rewrite. Missing visuals alone use the safe fallback below.
             $missing = self::enrichment($draft, $settings);
@@ -299,6 +303,11 @@ final class NewsletterPipeline
         if ($settings['hero']) {
             $this->stage('Hero image', 'Queued.');
             GenerateNewsletterCover::dispatch($issue)->onQueue(config('pm-ai.editorial_queue'));
+        }
+        if ($count = count(NewsletterPictures::blocks($draft['body_markdown']))) {
+            $this->stage('Article pictures', $count.($count === 1 ? ' picture' : ' pictures').($settings['hero'] ? ' will be made to match the cover.' : ' queued.'));
+            // With a cover on its way, the cover job starts them.
+            NewsletterPictures::start($issue);
         }
         if (! $release && $run->kind === 'auto') {
             NewsletterNotifier::send('review:'.$issue, 'Newsletter issue needs review', implode(' ', $reasons), '/admin/newsletter/review?issue='.$issue);

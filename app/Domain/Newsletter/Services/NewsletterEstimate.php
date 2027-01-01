@@ -45,7 +45,7 @@ final class NewsletterEstimate
             'measured' => $measured,
             'imageCost' => (($average = DB::table('ai_requests')->where('subject_type', 'newsletter_image')->where('status', 'completed')->avg('cost_usd')) === null) ? null : (float) $average,
             'spent' => (float) (DB::table('ai_budget_usage')->where('scope', 'newsletter-month')->where('utc_day', now('UTC')->startOfMonth()->toDateString())->value('spent_usd') ?? 0),
-            'monthTokens' => (int) DB::table('ai_requests')->whereIn('subject_type', ['newsletter_run', 'newsletter_image', 'newsletter_test'])
+            'monthTokens' => (int) DB::table('ai_requests')->whereIn('subject_type', ['newsletter_run', 'newsletter_image', 'newsletter_picture', 'newsletter_test'])
                 ->where('created_at', '>=', now('UTC')->startOfMonth())->sum(DB::raw('COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0)')),
             'lastTokens' => ($last = $runs->where('status', 'completed')->firstWhere('write_tokens', '>', 0)) ? $last->scan_tokens + $last->write_tokens : null,
             // Manual drafting has no schedule, so its monthly volume is what people really started.

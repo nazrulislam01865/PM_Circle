@@ -50,7 +50,7 @@ export function ResumeLengthBar({ control, pages, longest, disabled = false, onF
                 <p>Used in the preview, PDF and Word. Body text stays at 10 pt so it is easy to read.</p>
                 <span role="status">{status === 'saving' ? <><LoaderCircle className="pm-activity-spin" aria-hidden="true"/>Saving…</> : status === 'saved' ? 'Saved' : null}</span>
                 {status === 'error' && <span role="alert" className="pm-error">Not saved. <button type="button" className="career-secondary" onClick={control.retry}>Try again</button></span>}
-                <button type="button" className="career-secondary" disabled={disabled || JSON.stringify(value) === JSON.stringify(defaultResumeLayout)} onClick={() => control.change(defaultResumeLayout)}>Reset</button>
+                <button type="button" className="career-secondary" disabled={disabled || (Object.keys(choices) as (keyof typeof choices)[]).every(key => value[key] === defaultResumeLayout[key])} onClick={() => control.change({ ...defaultResumeLayout, order: value.order, columns: value.columns })}>Reset</button>
             </div>
         </div>}
     </div>;

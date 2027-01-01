@@ -13,7 +13,9 @@ use Illuminate\Validation\Rule;
 final class ResumeLayout
 {
     /** "pages" is the page goal; 0 means no limit. */
-    public const DEFAULTS = ['pages' => 2, 'spacing' => 'normal', 'headings' => 'medium', 'margins' => 'normal'];
+    public const DEFAULTS = ['pages' => 2, 'spacing' => 'normal', 'headings' => 'medium', 'margins' => 'normal', 'order' => [], 'columns' => []];
+    /** Parts of the résumé a member can move. Name and contacts always stay at the top. */
+    public const MOVABLE = ['summary', 'education', 'experience', 'research', 'projects', 'skills', 'achievements', 'interests', 'languages', 'certifications', 'publications', 'competitions', 'leadership', 'references', 'additional'];
     public const PAGES = [1, 2, 3, 0];
     /** Gap multiplier and line height. */
     public const SPACING = ['relaxed' => [1.0, 1.35], 'normal' => [0.7, 1.25], 'compact' => [0.45, 1.18], 'tight' => [0.15, 1.08]];
@@ -31,7 +33,11 @@ final class ResumeLayout
     public static function rules(string $key = 'layout', string $presence = 'sometimes'): array
     {
         return [
-            $key => [$presence, 'array:pages,spacing,headings,margins'],
+            $key => [$presence, 'array:pages,spacing,headings,margins,order,columns'],
+            $key.'.order' => ['sometimes', 'array', 'max:'.count(self::MOVABLE)],
+            $key.'.order.*' => ['string', 'distinct', Rule::in(self::MOVABLE)],
+            $key.'.columns' => ['sometimes', 'array:'.implode(',', self::MOVABLE)],
+            $key.'.columns.*' => ['string', Rule::in(['side', 'main'])],
             $key.'.pages' => ['sometimes', 'integer', Rule::in(self::PAGES)],
             $key.'.spacing' => ['sometimes', 'string', Rule::in(array_keys(self::SPACING))],
             $key.'.headings' => ['sometimes', 'string', Rule::in(array_keys(self::HEADINGS))],
@@ -51,6 +57,8 @@ final class ResumeLayout
             'spacing' => $pick('spacing', self::SPACING),
             'headings' => $pick('headings', self::HEADINGS),
             'margins' => $pick('margins', self::MARGINS),
+            'order' => array_values(array_unique(array_filter((array) ($layout['order'] ?? []), fn ($id) => in_array($id, self::MOVABLE, true)))),
+            'columns' => array_filter((array) ($layout['columns'] ?? []), fn ($side, $id) => in_array($id, self::MOVABLE, true) && in_array($side, ['side', 'main'], true), ARRAY_FILTER_USE_BOTH),
         ];
     }
 
@@ -110,6 +118,33 @@ final class ResumeLayout
         }
 
         return $chosen;
+    }
+
+    /**
+     * The order of the résumé's parts and which of them sit in the side column, after the member's own choices.
+     * A part they never moved stays beside its usual neighbour. Mirrors arrangeResume() in resumeLayout.ts.
+     *
+     * @return array{order: list<string>, side: list<string>}
+     */
+    public static function arrange(array $fields, array $document, array $sections, mixed $layout, bool $twoColumns): array
+    {
+        $layout = self::normalize($layout);
+        $base = ['summary', ...$sections];
+        $order = array_values(array_intersect($layout['order'], $base));
+        foreach ($base as $index => $id) {
+            if (in_array($id, $order, true)) continue;
+            $after = $index ? array_search($base[$index - 1], $order, true) : false;
+            array_splice($order, $after === false ? 0 : $after + 1, 0, [$id]);
+        }
+        $side = $twoColumns ? self::sidebarSections($fields, $document, $sections) : [];
+        if ($twoColumns) {
+            foreach ($layout['columns'] as $id => $column) {
+                $side = array_values(array_diff($side, [$id]));
+                if ($column === 'side') $side[] = $id;
+            }
+        }
+
+        return compact('order', 'side');
     }
 
     public static function forUser(User $user): array

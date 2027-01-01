@@ -1,7 +1,7 @@
 import { GenerationProgress, GenerationUsage } from '@/components/admin/ai/GenerationUsage';
 import { router } from '@inertiajs/react';
 import { Check, LoaderCircle, Zap } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
     Dialog,
     DialogContent,
@@ -11,7 +11,13 @@ import {
 import { useAdminAccess } from '@/lib/admin-access';
 import { applicationUrl } from '@/lib/application-url';
 import { api, errorText } from './api';
-import type { Estimate, Scenario, Simulation } from './types';
+import { articleCost } from './SummaryCard';
+import type {
+    Estimate,
+    NewsletterSettings,
+    Scenario,
+    Simulation,
+} from './types';
 import type { DraftRun } from './useDraftRun';
 import { useReturnFocus } from './useReturnFocus';
 
@@ -19,22 +25,22 @@ const scenarios: { key: Scenario; title: string; detail: string }[] = [
     {
         key: 'fresh',
         title: '1. Normal fresh news run',
-        detail: 'Passes 30d cooldown → writes → publishes',
+        detail: 'A new story is found, written and published',
     },
     {
         key: 'duplicate',
         title: '2. Duplicate news detected',
-        detail: 'Caught at 410 tok (84% match) → auto-pivots',
+        detail: 'A repeated story is caught early and replaced',
     },
     {
         key: 'empty',
         title: '3. No fresh news available',
-        detail: 'Triggers Step 3 Fallback seamlessly (0% fail)',
+        detail: 'Uses what you chose in Settings for quiet days',
     },
     {
         key: 'image_timeout',
         title: '4. Image API timeout',
-        detail: 'Applies clean Fallback Cover without crashing',
+        detail: 'The backup cover is used instead',
     },
 ];
 
@@ -45,18 +51,20 @@ const openReview = (issue: number) =>
     router.visit(applicationUrl(`/admin/newsletter/review?issue=${issue}`));
 
 /**
- * The simulation is a dry run on sample headlines. The real draft is a separate paid run with the saved setup; it
- * shows its stages in the same list and ends in the Review Queue.
+ * Writing is a paid run with the saved settings; it shows its stages and ends in the Review Queue. The free test
+ * below it is a dry run on sample headlines that shows its stages in the same list.
  */
 export function SimulationDialog({
     warning,
     draft: real,
     estimate,
+    settings,
     onClose,
 }: {
     warning: string;
     draft: DraftRun;
     estimate: Estimate;
+    settings: NewsletterSettings;
     onClose: () => void;
 }) {
     const returnFocus = useReturnFocus();
@@ -65,6 +73,11 @@ export function SimulationDialog({
     const [result, setResult] = useState<Simulation | null>(null);
     const [simulating, setSimulating] = useState(false);
     const [failure, setFailure] = useState('');
+    const id = useId();
+    const [topic, setTopic] = useState('');
+    const [angle, setAngle] = useState('');
+    const writer = can('newsletter.create');
+    const each = articleCost(settings, estimate);
     const watched = useRef(false);
     const draft = real.run;
     const busy = real.working ? 'draft' : simulating ? 'simulation' : null;
@@ -93,6 +106,15 @@ export function SimulationDialog({
         setSimulating(false);
     }
 
+    function write() {
+        const subject = topic.trim();
+        if (subject && subject.length < 8)
+            return setFailure('Describe the topic in at least 8 characters, or leave it empty.');
+        setResult(null);
+        setFailure('');
+        void real.start(subject || null, angle.trim() || null);
+    }
+
     const stages = draft?.stages ?? [];
     const rows: Row[] =
         result?.rows ??
@@ -114,11 +136,11 @@ export function SimulationDialog({
     if (busy === 'draft' && !stages.some((stage) => stage.running))
         rows.push({
             label: !draft
-                ? 'Starting the draft...'
+                ? 'Starting...'
                 : draft.status !== 'queued'
                   ? `${stages.length + 1}. Working on the next step...`
                   : real.waiting
-                    ? 'Still waiting. The queue worker may not be running; see Pipeline readiness.'
+                    ? 'Still waiting. The queue worker may not be running; see System check in Settings.'
                     : 'Waiting for the queue worker...',
             tone: 'running',
             tokens: null,
@@ -149,46 +171,98 @@ export function SimulationDialog({
             >
                 <div className="nl-dialog-heading">
                     <DialogTitle>
-                        {can('newsletter.create')
-                            ? 'Generate draft'
-                            : 'Simulate zero-failure pipeline run'}
+                        {writer ? 'Write an article' : 'Simulate pipeline run'}
                     </DialogTitle>
                     <DialogDescription>
-                        {can('newsletter.create')
-                            ? 'Generate a real draft from your saved setup, or choose a scenario to test the pipeline for free.'
-                            : 'Choose a real-world scenario to test deduplication, fallbacks, and token savings.'}
+                        {writer
+                            ? 'AI researches and writes it, then adds a cover. It waits in the Review Queue until you approve it.'
+                            : 'Choose a situation to see how the system handles it. This is free and changes nothing.'}
                     </DialogDescription>
                 </div>
-                <div
-                    className="nl-scenarios"
-                    role="radiogroup"
-                    aria-label="Scenario"
-                >
-                    {scenarios.map((item) => (
-                        <label
-                            key={item.key}
-                            className={
-                                scenario === item.key ? 'is-on' : undefined
-                            }
-                        >
-                            <input
-                                type="radio"
-                                name="newsletter-scenario"
-                                className="sr-only"
-                                checked={scenario === item.key}
-                                disabled={busy !== null}
-                                onChange={() => {
-                                    setScenario(item.key);
-                                    setResult(null);
-                                    setFailure('');
-                                    real.clear();
-                                }}
-                            />
-                            <strong>{item.title}</strong>
-                            <span>{item.detail}</span>
+                {writer && (
+                    <div className="nl-brief">
+                        <label htmlFor={`${id}-topic`}>
+                            Topic or headline idea <small>(optional)</small>
                         </label>
-                    ))}
-                </div>
+                        <input
+                            id={`${id}-topic`}
+                            className="nl-input"
+                            maxLength={200}
+                            disabled={busy !== null}
+                            placeholder="e.g. How ERP teams use AI to avoid go-live delays"
+                            aria-describedby={`${id}-hint`}
+                            value={topic}
+                            onChange={(event) => {
+                                setTopic(event.target.value);
+                                real.renew();
+                            }}
+                        />
+                        <p id={`${id}-hint`}>
+                            Leave it empty and AI picks a fresh story from your
+                            topics.
+                        </p>
+                        <label htmlFor={`${id}-angle`}>
+                            What should it focus on? <small>(optional)</small>
+                        </label>
+                        <input
+                            id={`${id}-angle`}
+                            className="nl-input"
+                            maxLength={500}
+                            disabled={busy !== null || !topic.trim()}
+                            placeholder="e.g. Risk and budget for project offices"
+                            value={angle}
+                            onChange={(event) => {
+                                setAngle(event.target.value);
+                                real.renew();
+                            }}
+                        />
+                    </div>
+                )}
+                <details className="nl-test" open={!writer || undefined}>
+                    <summary>Test the system for free</summary>
+                    <p>
+                        A practice run with sample headlines. Nothing is
+                        charged, saved or published.
+                    </p>
+                    <div
+                        className="nl-scenarios"
+                        role="radiogroup"
+                        aria-label="Scenario"
+                    >
+                        {scenarios.map((item) => (
+                            <label
+                                key={item.key}
+                                className={
+                                    scenario === item.key ? 'is-on' : undefined
+                                }
+                            >
+                                <input
+                                    type="radio"
+                                    name="newsletter-scenario"
+                                    className="sr-only"
+                                    checked={scenario === item.key}
+                                    disabled={busy !== null}
+                                    onChange={() => {
+                                        setScenario(item.key);
+                                        setResult(null);
+                                        setFailure('');
+                                        real.clear();
+                                    }}
+                                />
+                                <strong>{item.title}</strong>
+                                <span>{item.detail}</span>
+                            </label>
+                        ))}
+                    </div>
+                    <button
+                        type="button"
+                        className={`nl-button${writer ? '' : ' is-blue'}`}
+                        disabled={busy !== null}
+                        onClick={run}
+                    >
+                        {busy === 'simulation' ? 'Running...' : 'Run simulation'}
+                    </button>
+                </details>
                 {warning && (
                     <p className="nl-error" role="alert">
                         {warning}
@@ -209,14 +283,13 @@ export function SimulationDialog({
                     )}
                     {(busy === 'draft' || draft) && (
                         <p className="nl-dry-run">
-                            <b>Real draft</b> Uses your saved setup and paid AI,
-                            not the scenario above. It goes to the Review Queue
-                            and is not published until someone approves it.
+                            <b>Real article</b> Written with paid AI and your
+                            saved settings. It goes to the Review Queue.
                         </p>
                     )}
                     {busy === 'draft' && (
                         <GenerationProgress
-                            title="Generating the draft"
+                            title="Writing the article"
                             queued={!draft || draft.status === 'queued'}
                             usage={draft?.usage}
                             typical={60}
@@ -273,7 +346,7 @@ export function SimulationDialog({
                     {draft?.status === 'completed' &&
                         (draft.issue_id ? (
                             <p>
-                                <b>The draft is ready.</b> It used{' '}
+                                <b>The article is ready to review.</b> It used{' '}
                                 {draft.tokens.toLocaleString('en-US')} tokens.{' '}
                                 <button
                                     type="button"
@@ -287,7 +360,7 @@ export function SimulationDialog({
                                 </button>
                             </p>
                         ) : (
-                            <p>No draft was created. {draft.message}</p>
+                            <p>No article was created. {draft.message}</p>
                         ))}
                     {(error || draft?.status === 'failed') && (
                         <p className="nl-error" role="alert">
@@ -297,10 +370,21 @@ export function SimulationDialog({
                 </div>
                 <footer className="nl-dialog-footer">
                     <p>
-                        Live tokens:{' '}
-                        <b className="nl-mono">
-                            {tokens.toLocaleString('en-US')}
-                        </b>
+                        {writer && busy === null && !draft && !result && (
+                            <>
+                                {each === null
+                                    ? 'Uses paid AI. '
+                                    : `Costs about $${each.toFixed(2)}. `}
+                            </>
+                        )}
+                        {(busy || tokens > 0) && (
+                            <>
+                                Live tokens:{' '}
+                                <b className="nl-mono">
+                                    {tokens.toLocaleString('en-US')}
+                                </b>
+                            </>
+                        )}
                         {result && <small> simulated</small>}
                         {busy === 'draft' && (
                             <small>
@@ -320,31 +404,17 @@ export function SimulationDialog({
                         >
                             Close
                         </button>
-                        <button
-                            type="button"
-                            className={`nl-button${can('newsletter.create') ? '' : ' is-blue'}`}
-                            disabled={busy !== null}
-                            onClick={run}
-                        >
-                            {busy === 'simulation'
-                                ? 'Running...'
-                                : 'Run simulation'}
-                        </button>
                         {can('newsletter.create') && (
                             <button
                                 type="button"
                                 className="nl-button is-blue"
                                 title="Makes paid AI calls"
                                 disabled={busy !== null}
-                                onClick={() => {
-                                    setResult(null);
-                                    setFailure('');
-                                    void real.start();
-                                }}
+                                onClick={write}
                             >
                                 {busy === 'draft'
-                                    ? 'Generating...'
-                                    : 'Generate real draft'}
+                                    ? 'Writing...'
+                                    : 'Write article'}
                             </button>
                         )}
                     </div>

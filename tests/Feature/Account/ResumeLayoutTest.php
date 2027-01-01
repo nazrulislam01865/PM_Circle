@@ -14,7 +14,7 @@ final class ResumeLayoutTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const TIGHT = ['pages' => 1, 'spacing' => 'tight', 'headings' => 'small', 'margins' => 'narrow'];
+    private const TIGHT = ['pages' => 1, 'spacing' => 'tight', 'headings' => 'small', 'margins' => 'narrow', 'order' => [], 'columns' => []];
 
     public function test_a_member_keeps_their_own_layout_without_changing_the_profile(): void
     {
@@ -111,5 +111,39 @@ final class ResumeLayoutTest extends TestCase
         $body = implode('', array_filter(ResumeWordDocument::parts(['name' => 'Test'], $document, 'Jan 2027', ['publications' => 'Publications'], 'amber-sidebar'), 'is_string'));
         $this->assertNotFalse(strpos($body, trim($title)));
         $this->assertLessThan(strpos($body, 'Two Authors'), strpos($body, trim($title)));
+    }
+
+    public function test_a_members_own_arrangement_reaches_the_pdf_and_word_files_of_every_template(): void
+    {
+        $fields = ['name' => 'Test', 'summary' => 'Summary-mark'];
+        $document = ['education' => [['title' => 'Education-mark']], 'experience' => [['title' => 'Experience-mark']], 'projects' => [['title' => 'Project-mark']]];
+        $layout = ['order' => ['projects', 'experience', 'summary', 'education'], 'columns' => ['experience' => 'side', 'education' => 'main']];
+        foreach (\App\Domain\Identity\Services\ResumeBuilderTemplates::ids() as $id) {
+            $export = app(\App\Domain\Identity\Services\ResumeExport::class);
+            $html = $export->render($fields, $document, 'pdf', $id, $layout)->getContent();
+            $file = tempnam(sys_get_temp_dir(), 'cv');
+            file_put_contents($file, $export->render($fields, $document, 'word', $id, $layout)->getContent());
+            $zip = new \ZipArchive();
+            $zip->open($file);
+            $word = $zip->getFromName('word/document.xml');
+            $zip->close();
+            unlink($file);
+            foreach ([$html, $word] as $output) {
+                $at = fn (string $mark) => strpos($output, $mark);
+                $this->assertLessThan($at('Summary-mark'), $at('Project-mark'), $id);
+                $this->assertLessThan($at('Education-mark'), $at('Summary-mark'), $id);
+                if ($id === 'agile-technical') $this->assertLessThan($at('Project-mark'), $at('Experience-mark'), 'the side column comes first');
+                else $this->assertLessThan($at('Summary-mark'), $at('Experience-mark'), $id);
+            }
+        }
+    }
+
+    public function test_unknown_parts_are_refused_and_dropped(): void
+    {
+        $layout = ResumeLayout::normalize(['order' => ['skills', 'nope', 'skills'], 'columns' => ['skills' => 'main', 'nope' => 'side', 'education' => 'top']]);
+        $this->assertSame(['skills'], $layout['order']);
+        $this->assertSame(['skills' => 'main'], $layout['columns']);
+        $this->assertTrue(\Illuminate\Support\Facades\Validator::make(['layout' => ['order' => ['nope']]], ResumeLayout::rules())->fails());
+        $this->assertFalse(\Illuminate\Support\Facades\Validator::make(['layout' => ['order' => [], 'columns' => []]], ResumeLayout::rules())->fails());
     }
 }

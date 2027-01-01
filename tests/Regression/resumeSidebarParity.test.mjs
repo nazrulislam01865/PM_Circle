@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { sidebarSections, pairsEntries } from '../../resources/js/components/profile/resumeLayout.ts';
+import { sidebarSections, pairsEntries, arrangeResume } from '../../resources/js/components/profile/resumeLayout.ts';
 
 const sections = ['experience', 'skills', 'projects', 'certifications', 'education', 'achievements', 'languages', 'interests'];
 const words = count => 'Delivery planning and reporting. '.repeat(count);
@@ -21,4 +21,14 @@ test('only short entries sit two across', () => {
     assert.equal(pairsEntries('competitions', [{ title: 'First' }, { title: 'Second' }]), true);
     assert.equal(pairsEntries('competitions', [{ title: 'First', description: 'Details' }, { title: 'Second' }]), false);
     assert.equal(pairsEntries('experience', [{ title: 'First' }, { title: 'Second' }]), false);
+});
+test('the preview and the exported files arrange parts the same way', () => {
+    const layouts = [{}, { order: ['projects', 'summary'], columns: { experience: 'side', skills: 'main' } }, { order: ['interests', 'education', 'nope'], columns: [] }];
+    for (const layout of layouts) for (const twoColumns of [true, false]) {
+        const code = `require 'app/Domain/Identity/Services/ResumeLayout.php';$i=json_decode(stream_get_contents(STDIN),true);echo json_encode(App\\Domain\\Identity\\Services\\ResumeLayout::arrange(['summary'=>$i['summary']],$i['document'],$i['sections'],$i['layout'],$i['two']));`;
+        const php = JSON.parse(execFileSync('php', ['-r', code], { input: JSON.stringify({ summary: words(5), document: cases[1], sections, layout, two: twoColumns }), encoding: 'utf8' }));
+        const mine = arrangeResume(layout, words(5), cases[1], sections, twoColumns);
+        assert.deepEqual(mine.order, php.order);
+        assert.deepEqual([...mine.side].sort(), [...php.side].sort());
+    }
 });

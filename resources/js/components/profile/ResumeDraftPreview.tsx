@@ -7,7 +7,8 @@ import { NativeResumePreview } from './NativeResumePreview';
 import { ResumeIconButton } from './ResumeIconButton';
 import { cleanResumeContactValue } from './resumeContactValue';
 import { ResumeLengthBar, type ResumeSectionLength } from './ResumeLengthBar';
-import { defaultResumeLayout, fitSteps, pairsEntries, resumeLayoutProperties, sidebarSections } from './resumeLayout';
+import { ResumeArrangePanel } from './ResumeArrangePanel';
+import { arrangeResume, defaultResumeLayout, fitSteps, pairsEntries, resumeLayoutProperties, type ResumeLayout } from './resumeLayout';
 import type { ResumeLayoutControl } from './useResumeLayout';
 
 export type ResumeFields = Record<'name' | 'email' | 'role' | 'company' | 'location' | 'summary' | 'period' | 'responsibilities' | 'skills' | 'degree' | 'institution' | 'certification', string>;
@@ -22,7 +23,7 @@ const inSidebar = (block: PaperBlock) => !!block.sidebar;
 
 type PaperBlock = { content: ReactNode; keepNext?: boolean; section?: BuilderSection; heading?: string; sidebar?: boolean };
 // i18n-skip: the résumé document itself stays in English.
-function buildBlocks(data: ResumeFields, document: ResumeDocument, template?:ResumeBuilderTemplate, maxBlocks=Infinity): PaperBlock[] {
+function buildBlocks(data: ResumeFields, document: ResumeDocument, template?:ResumeBuilderTemplate, maxBlocks=Infinity, layout:ResumeLayout=defaultResumeLayout): PaperBlock[] {
     const contacts = [
         { Icon: Phone, value: cleanResumeContactValue('phone', document.phone) },
         { Icon: Mail, value: cleanResumeContactValue('email', data.email) },
@@ -31,7 +32,8 @@ function buildBlocks(data: ResumeFields, document: ResumeDocument, template?:Res
         { Icon: Linkedin, value: cleanResumeContactValue('linkedin', document.linkedin) },
     ].filter(contact => contact.value);
     let currentSection:BuilderSection='basic';
-    const narrow=template?.style==='amber-sidebar'?sidebarSections(unwrapLines(data.summary),document,template.sections):new Set<string>();
+    const amber=template?.style==='amber-sidebar';
+    const {order,side:narrow}=arrangeResume(layout,unwrapLines(data.summary),document,template?.sections??resumeSections.map(s=>s.id),amber);
     const location = data.location.trim();
     const headline = document.headline?.trim();
     const role = data.role.trim();
@@ -50,9 +52,14 @@ function buildBlocks(data: ResumeFields, document: ResumeDocument, template?:Res
     const text=(value:string|null|undefined,label?:string,bullet=false)=>{for(const content of lines(value,label,bullet)) if(blocks.length<maxBlocks) blocks.push({section:currentSection,content});};
     const entry=(row:ResumeEntry)=><div className="pm-resume-paper-entry"><div className="pm-resume-paper-entry-main"><strong>{row.title}</strong>{(row.subtitle||row.employment_type)&&<p>{[row.subtitle,row.employment_type].filter(Boolean).join(' · ')}</p>}</div>{(row.location||row.period)&&<div className="pm-resume-paper-entry-side">{row.location&&<em>{row.location}</em>}{row.period&&<em>{row.period}</em>}</div>}</div>;
     const details=(row:ResumeEntry)=>[[row.description,undefined],[row.courses,'Courses'],[row.technical,'Technical Skills'],[row.soft,'Soft Skills'],[row.team,'Team Members']] as const;
-    if(data.summary.trim()){currentSection='summary';heading(template?.style==='amber-sidebar'?'Resume Objective':'Personal Profile');text(unwrapLines(data.summary));}
-    for(const section of (template?template.sections.flatMap(id=>resumeSections.filter(s=>s.id===id)):resumeSections)){
+    for(const id of order){
         if(blocks.length>=maxBlocks)break;
+        if(id==='summary'){
+            if(data.summary.trim()){currentSection='summary';heading(amber?'Resume Objective':'Personal Profile');text(unwrapLines(data.summary));}
+            continue;
+        }
+        const section=resumeSections.find(s=>s.id===id);
+        if(!section)continue;
         const rows=(document[section.id] ?? []).filter(row=>Object.values(row).some(v=>v?.trim()));
         if(!rows.length)continue;
         currentSection=section.id;heading(section.title);
@@ -98,8 +105,16 @@ const PresetResumeDraftPreview = memo(function PresetResumeDraftPreview({ data, 
         resize();const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(resize):null;observer?.observe(node);return()=>observer?.disconnect();
     },[!!onFullscreen,fullscreen]);
     const [pages,setPages]=useState<number[][]>([]);
-    const blocks=useMemo(()=>buildBlocks(data,document,template),[data,document,template]);
     const layoutValue=layout?.value??defaultResumeLayout;
+    const {order:partOrder,columns:partColumns}=layoutValue;
+    const blocks=useMemo(()=>buildBlocks(data,document,template,Infinity,{...defaultResumeLayout,order:partOrder,columns:partColumns}),[data,document,template,partOrder,partColumns]);
+    // Only parts with something in them can be seen, so only those are listed for arranging.
+    const arrangement=arrangeResume(layoutValue,unwrapLines(data.summary),document,template?.sections??resumeSections.map(s=>s.id),amber);
+    const parts=arrangement.order.flatMap(id=>{
+        const section=resumeSections.find(s=>s.id===id);
+        const filled=id==='summary'?!!data.summary.trim():!!section&&(document[section.id]??[]).some(row=>Object.values(row).some(v=>v?.trim()));
+        return filled?[{id,title:id==='summary'?(amber?'Resume Objective':'Personal Profile'):section!.title,column:arrangement.side.has(id)?'side' as const:'main' as const}]:[];
+    });
     const layoutStyle=useMemo(()=>resumeLayoutProperties(layoutValue),[layoutValue]);
     const [longest,setLongest]=useState<ResumeSectionLength[]>([]);
     /** Splits the measured blocks over A4 pages, using the sizes that are on screen now. */
@@ -182,6 +197,7 @@ const PresetResumeDraftPreview = memo(function PresetResumeDraftPreview({ data, 
         <header className="pm-resume-builder-row"><h3 id={titleId}><FileText aria-hidden="true"/> {fullscreen?'Résumé preview':'Live A4 preview'}</h3><div className="pm-resume-preview-meta">{adjustable&&<span className="pm-resume-template-name" title={template?.name}>{template?.name??'Default template'}</span>}<span className="pm-resume-builder-meta">{visiblePages.length} {visiblePages.length===1?'page':'pages'}</span></div></header>
         {adjustable&&<div className="pm-resume-preview-controls">
             {layout&&<ResumeLengthBar control={layout} pages={visiblePages.length} longest={longest} disabled={controlsDisabled} onFit={fitToGoal} onSection={onSection}/>}
+            {layout&&<ResumeArrangePanel control={layout} parts={parts} order={arrangement.order} twoColumns={amber} disabled={controlsDisabled}/>}
             <div className="pm-resume-zoom" role="group" aria-label="Document zoom">
                 <ResumeIconButton label="Zoom out" disabled={effectiveZoom<=25} onClick={()=>setZoom(Math.max(25,effectiveZoom-25))}><Minus aria-hidden="true"/></ResumeIconButton>
                 <button type="button" className="pm-button pm-button-outline pm-resume-zoom-value" aria-label={`Zoom ${effectiveZoom} percent; reset to 100 percent`} title="Reset zoom to 100%" onClick={()=>setZoom(100)}>{effectiveZoom}%</button>

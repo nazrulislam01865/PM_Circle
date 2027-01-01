@@ -90,6 +90,17 @@ final class EditorialImageConnection
         return $expected !== null && self::ratio($size) === $expected;
     }
 
+    /**
+     * The 16:9 size to ask for: the shared size when it is already 16:9, otherwise 1536x864 on a model
+     * that takes custom sizes. The shared setting is never changed. Null when the model cannot do 16:9.
+     */
+    public static function widescreen(string $model, string $shared): ?string
+    {
+        if (self::ratioMatches($shared, '16:9')) return $shared;
+
+        return self::sizeError('1536x864', $model) === null ? '1536x864' : null;
+    }
+
     /** @param list<string> $images image files to edit, or to take the look from; the first one is edited when $edit is set */
     public static function request(string $model, string $prompt, string $size = self::SIZES[0], array $images = [], bool $edit = false): array
     {

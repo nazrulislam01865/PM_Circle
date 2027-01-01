@@ -6,6 +6,7 @@ use App\Domain\AI\Contracts\AiProvider;
 use App\Domain\AI\Providers\OpenAiResponsesProvider;
 use App\Domain\AI\Support\AiFailure;
 use App\Domain\Careers\Services\InsightFeedIngestion;
+use App\Domain\AI\Services\EditorialImageConnection;
 use App\Domain\Newsletter\Jobs\GenerateNewsletterCover;
 use App\Domain\Newsletter\Jobs\RunNewsletterPipeline;
 use App\Domain\Newsletter\Services\NewsletterCallout;
@@ -1199,6 +1200,21 @@ final class NewsletterTest extends TestCase
         $this->postJson("/pmwayadmin/newsroom/issues/$issue/approve", ['revision' => 2])->assertOk()->assertJsonPath('issue.badge.label', 'Published (Fallback Cover)');
     }
 
+    public function test_quotation_marks_are_removed_from_visual_lines_only(): void
+    {
+        $body = "He said \"yes\".\n\n> \"A real quote.\"\n\n> [!CHECKLIST] Review\n> \"Name the owner.\"\n> “Agree who decides.”\n> Keep the \"green\" status honest\n\n> [!PICTURE] 2\n> \"A team at a table.\"\n> \"Mapping helps.\"";
+        $this->assertSame("He said \"yes\".\n\n> \"A real quote.\"\n\n> [!CHECKLIST] Review\n> Name the owner.\n> Agree who decides.\n> Keep the \"green\" status honest\n\n> [!PICTURE] 2\n> A team at a table.\n> Mapping helps.",
+            \App\Domain\Newsletter\Services\NewsletterCallout::unquote($body));
+    }
+
+    public function test_a_feed_with_a_stray_control_character_is_still_read(): void
+    {
+        $xml = '<?xml version="1.0"?><rss version="2.0"><channel><item><title>Rollout delayed'."\x08".' again</title><link>https://example.org/a</link><pubDate>'.now()->toRssString().'</pubDate><description>Text</description></item></channel></rss>';
+        $rows = app(\App\Domain\Careers\Services\InsightFeedIngestion::class)->parse($xml, ['lookback_days' => 8]);
+        $this->assertCount(1, $rows);
+        $this->assertStringStartsWith('Rollout delayed again', $rows[0]['excerpt']);
+    }
+
     public function test_queue_lists_every_status_with_real_badges_and_render_stores_nothing(): void
     {
         $this->settings();
@@ -1207,7 +1223,12 @@ final class NewsletterTest extends TestCase
         $this->issue(['slug' => 'c', 'mode' => 'auto', 'confidence' => 72]);
         $viewer = $this->actingAs($this->admin(['newsletter.view']));
         $viewer->get('/pmwayadmin/newsroom/review')->assertInertia(fn (Assert $page) => $page->where('issues.total', 3)
-            ->where('issues.data', fn ($rows) => collect($rows)->pluck('badge.label')->sort()->values()->all() === ['Held: Confidence 72%', 'Manual Draft', 'Published (Fallback Cover)'])->etc());
+            ->where('issues.data', fn ($rows) => collect($rows)->pluck('badge.label')->sort()->values()->all() === ['Needs review', 'Needs review: low confidence', 'Published (Fallback Cover)'])
+            // Articles that wait for a person are listed first, and the overview counts every stage.
+            ->where('issues.data.2.badge.label', 'Published (Fallback Cover)')->where('overview.published', 1)->where('overview.scheduled', 0)->where('overview.writing', false)
+            ->where('overview.reviewIssue', fn ($id) => in_array($id, [2, 3], true))->etc());
+        $viewer->get('/pmwayadmin/newsroom/review?show=published')->assertInertia(fn (Assert $page) => $page->where('show', 'published')->where('issues.total', 1)->where('issue.status', 'published')->etc());
+        $viewer->get('/pmwayadmin/newsroom/review?show=scheduled')->assertInertia(fn (Assert $page) => $page->where('issues.total', 0)->where('issue', null)->etc());
         $viewer->postJson('/pmwayadmin/newsroom/render', ['body_markdown' => "**Hi**<script>x</script>\n\n![a](https://x.test/a.png)"])->assertOk()->assertJsonPath('html', '<p><strong>Hi</strong>&lt;script&gt;x&lt;/script&gt;</p><p>a</p>');
         $this->assertSame(0, DB::table('newsletter_issue_versions')->count());
         $viewer->postJson('/pmwayadmin/newsroom/issues/1/check', ['revision' => 1])->assertForbidden();
@@ -1316,9 +1337,17 @@ final class NewsletterTest extends TestCase
         $this->assertDatabaseHas('newsletter_issues', ['id' => $third, 'cover_status' => 'fallback', 'cover_error' => 'INVALID_COVER_IMAGE']);
         $this->assertNull(DB::table('newsletter_issues')->where('id', $third)->value('cover_path'));
 
-        // A central connection with incompatible dimensions must never make a paid request.
+        // A 3:2 shared size still gets a 16:9 cover, and the shared setting stays as it was.
+        DB::table('ai_workspace_slots')->where('slot', 'editorial_image_api_key')->update(['image_size' => '1536x1024']);
+        $this->assertSame('1536x864', EditorialImageConnection::widescreen($model, '1536x1024'));
+        $this->assertNull(EditorialImageConnection::widescreen('gpt-image-1.5', '1536x1024'));
+
+        // A model that cannot make 16:9 must never make a paid request.
         $this->settings(['cover_fallback' => false]);
-        DB::table('ai_workspace_slots')->where('slot', 'editorial_image_api_key')->update(['image_size' => '1024x1024']);
+        $older = 'gpt-image-1.5';
+        DB::table('ai_workspace_models')->updateOrInsert(['code' => $older], ['name' => 'Older model', 'enabled' => true, 'capability' => 'Image generation', 'availability' => 'Active', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('ai_model_prices')->insert(['model' => $older, 'effective_from' => now()->subDay(), 'input_usd_per_m' => 1, 'cached_input_usd_per_m' => 0, 'output_usd_per_m' => 2, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('ai_workspace_slots')->where('slot', 'editorial_image_api_key')->update(['model' => $older]);
         $fourth = $this->issue(['slug' => 'wrong-ratio-qa', 'cover_status' => 'queued']);
         app()->call([new GenerateNewsletterCover($fourth), 'handle']);
         Http::assertSentCount(4);

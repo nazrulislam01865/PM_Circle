@@ -32,6 +32,8 @@ export type NewsletterSettings = {
     tags: boolean;
     references: boolean;
     visuals: 'always' | 'when_data' | 'off';
+    /** Most pictures AI may add inside one article. */
+    pictures: number;
     hero: boolean;
     hero_style: 'varied' | 'monochrome' | 'minimal' | 'abstract';
     cover_fallback: boolean;
@@ -86,6 +88,17 @@ export type StudioProps = {
     automation: Automation;
     estimate: Estimate;
     pendingReviews: number;
+    overview: {
+        writing: boolean;
+        /** Why the newest run failed, or null. */
+        failure: string | null;
+        reviewIssue: number | null;
+        scheduled: number;
+        published: number;
+        nextPublication: string | null;
+        worker: boolean;
+        queue: string;
+    };
 };
 export type Stage = {
     name: string;
@@ -152,6 +165,20 @@ export type Presentation = {
 };
 export type Section = { id: string; text: string };
 export type Badge = { label: string; tone: 'green' | 'blue' | 'amber' | 'red' };
+/** One made version of a picture inside an article. Versions of the same picture share a slot. */
+export type ArticlePicture = {
+    id: number;
+    slot: string;
+    status: 'waiting' | 'queued' | 'running' | 'ready' | 'failed' | 'unknown';
+    description: string;
+    url: string | null;
+    changed: string | null;
+    /** False when the cover was replaced after this picture was made. */
+    matches: boolean;
+    message: string | null;
+    usage: GenUsage | null;
+    created_at: string;
+};
 export type Issue = {
     id: number;
     mode: string;
@@ -178,6 +205,8 @@ export type Issue = {
     cover: string | null;
     cover_message: string | null;
     cover_usage: GenUsage | null;
+    pictures: ArticlePicture[];
+    pictures_available: boolean;
     reject_reason: string | null;
     revision: number;
     publication_at: string | null;

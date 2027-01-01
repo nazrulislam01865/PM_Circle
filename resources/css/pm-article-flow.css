@@ -153,6 +153,20 @@
     }
 }
 
+/* The review editor's placeholder while a visual is rendered. */
+@keyframes nl-visual-loading { to { background-position: -200% 0; } }
+
+/* A picture inside the article: full column width like the cover, caption and AI label underneath. */
+:is(.growth-news-body, .nl-article-body) .article-picture { margin: 1.5rem 0; min-width: 0; }
+:is(.growth-news-body, .nl-article-body) .article-picture img {
+    display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover;
+    border-radius: var(--radius-card, .65rem);
+    background: color-mix(in srgb, currentColor 8%, transparent);
+}
+:is(.growth-news-body, .nl-article-body) .article-picture figcaption { margin-top: .6rem; font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
+.article-picture figcaption small { display: inline-block; font-size: .75rem; color: inherit; opacity: .8; }
+.article-picture figcaption span + small::before { content: '· ' / ''; }
+
 /* Reader-owned Markdown callouts: identical in Newsroom and the review preview.
    No arbitrary AI-supplied classes, colours, styles or icon markup. */
 :is(.growth-news-body, .nl-article-body) blockquote.newsletter-callout {
